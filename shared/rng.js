@@ -1,5 +1,4 @@
-// Deterministic, serializable RNG (mulberry32). State lives on the object passed in
-// (holder.rng) so combats and runs survive a restart and replay identically.
+// Deterministic, serializable RNG (mulberry32). State lives on holder.rng.
 export function next(holder) {
   let t = (holder.rng = (holder.rng + 0x6d2b79f5) | 0);
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -9,16 +8,13 @@ export function next(holder) {
 export const int = (h, min, max) => min + Math.floor(next(h) * (max - min + 1));
 export const pick = (h, arr) => arr[Math.floor(next(h) * arr.length)];
 export function shuffle(h, arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(next(h) * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(next(h) * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;
 }
-export function weighted(h, entries) { // entries: [[value, weight], ...]
+export function weighted(h, entries) {
   const total = entries.reduce((s, [, w]) => s + w, 0);
   let r = next(h) * total;
-  for (const [v, w] of entries) { if ((r -= w) < 0) return v; }
+  for (const [v, w] of entries) if ((r -= w) < 0) return v;
   return entries[entries.length - 1][0];
 }
 export const newSeed = () => (Math.random() * 2 ** 31) | 0;

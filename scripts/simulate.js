@@ -1,50 +1,45 @@
-// Balance simulator: autopilot expeditions with given decks.
-// usage: node scripts/simulate.js [runs=40]
-import { newProfile, openPack } from '../src/engine/progression.js';
-import { startExpedition, settleCombat, campChoice } from '../src/engine/expedition.js';
-import { autoPlayTurn } from '../src/engine/ai.js';
-import { PLAYABLE_FACTIONS, CARDS, COLLECTIBLE } from '../src/data/cards.js';
+// Balance simulation: the AI plays the player's side through the real API.
+// usage: node scripts/simulate.js [players=4] [expeditions=20]
+import { handle } from '../shared/api.js';
+import { chooseAction } from '../shared/ai.js';
+import { PLAYABLE_FACTIONS } from '../shared/cards.js';
+import { PACK_COST } from '../shared/progression.js';
 
-const RUNS = Number(process.argv[2] || 40);
+const PLAYERS = Number(process.argv[2] || 4), EXPS = Number(process.argv[3] || 20);
 
-function runExpedition(profile, tier, region) {
-  const r = startExpedition(profile, { tier, region });
-  if (!r.ok) throw new Error(r.error);
-  const run = profile.run;
-  let turns = 0;
-  while (true) {
-    if (run.phase === 'combat') {
-      autoPlayTurn(run.combat); turns++;
-      if (turns > 400) return { stage: run.stage, result: 'timeout' };
-      settleCombat(profile);
-    } else if (run.phase === 'camp') {
-      campChoice(profile, run.hp < run.maxHp * 0.7 ? 'rest' : 'scavenge');
-    } else return { stage: run.stage, result: run.phase, hp: run.hp };
+export function playExpedition(profile, region) {
+  const call = (m, a) => { const r = handle(profile, m, a, { userId: 'sim', name: 'Sim' }); if (r.error) throw new Error(`${m}: ${r.error}`); return r; };
+  call('startRun', { tier: profile.maxTier, region });
+  for (let g = 0; g < 3000; g++) {
+    const run = profile.run;
+    if (run.phase === 'map') call('node', { i: run.map[run.step].findIndex(n => n.type === 'rest' && run.resolve < 3) >= 0 ? run.map[run.step].findIndex(n => n.type === 'rest') : 0 });
+    else if (run.phase === 'shrine') call('shrine', { id: 'insight' });
+    else if (run.phase === 'reward') call('pick', { id: run.reward.choices[0] });
+    else if (run.phase === 'battle') {
+      const b = run.battle;
+      if (b.phase === 'mulligan') call('mulligan', { uids: [] });
+      else { const a = chooseAction(b, 'player'); if (a) call('play', a); else call('pass'); }
+    } else return run.phase;
   }
+  return 'timeout';
 }
 
-// "Strong" deck: best-of collection for a faction (all uncommons/rares, no legendaries)
-function strongDeck(profile, faction) {
-  const pool = COLLECTIBLE.filter(c => c.faction === faction && ['uncommon', 'rare'].includes(c.rarity));
-  profile.deck = [];
-  for (const c of pool) { profile.collection[c.id] = 2; profile.deck.push(c.id); }
-  for (const c of pool) { if (profile.deck.length >= 22) break; if (c.type !== 'power') profile.deck.push(c.id); }
-  profile.deck = profile.deck.slice(0, 22);
-}
-
-const table = [];
-for (const faction of PLAYABLE_FACTIONS) {
-  for (const [label, tier, prep] of [['starter', 1, null], ['starter', 2, null], ['strong', 3, strongDeck], ['strong', 6, strongDeck], ['strong', 10, strongDeck]]) {
-    let wins = 0, stageSum = 0;
-    for (let i = 0; i < RUNS; i++) {
-      const p = newProfile('sim', 'sim', faction);
-      p.maxTier = 20;
-      if (prep) prep(p, faction);
-      const res = runExpedition(p, tier, faction);
-      if (res.result === 'complete') wins++;
-      stageSum += res.result === 'complete' ? 5 : res.stage;
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const rows = [];
+  for (const f of PLAYABLE_FACTIONS) {
+    let wins = 0, tiers = 0, battles = 0, won = 0;
+    for (let p = 0; p < PLAYERS; p++) {
+      let { profile } = handle(null, 'create', { faction: f }, { userId: 'sim', name: 'Sim' });
+      for (let e = 0; e < EXPS; e++) {
+        const res = playExpedition(profile, f);
+        if (res === 'complete') wins++;
+        handle(profile, 'closeRun');
+        for (let k = 0; k < 6 && profile.gold >= PACK_COST; k++) handle(profile, 'pack', {});
+        handle(profile, 'autoDeck', {});
+      }
+      tiers += profile.maxTier; battles += profile.stats.battles; won += profile.stats.battlesWon;
     }
-    table.push({ faction, deck: label, tier, winRate: `${Math.round(100 * wins / RUNS)}%`, avgStagesCleared: (stageSum / RUNS).toFixed(2) });
+    rows.push({ faction: f, expeditionWin: `${Math.round(100 * wins / (PLAYERS * EXPS))}%`, battleWin: `${Math.round(100 * won / battles)}%`, [`tier after ${EXPS}`]: (tiers / PLAYERS).toFixed(1) });
   }
+  console.table(rows);
 }
-console.table(table);
