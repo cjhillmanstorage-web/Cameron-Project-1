@@ -1,0 +1,21 @@
+{
+  "name": "riftwalkers",
+  "version": "0.1.0",
+  "description": "Riftwalkers: a cross-genre PvE deckbuilder playable on Discord",
+  "type": "module",
+  "main": "src/bot/index.js",
+  "scripts": {
+    "start": "node src/bot/index.js",
+    "deploy-commands": "node scripts/deploy-commands.js",
+    "simulate": "node scripts/simulate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10"
+  }
+}
