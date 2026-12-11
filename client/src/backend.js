@@ -23,8 +23,9 @@ export class HttpBackend {
 const KEY = 'riftwalkers.profile.v2';
 export class LocalBackend {
   constructor(name = 'Riftwalker') { this.name = name; this.mode = 'local'; }
-  load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
-  save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode */ } }
+  // Falls back to memory when storage is blocked (sandboxed frames, private mode).
+  load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return this.mem ? structuredClone(this.mem) : null; } }
+  save(p) { this.mem = structuredClone(p); try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage blocked */ } }
   async call(method, args = {}) {
     const before = this.load();
     const out = handle(before, method, args, { userId: 'local', name: this.name, now: new Date() });
@@ -35,5 +36,5 @@ export class LocalBackend {
     const p = this.load();
     return p ? [{ name: p.name, faction: p.faction, maxTier: p.maxTier, level: publicProfile(p).level, wins: p.stats.wins }] : [];
   }
-  reset() { localStorage.removeItem(KEY); }
+  reset() { try { localStorage.removeItem(KEY); } catch { /* storage blocked */ } }
 }

@@ -1,7 +1,9 @@
 // Small synthesized sound effects (no audio files to ship).
-let ctx = null, on = localStorage.getItem('riftwalkers.sfx') !== '0';
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
+let ctx = null, on = ls.get('riftwalkers.sfx') !== '0';
+export { ls };
 export const enabled = () => on;
-export function toggle() { on = !on; localStorage.setItem('riftwalkers.sfx', on ? '1' : '0'); }
+export function toggle() { on = !on; ls.set('riftwalkers.sfx', on ? '1' : '0'); }
 function ac() { if (!ctx) { try { ctx = new AudioContext(); } catch { return null; } } if (ctx.state === 'suspended') ctx.resume(); return ctx; }
 function tone(freq, dur = 0.1, type = 'sine', vol = 0.12, slide = 0, delay = 0) {
   const a = ac(); if (!a) return;

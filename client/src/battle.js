@@ -11,7 +11,7 @@ let B = null; // screen state
 
 export function renderBattle(root) {
   const view = S.profile.run.battle;
-  B = { root, v: view, sel: null, busy: false, units: new Map(), handEls: new Map(), speed: +(localStorage.getItem('riftwalkers.speed') || 1), log: [] };
+  B = { root, v: view, sel: null, busy: false, units: new Map(), handEls: new Map(), speed: +(sfx.ls.get('riftwalkers.speed') || 1), log: [] };
   document.getElementById('stage').classList.add('in-battle');
   const node = S.profile.run.map[S.profile.run.step]?.find(n => n.enemy && n.enemy.name === view.foe.name) || null;
 
@@ -33,7 +33,7 @@ export function renderBattle(root) {
       h('button.pass-btn', { onClick: doPass }, 'Pass'),
       h('div.log'),
       h('div.bf-tools', {},
-        h('button.btn.small', { title: 'Animation speed', onClick: e => { B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 4 : 1; localStorage.setItem('riftwalkers.speed', B.speed); e.target.textContent = `${B.speed}×`; } }, `${B.speed}×`),
+        h('button.btn.small', { title: 'Animation speed', onClick: e => { B.speed = B.speed === 1 ? 2 : B.speed === 2 ? 4 : 1; sfx.ls.set('riftwalkers.speed', B.speed); e.target.textContent = `${B.speed}×`; } }, `${B.speed}×`),
         h('button.btn.small', { onClick: () => showDeck(S.profile.run.deck, 'Your expedition deck') }, 'Deck'),
         h('button.btn.small.danger', { onClick: concede }, 'Concede')),
     ),
