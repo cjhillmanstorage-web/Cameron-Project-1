@@ -236,17 +236,16 @@
     for (const [k, re] of [['shield', /\bShielded (\d+)/i], ['emp', /\bEmpowered (\d+)/i], ['weak', /\bWeakened (\d+)/i], ['exp', /\bExposed (\d+)/i]]) {
       const m = tx.match(re); if (m) add(ST[k][0] + ' ' + m[1], ST[k][1](m[1]), 'st:' + k);
     }
-    if (/\bMobilise/i.test(tx)) add('Mobilise', 'Every unit can Mobilise once per round: it either moves or attacks. It has no cost.');
-    if (/\bsummon/i.test(tx)) add('Summon', 'Creates a unit token with the stats and keywords named and puts it on the Board. Tokens leave the game when they leave the Board.');
-    if (/\bthreaten/i.test(tx)) add('Threaten', 'A unit threatens its own lane and the lane on each side of it. It can only attack into those lanes.');
+    if (/\bMobilise/i.test(tx)) add('Mobilise', 'Once per round, a unit can move or attack.');
+    if (/\bsummon/i.test(tx)) add('Summon', 'Creates a token unit on the Board. Tokens leave the game when they leave the Board.');
+    if (/\bthreaten/i.test(tx)) add('Threaten', 'Its own lane and the lane on each side.');
     if (d.breach || /\bBreach:/.test(tx)) add('Breach', 'Happens whenever this deals combat damage to the other side\'s life.');
     if (/\(→\)|\(←\)/.test(tx) && !d.tie) add('Tie arrow', 'If more than one option is equally good, (→) picks the rightmost and (←) the leftmost.');
-    if (d.burn) add('Burn', 'Happens when you burn this card (drag it onto your mana), on top of the usual +1 maximum mana and 1 mana now.');
-    if (d.noBurn) add('Can\'t be burned', 'You can\'t drag this card onto your mana to burn it.');
+    if (d.burn) add('Burn', 'Extra effect when you burn this card onto your mana.');
+    if (d.noBurn) add('Can\'t be burned', 'You can\'t burn this card onto your mana.');
     if (d.onAttack) rows.push(['Attack', 'Triggers when this attacks, so it resolves before the attack does.']);
     if (d.upkeep) rows.push(['Fail', 'If you can\'t pay at the start of a round, this is destroyed.']);
-    if (d.enemy && !d.token) { rows.push([d.speed === 'fast' ? 'Fast' : 'Slow', d.speed === 'fast' ? 'Resolves at the start of the Enemy Phase, before enemy units act.' : 'Resolves at the end of the Enemy Phase, after enemy units act.']);
-      rows.push([`Threat cost ${d.tc || 1}`, 'How much of its foe\'s Threat this card uses when it\'s revealed.']); }
+    if (d.enemy && !d.token) rows.push([d.speed === 'fast' ? 'Fast' : 'Slow', d.speed === 'fast' ? 'Resolves before enemy units act.' : 'Resolves after enemy units act.']);
     if (d.tie) rows.push([`Tie arrow ${d.tie}`, `When a rule on this card ties, it picks the ${d.tie === '→' ? 'rightmost' : 'leftmost'} option.`]);
     if (d.rar === 'S') rows.push(['Signature card', 'Starts in your Ruler Zone. Play it once per battle; if it fizzles, it goes back and can be played again.']);
     if (d.token) rows.push(['Token', 'Made by an effect. It leaves the game when it leaves the Board.']);
@@ -559,11 +558,12 @@
     if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board')) return enchTip(G, a, big);
     if (k === 'i' && G.intents[+a]) {
       const I = G.intents[+a], d = D(G.c[I.uid].id), now = E.intentNow(G, I);
-      return `<p class="tl">${esc(E.who(G, I.foe))}'s intent${G.players.length > 1 ? ' for ' + esc(G.players[I.for].name) : ''}${I.done ? ', resolved' : ''}.</p>${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}${big(d)}${termsHTML(d, d.kw)}`;
+      const head = [Object.keys(G.foes).length > 1 ? esc(E.who(G, I.foe)) : '', G.players.length > 1 ? 'for ' + esc(G.players[I.for].name) : '', I.done ? 'resolved' : ''].filter(Boolean).join(', ');
+      return `${head ? `<p class="tl">${head[0].toUpperCase() + head.slice(1)}.</p>` : ''}${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}${big(d)}${termsHTML(d, d.kw)}`;
     }
     if (k === 'q' && G.queue[+a]) {
       const it = G.queue[+a], src = it.type === 'intent' ? G.intents[it.idx].uid : it.uid || it.src, d = src && G.c[src] ? D(G.c[src].id) : null;
-      return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p><p class="muted">${it.kind === 'trig' ? 'A trigger: it resolves before the next action.' : 'An action: actions resolve in the order they were made.'}</p>${d ? big(d) : ''}`;
+      return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p>${d ? big(d) : ''}`;
     }
     if (k === 'r' && G.players[+a]) return big(D(G.players[+a].ruler));
     if (k === 'f' && G.foes[a]) {
@@ -574,25 +574,20 @@
   }
   // Hover card for a lane enchant: where it is, what it does and what it's doing right now.
   function enchTip(G, uid, big) {
-    const c = G.c[uid], d = D(c.id), side = c.side === 'a' ? 'ally' : 'enemy';
-    const owner = E.isP(c.owner) ? (G.players.length > 1 ? `, played by ${esc(G.players[c.owner].name)}` : '') : `, played by ${esc(E.who(G, c.owner))}`;
-    const fx = [d.spaceAura, d.endRound, d.startRound].filter(h => h && h.text).map(h => h.text);
-    if (!fx.length && d.text) fx.push(d.text);
+    const c = G.c[uid], d = D(c.id), bits = [];
+    if (E.isP(c.owner) && G.players.length > 1) bits.push(`Played by ${esc(G.players[c.owner].name)}.`);
     const unit = (c.side === 'a' ? G.ally : G.enemy)[c.lane];
-    let now;
-    if (!unit) now = 'No unit is on this space right now.';
-    else {
-      const L = E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
-      now = `Affecting ${esc(E.cname(G, unit))}${L && L.label ? `: ${esc(L.label)}` : ''}.`;
-    }
-    const tax = d.tax ? `<p class="muted">Playing another enchant on this space costs ${d.tax} more mana while this is here.</p>` : '';
-    return `<p class="tl"><b>Lane enchant</b> on the ${side} space of ${E.ln(c.lane)}${owner}.</p>${fx.map(t => `<p class="why">${esc(t)}</p>`).join('')}<p class="why now">${now}</p>${tax}<p class="muted">A new enchant on this space replaces it.</p>${big(d)}${termsHTML(d, d.kw)}`;
+    const L = unit && E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
+    if (L && L.label) bits.push(`Now: ${esc(E.cname(G, unit))} ${esc(L.label)}.`);
+    if (d.tax) bits.push(`Enchanting over it costs ${d.tax} more.`);
+    return `${big(d)}${bits.length ? `<p class="why">${bits.join(' ')}</p>` : ''}${termsHTML(d, d.kw)}`;
   }
   function unitTip(G, uid) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];
     if (c.side === 'a' && G.players.length > 1 && c.owner !== ctl) bits.push(`Owned by ${esc(G.players[c.owner].name)}, controlled by ${esc(G.players[ctl].name)}.`);
-    if (c.dmg) bits.push(`${c.dmg} damage: ${s.rem} of ${s.def} Def left.`);
-    const layers = s.layers.length ? `<h4>Auras and effects</h4><ol class="layers">${s.layers.map(L => `<li><b>${esc(L.label || '')}</b> <span class="muted">${[L.src && L.src !== 'Status' ? 'from ' + esc(L.src) : '', L.on === 'space' ? 'on its space' : '', esc(L.dur || '')].filter(Boolean).join(', ')}</span></li>`).join('')}</ol>` : '';
+    if (c.dmg) bits.push(`${c.dmg} damage taken (Def ${s.def}).`);
+    const ls = s.layers.filter(L => L.src !== 'Status');
+    const layers = ls.length ? `<ol class="layers">${ls.map(L => `<li><b>${esc(L.label || '')}</b> <span class="muted">from ${esc(L.src || 'an effect')}${L.on === 'space' ? '' : L.dur ? ', ' + esc(L.dur) : ''}</span></li>`).join('')}</ol>` : '';
     return `${bits.length ? `<p class="tl">${bits.join(' ')}</p>` : ''}<div class="card big ${c.side === 'e' ? 'en' : ''}">${cardFace(d, { stats: s, kw: s.kw })}</div>${termsHTML(d, s.kw, c.st)}${layers}`;
   }
   function handTip(G, uid) {
@@ -600,7 +595,7 @@
     const mc = P ? E.minCost(G, P.i, uid) : d.cost;
     if (P && isFinite(mc) && mc !== d.cost) notes.push(`Costs ${mc} now. ${D(P.ruler).name}: ${D(P.ruler).passive}`);
     if (c.burned) notes.push('Burned this battle, so it can\'t be burned again.');
-    return `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost })}</div>${notes.length ? `<h4>Auras and effects</h4>${notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}` : ''}${termsHTML(d, d.kw)}`;
+    return `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost })}</div>${notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}${termsHTML(d, d.kw)}`;
   }
 
   function mullView(G) {
