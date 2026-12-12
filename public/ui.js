@@ -1,0 +1,1360 @@
+// Demo interface. Throwaway prototype code.
+'use strict';
+{
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const D = id => CARDS[id];
+  const PCOL = ['#13a093', '#e0731f', '#8b5cf6', '#2f7de1'];
+  const RARN = { C: 'Common', U: 'Uncommon', R: 'Rare', S: 'Signature', X: 'Ultra' };
+  const SPEEDS = { slow: 1200, normal: 650, fast: 260, instant: 0 };
+  const KW = {
+    Guard: 'An attacker that has this among its blockers must attack a blocker with Guard.',
+    Lurk: 'Can\'t be attacked while the attacker has a blocker without Lurk. It still blocks empty lanes.',
+    Sneak: 'Can attack an empty lane it threatens, even when it has blockers.',
+    Nimble: 'When it attacks, it ignores Guard and Lurk.',
+    Overrun: 'Damage beyond the target\'s remaining Def goes through to the other side\'s life.',
+    Retaliate: 'Whenever an attack damages this, it deals damage equal to its Atk to the attacker.',
+    Charge: 'Can move or attack in the round it enters the Board.',
+    Immobile: 'Can\'t move by itself; effects can still move it.',
+    Swift: 'Can Mobilise twice each round; at least one must be a move.',
+    Teleport: 'Moves to any empty space on its side of the Board.',
+    Ethereal: 'Removed from the battle when it resolves (a spell) or is destroyed (a unit), instead of going to the Graveyard.',
+    Escalate: 'When this resolves, its foe\'s Threat goes up by 1, so the foe reveals more cards each round.',
+    CantAttack: 'This unit can\'t attack.',
+  };
+  const kwName = k => (k === 'CantAttack' ? 'Can\'t attack' : k);
+  const kwHelp = k => KW[k] || (/^Mobile (\d+)$/.test(k) ? `Can move up to ${k.split(' ')[1]} lanes left or right.` : '');
+  const ST = { stun: ['Stunned', () => 'Skips its next chance to Mobilise.'], shield: ['Shielded', n => `Prevents the next ${n} damage dealt to it. Lasts until used up or the round ends.`],
+    emp: ['Empowered', n => `+${n} Atk this round.`], weak: ['Weakened', n => `−${n} Atk this round.`], exp: ['Exposed', n => `Takes ${n} extra damage from each attack this round.`] };
+
+  // ---------- app state ----------
+  const defaultsP = i => ({ faction: i % 2 ? 'R' : 'W', ruler: i % 2 ? 'raidlord' : 'steward' });
+  let S = { screen: 'setup', setup: { n: 1, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
+  const UI = { pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
+  try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
+
+  // ---------- online play (transport in net.js) ----------
+  // mode: off, host (this page runs the game) or client (this page follows a host).
+  // seats (host side): null = open, played by the host; { host: true } = the host's own; { peer, name } = another page.
+  const ON = { mode: 'off', status: 'connecting', room: null, T: null, link: null, code: null, seats: [null, null, null, null], me: '', peer: null,
+    tables: [], peers: [], hostHere: false, conn: true, err: '', local: null, known: {}, miss: {}, adv: '', sweep: 0, offConn: null };
+  const nm = v => String(v == null ? '' : v).replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  try { ON.me = nm(localStorage.getItem('coop-demo-name')) || ''; } catch (e) { /* storage unavailable */ }
+  const online = () => ON.mode !== 'off';
+  const isHost = () => ON.mode === 'host';
+  const isClient = () => ON.mode === 'client';
+  const seatList = () => (isClient() ? (S.M && Array.isArray(S.M.seats) ? S.M.seats : []) : ON.seats);
+  const nSeats = () => (S.run ? S.run.players.length : S.setup.n);
+  // Can this page act for player pi? Offline, yes for everyone (hot-seat).
+  function mySeat(pi) {
+    if (!online()) return true;
+    const st = seatList()[pi];
+    if (isHost()) return !st || !!st.host;
+    return !!(st && st.peer && st.peer === ON.peer);
+  }
+  const firstMine = G => { const s = G.seats.find(pi => mySeat(pi)); return s != null ? s : G.seats[0]; };
+  // Who plays seat pi, for labels: "you", a name, or "open".
+  function seatWho(pi) {
+    const st = seatList()[pi];
+    if (mySeat(pi)) return st || isClient() ? 'you' : 'open, you play it';
+    if (!st) return 'open, the host plays it';
+    return nm(st.name) || 'Player';
+  }
+  const pLabel = pi => (online() ? `P${pi + 1} · ${seatWho(pi)}` : `P${pi + 1}`);
+
+  // ---------- run setup ----------
+  const starterDeck = f => PLAYER_CARDS.filter(d => d.fac === f && d.rar === 'C').flatMap(d => [d.id, d.id, d.id]);
+  const starterColl = f => Object.fromEntries(PLAYER_CARDS.filter(d => d.fac === f && d.rar === 'C').map(d => [d.id, 3]));
+  const rint = n => Math.floor(Math.random() * n);
+  const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const EVENTS = [
+    { id: 'camp', name: 'Quiet camp', mode: 'each', text: 'A sheltered spot to rest. Each player chooses one option for themselves.',
+      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon cards from your faction. It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random neutral card. It joins your collection.' }] },
+    { id: 'shrine', name: 'Old shrine', mode: 'vote', text: 'The party votes on one blessing. A tie is broken at random.',
+      opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
+  ];
+  function newRun() {
+    const st = S.setup, n = st.n;
+    const players = st.players.slice(0, n).map((p, i) => ({ name: 'P' + (i + 1), faction: p.faction, ruler: p.ruler, deck: starterDeck(p.faction), coll: starterColl(p.faction), gained: [] }));
+    let plan;
+    if (st.mode === 'run') { const b = shuffled(['scrappers', 'hexers', 'swarm']); plan = [{ k: 'battle', enc: b[0] }, { k: 'battle', enc: b[1] }, { k: 'event', ev: EVENTS[rint(EVENTS.length)].id }, { k: 'battle', enc: b[2] }, { k: 'elite', enc: 'warband' }, { k: 'boss', enc: 'colossus' }]; }
+    else { const enc = ENCOUNTERS.find(e => e.id === st.enc); plan = [{ k: enc.kind, enc: enc.id }]; }
+    S.run = { n, players, life: 30 * n, max: 30 * n, stop: 0, plan, won: 0, mode: st.mode, over: false, result: null };
+    S.packs = null;
+    startStop();
+  }
+  function startStop() {
+    const R = S.run, st = R.plan[R.stop];
+    UI.sel = null; UI.undo = []; UI.cd = null; UI.mull = {};
+    if (st.k === 'event') { S.screen = 'event'; S.G = null; S.evt = { id: st.ev, choice: {}, offer: {}, picked: {}, stage: 'choose', result: '' }; render(); save(); return; }
+    S.G = E.newBattle({ players: R.players.map(p => ({ name: p.name, faction: p.faction, ruler: p.ruler, deck: p.deck })), enc: st.enc, life: R.life, lifeMax: R.max, seed: rint(2 ** 31) });
+    UI.pi = S.G.seats[0]; UI.focusLanes = true;
+    S.screen = 'battle'; changed(); render(); save();
+  }
+  function finishBattle() {
+    const R = S.run, G = S.G;
+    R.life = Math.max(0, G.life);
+    if (G.phase === 'won') { R.won++; R.stop++; if (R.stop >= R.plan.length) { R.over = true; R.result = 'won'; } }
+    else { R.over = true; R.result = 'lost'; }
+    if (R.over) { if (R.mode === 'run') openPacks(); else { S.screen = 'setup'; S.run = null; S.G = null; render(); save(); } return; }
+    startStop();
+  }
+  // Packs (rulebook 13.3): 2 cards per battle won, 1 from your faction and 1 from a random faction (neutral counts as one).
+  // Proposed rates: ruler 1 in 35, rare 1 in 20. One of the boss's two cards, chosen at random, is rare or better.
+  // Duplicate protection: never a card you already own as many copies of as a deck can hold, or a ruler you own.
+  const PACK_LIM = { U: 2, R: 1 };
+  function openPacks() {
+    const R = S.run;
+    S.packs = R.players.map(p => {
+      const own = { ...p.coll }, rulers = new Set([p.ruler]), out = [];
+      const avail = (f, rar) => PLAYER_CARDS.filter(d => d.fac === f && d.rar === rar && (own[d.id] || 0) < PACK_LIM[rar]);
+      for (let b = 0; b < R.won; b++) {
+        const boss = R.result === 'won' && b === R.won - 1, bslot = rint(2) ? 'own' : 'rand';
+        for (const slot of ['own', 'rand']) {
+          const f = slot === 'own' ? p.faction : ['W', 'R', 'N'][rint(3)], sure = boss && slot === bslot;
+          if (Math.random() < 1 / 35) {
+            const rf = f === 'N' ? ['W', 'R'][rint(2)] : f, rs = RULERS.filter(r => r.fac === rf && !rulers.has(r.id));
+            if (rs.length) { const r = rs[rint(rs.length)]; rulers.add(r.id); out.push({ id: r.id, rar: 'X', slot, boss: sure }); continue; }
+          }
+          let rar = sure || Math.random() < 1 / 20 ? 'R' : 'U', pool = avail(f, rar), moved = false;
+          const other = rar === 'R' ? 'U' : 'R', elsewhere = shuffled(['W', 'R', 'N'].filter(x => x !== f));
+          // Fallbacks (plan S8): the other rarity, then another faction. The boss's guaranteed card looks for a rare elsewhere first.
+          const tries = sure ? [...elsewhere.map(g => [g, rar]), [f, other], ...elsewhere.map(g => [g, other])] : [[f, other], ...elsewhere.map(g => [g, rar]), ...elsewhere.map(g => [g, other])];
+          for (const [g, r] of tries) { if (pool.length) break; pool = avail(g, r); rar = r; moved = true; }
+          if (!pool.length) { out.push({ none: true, slot }); continue; }
+          const d = pool[rint(pool.length)]; own[d.id] = (own[d.id] || 0) + 1;
+          out.push({ id: d.id, rar: d.rar, slot, boss: sure, moved });
+        }
+      }
+      return out;
+    });
+    S.screen = 'pack'; S.G = null; render(); save();
+  }
+
+  // ---------- saving ----------
+  let saveT = 0;
+  function save() {
+    if (isClient()) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(() => { try { localStorage.setItem('coop-demo-save-1', JSON.stringify(S)); } catch (e) { /* ignore */ } }, 400);
+  }
+  const loadSaved = () => { try { const s = localStorage.getItem('coop-demo-save-1'); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+
+  // ---------- game loop ----------
+  let timer = 0, cdTimer = 0;
+  const delay = () => SPEEDS[UI.speed];
+  function changed() { UI.ver++; }
+  function schedule(ms) { clearTimeout(timer); if (isClient()) return; timer = setTimeout(tick, ms == null ? delay() : ms); }
+  function tick() {
+    const G = S.G; if (!G || S.screen !== 'battle' || isClient()) return;
+    if (G.phase === 'won' || G.phase === 'lost' || G.phase === 'mull') { render(); return; }
+    if (UI.paused) { render(); return; }
+    if (G.queue.length) { E.resolveNext(G); changed(); render(); schedule(); return; }
+    if (G.phase === 'main') {
+      if (E.allPassed(G)) {
+        if (G.players.length === 1) { UI.sel = null; E.endMain(G); changed(); render(); schedule(delay() / 2); }
+        else startCountdown();
+      }
+      return;
+    }
+    const before = G.phase + G.stage;
+    E.advance(G); changed();
+    if (G.phase === 'main') { UI.undo = []; UI.sel = null; }
+    render(); save();
+    schedule(G.queue.length ? delay() / 2 : before === G.phase + G.stage ? delay() / 2 : delay() / 3);
+  }
+  function startCountdown() {
+    if (UI.cd || isClient()) return;
+    UI.cd = Date.now() + 3000;
+    clearInterval(cdTimer);
+    cdTimer = setInterval(() => {
+      const G = S.G;
+      if (!G || G.phase !== 'main' || !E.allPassed(G) || G.queue.length) { UI.cd = null; clearInterval(cdTimer); render(); return; }
+      if (Date.now() >= UI.cd) { UI.cd = null; clearInterval(cdTimer); UI.sel = null; E.endMain(G); changed(); render(); schedule(delay() / 2); return; }
+      const el = $('#cd'); if (el) el.textContent = Math.ceil((UI.cd - Date.now()) / 1000);
+      if (isHost() && ON.link) ON.link.dirty();
+    }, 200);
+    render();
+  }
+  function act(fn, pi) {
+    const G = S.G; const snap = JSON.stringify(G);
+    if (fn() === false) return;
+    UI.undo.push({ snap, pi }); if (UI.undo.length > 40) UI.undo.shift();
+    changed(); render(); schedule();
+  }
+  function preview() {
+    if (UI.pvVer !== UI.ver) { UI.pv = S.G && S.G.phase === 'main' ? E.preview(S.G) : null; UI.pvVer = UI.ver; }
+    return UI.pv;
+  }
+
+  // ---------- small views ----------
+  const pc = pi => PCOL[pi % 4];
+  const typeLine = d => {
+    if (d.type === 'ruler') return `Ruler · Ultra · ${FACTIONS[d.fac].name}`;
+    if (d.enemy) return `${cap(d.type)} · Enemy`;
+    if (d.token) return `${cap(d.type)} · Token`;
+    return `${cap(d.type)} · ${RARN[d.rar] || ''}${d.fac ? ' · ' + FACTIONS[d.fac].name : ''}`;
+  };
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  function cardLines(d) {
+    const L = [];
+    if (d.type === 'ruler') { L.push('Passive: ' + d.passive); L.push('Signature card: ' + D(d.sig).name + '. ' + D(d.sig).text); return L; }
+    if (d.enemy && d.type === 'unit' && d.place) L.push(PLACE[d.place]);
+    if (d.text) L.push(d.text);
+    for (const h of ['onPlay', 'act', 'onAttack', 'breach', 'onEnter', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura']) if (d[h] && d[h].text) L.push(d[h].text);
+    if (d.upkeep) L.push(d.upkeep.text);
+    if (d.aiText) L.push(d.aiText);
+    if (d.noBurn) L.push('Can\'t be burned.');
+    if (d.burn) L.push(d.burn.text);
+    if (d.burnInstead) L.push(d.burnInstead.text);
+    return L;
+  }
+  function cardFace(d, o = {}) {
+    const kws = o.kw || d.kw;
+    const cost = o.cost != null ? o.cost : d.cost;
+    const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
+    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : typeLine(d);
+    const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
+    return `<span class="ct">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>
+      <span class="ty">${esc(ty)}${o.tag ? ` · <em>${esc(o.tag)}</em>` : ''}</span>
+      ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
+      <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
+      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
+  }
+  // Definitions of every keyword, status and term on a card, for the hover card.
+  function termsHTML(d, kw, st) {
+    const rows = [];
+    for (const k of kw) rows.push([kwName(k), kwHelp(k)]);
+    if (st) for (const k of Object.keys(ST)) if (st[k]) rows.push([ST[k][0] + (k === 'stun' ? '' : ' ' + st[k]), ST[k][1](st[k])]);
+    if (d.breach) rows.push(['Breach', 'Happens whenever this deals combat damage to the other side\'s life.']);
+    if (d.onAttack) rows.push(['Attack', 'Triggers when this attacks, so it resolves before the attack does.']);
+    if (d.upkeep) rows.push(['Fail', 'If you can\'t pay at the start of a round, this is destroyed.']);
+    if (d.enemy && !d.token) { rows.push([d.speed === 'fast' ? 'Fast' : 'Slow', d.speed === 'fast' ? 'Resolves at the start of the Enemy Phase, before enemy units act.' : 'Resolves at the end of the Enemy Phase, after enemy units act.']);
+      rows.push([`Threat cost ${d.tc || 1}`, 'How much of its foe\'s Threat this card uses when it\'s revealed.']); }
+    if (d.tie) rows.push([`Tie arrow ${d.tie}`, `When a rule on this card ties, it picks the ${d.tie === '→' ? 'rightmost' : 'leftmost'} option.`]);
+    if (d.rar === 'S') rows.push(['Signature card', 'Starts in your Ruler Zone. Play it once per battle; if it fizzles, it goes back and can be played again.']);
+    if (d.token) rows.push(['Token', 'Made by an effect. It leaves the game when it leaves the Board.']);
+    return rows.length ? `<dl class="terms">${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : '';
+  }
+  const btn = (a, label, extra = '', cls = '') => `<button type="button" class="b ${cls}" data-a="${a}" ${extra}>${label}</button>`;
+
+  // ---------- setup screen ----------
+  function setupView() {
+    const st = S.setup, saved = isClient() ? null : loadSaved(), dis = isClient() ? 'disabled' : '';
+    const canResume = saved && saved.screen && saved.screen !== 'setup' && saved.run;
+    const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+    const pl = st.players.slice(0, st.n).map((p, i) => {
+      const rulers = RULERS.filter(r => r.fac === p.faction), dd = mySeat(i) ? '' : 'disabled';
+      return `<div class="pset" style="--pc:${pc(i)}">
+        <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
+        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${['W', 'R'].map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
+        <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
+        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd}>
+          <b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
+      </div>`;
+    }).join('');
+    return `<main class="setup">
+      ${online() ? '' : tablesBanner()}<section class="hero">
+        <h1>Hold the lanes together</h1>
+        <p>A playable demo of rulebook draft 13 for testing the rules and the interface. Every name, number and card is a placeholder, and there's no card art.</p>
+        <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
+      </section>
+      ${online() ? seatsPanel() : lobbyHTML()}
+      <section class="cfg">
+        <div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[1, 2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
+          <p class="muted">${online() ? `Online: each player plays on their own screen, and the host plays any open seat. ${st.n === 1 ? '7 lanes.' : `${7 * st.n - 1} lanes.`}` : st.n === 1 ? 'Solo: 7 lanes.' : `Hot-seat: you control all ${st.n} players, switching hands with the tabs. ${7 * st.n - 1} lanes.`}</p></div>
+        <div class="psets">${pl}</div>
+        <div class="row"><h2>Mode</h2>
+          <div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
+          ${st.mode === 'run' ? '<p class="muted">Battle → Battle → Event → Battle → Elite → Boss. Life carries over, and you open a pack at the end.</p>' : `<label class="sel">Encounter <select id="enc" data-a="senc" ${dis}>${encOpts}</select></label>`}
+        </div>
+        <div class="row go">${isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big') + (canResume ? btn('resume', 'Continue saved game', '', 'big') : '')}</div>
+      </section>
+    </main>`;
+  }
+
+  // ---------- battle screen ----------
+  const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
+  function topBar() {
+    const R = S.run, brand = '<span class="brand">Co-op card game <small>rules demo</small></span>';
+    if (!R || S.screen === 'setup' || S.screen === 'wait') return `${brand}<span class="grow"></span>${btn('help', 'Rules and help')}`;
+    const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
+    return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
+      ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
+      ${S.screen === 'battle' && !isClient() ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${btn('help', 'Help')}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
+  }
+  // The online strip: the table, its seats, and how to invite people.
+  function onlineBar() {
+    if (!online()) return '';
+    const n = nSeats(), seats = seatList();
+    const chips = Array.from({ length: n }, (_, i) => (seats[i] ? `<li style="--pc:${pc(i)}"><b>P${i + 1}</b> ${esc(seatWho(i))}</li>`
+      : `<li style="--pc:${pc(i)}" class="open"><button type="button" data-a="n-invite" data-i="${i}" title="Copy an invite link to seat P${i + 1}"><b>P${i + 1}</b> open · copy invite</button></li>`)).join('');
+    const seated = new Set(seats.slice(0, n).filter(x => x && x.peer).map(x => x.peer));
+    const watch = ON.peers.filter(p => p.kind === 'viewer' && !p.sameTab && !seated.has(p.peer) && !(p.presence && p.presence.role === 'host')).length;
+    let note = '';
+    if (isClient() && !ON.hostHere) note = '<p class="bad">The host has left the table. The game waits here until they reopen it.</p>';
+    else if (!ON.conn) note = '<p class="bad">Connection lost. Reconnecting…</p>';
+    else if (isClient() && !mySeatAny()) {
+      const open = Array.from({ length: n }, (_, i) => i).filter(i => !seats[i]);
+      note = `<p class="muted">You're watching.${open.length ? ' Take an open seat to play: ' + open.map(i => btn('n-seat', `Take P${i + 1}`, `data-i="${i}"`)).join(' ') : ''}</p>`;
+    }
+    return `<section class="online" aria-label="Online table"><div class="orow"><span class="otag">${isHost() ? 'Hosting' : 'Online'}</span><span>Table <b>${esc(ON.code)}</b>${isClient() && S.M && S.M.host ? ` · host ${esc(nm(S.M.host))}` : ''}</span>
+      <ol class="chips">${chips}</ol>${watch ? `<span class="muted">${watch} watching</span>` : ''}<span class="grow"></span>
+      ${btn('n-invite', 'Copy invite link', 'data-i="-1"')}${isHost() ? btn('n-close', 'Close table') : btn('n-leave', 'Leave table')}</div>${note}</section>`;
+  }
+  const mySeatAny = () => Array.from({ length: nSeats() }, (_, i) => i).some(i => { const st = seatList()[i]; return st && st.peer === ON.peer; });
+  function phaseLabel(G) {
+    if (G.phase === 'mull') return 'Mulligan';
+    if (G.phase === 'enemy') return 'Enemy Phase: ' + ({ fast: 'fast intents', units: 'enemy units act', slow: 'slow intents', done: 'slow intents' }[G.stage] || '');
+    if (G.phase === 'endmain') return 'End of Main Phase';
+    return { recoup: 'Recoup Phase', main: 'Main Phase', end: 'End Phase', won: 'Victory', lost: 'Defeat' }[G.phase] || G.phase;
+  }
+  function statusBar(G, pv) {
+    const ph = G.phase === 'endmain' ? 'main' : G.phase;
+    const steps = PHASES.map(([k, n]) => `<li class="${ph === k ? 'now' : ''}">${n}</li>`).join('');
+    const lifeBox = (cls, label, v, m) => `<div class="lifebox ${cls}"><span>${label}</span><b>${v}</b><small>/ ${m}</small><span class="bar"><i style="width:${Math.max(0, Math.min(100, (100 * v) / m))}%"></i></span></div>`;
+    let pvt = '';
+    if (pv) {
+      const names = us => us.map(u => esc(E.cname(G, u))).join(', ');
+      const bits = [];
+      bits.push(pv.life ? `your life ${G.life} → <b class="bad">${pv.lifeAfter}</b>` : 'your life is safe');
+      if (pv.elife) bits.push(`enemy life ${G.elife} → <b class="good">${pv.elifeAfter}</b>`);
+      if (pv.lost.length) bits.push(`you lose <b class="bad">${names(pv.lost)}</b>`);
+      if (pv.killed.length) bits.push(`enemies lose <b class="good">${names(pv.killed)}</b>`);
+      pvt = `<p class="pv ${pv.outcome || ''}"><span>If everyone passes now:</span> ${pv.outcome === 'lose' ? '<b class="bad">the players lose this round.</b> ' : pv.outcome === 'win' ? '<b class="good">the players win this round.</b> ' : ''}${bits.join(' · ')}</p>`;
+    }
+    const cdn = isClient() ? (S.M && S.M.cd) || 0 : UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0;
+    const cd = cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : '';
+    return `<section class="status">
+      ${lifeBox('enemy', 'Enemy life', G.elife, G.emax)}
+      <div class="ph"><span>Round <b>${G.round}</b></span><ol class="steps">${steps}</ol>${['enemy', 'endmain', 'mull', 'won', 'lost'].includes(G.phase) ? `<span class="pl">${esc(phaseLabel(G))}</span>` : ''}</div>
+      ${lifeBox('ally', 'Your life', G.life, G.lifeMax)}
+      ${pvt}${cd}
+    </section>${UI.tools ? toolsBar() : ''}`;
+  }
+  function toolsBar() {
+    return `<section class="tools" aria-label="Testing tools">
+      ${btn('t-pause', UI.paused ? 'Resume Queue' : 'Pause Queue', '', UI.paused ? 'on' : '')}${btn('t-step', 'Step once')}
+      ${btn('t-mana', '+1 mana')}${btn('t-max', '+1 max mana')}${btn('t-draw', 'Draw a card')}
+      ${btn('t-heal', 'Heal players')}${btn('t-edmg', 'Enemy life −5')}${btn('t-win', 'Win battle')}${btn('t-lose', 'Lose battle')}
+      ${btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : '')}
+      <span class="muted">Tools act for the selected player.</span></section>`;
+  }
+  function foeStrip(G) {
+    const multi = G.players.length > 1;
+    return `<section class="foes">${Object.values(G.foes).map(f => {
+      const its = G.intents.map((I, i) => [I, i]).filter(([I]) => I.foe === f.k);
+      const thr = f.boss && multi ? G.seats.map(pi => `${esc(G.players[pi].name)} <b>${E.threatOf(G, f.k, pi)}</b>`).join(' · ') : `<b>${E.threatOf(G, f.k, f.facing != null ? f.facing : G.seats[0])}</b>`;
+      return `<div class="foe"><div class="fh"><b>${esc(f.name)}</b><span class="thr" data-h="f:${f.k}" tabindex="0">Threat ${thr}</span><span class="grow"></span><span class="muted">Deck ${f.deck.length}</span></div>
+        <div class="its">${its.length ? its.map(([I, i]) => intentCard(G, I, i)).join('') : '<span class="muted">No intents this round.</span>'}</div>
+        ${UI.peek ? `<div class="peek">Next: ${f.deck.slice(0, 4).map(u => esc(E.cname(G, u))).join(', ') || 'empty'}</div>` : ''}</div>`;
+    }).join('')}
+    ${f0rule(G)}</section>`;
+  }
+  const f0rule = G => { const enc = ENCOUNTERS.find(e => e.id === G.enc); return enc.rule ? `<div class="foe rule"><b>Special rule</b><span>${esc(enc.rule)}</span>${G.phased ? '<span class="bad">Phase 2 has begun.</span>' : ''}</div>` : ''; };
+  // An intent says everything it will do, and why it chose what it chose.
+  function intentCard(G, I, i) {
+    const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
+    const lines = cardLines(d).filter(l => !(d.place && l === PLACE[d.place]));
+    const kws = d.kw.map(k => `<li><b>${esc(kwName(k))}:</b> ${esc(kwHelp(k))}</li>`).join('');
+    const front = q && q.type === 'intent' && q.idx === i;
+    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" tabindex="0" style="--pc:${pc(I.for)}">
+      <div class="ih"><span class="tcost" title="Threat cost">${d.tc || 1}</span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span><b>${esc(d.name)}</b>
+        <span class="mini">${d.type === 'unit' ? `${d.atk}/${d.def}` : cap(d.type)}</span><span class="grow"></span>${G.players.length > 1 ? `<span class="for">for ${esc(G.players[I.for].name)}</span>` : ''}</div>
+      ${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}
+      ${lines.length ? `<p class="itx">${lines.map(esc).join(' ')}</p>` : ''}
+      ${kws ? `<ul class="ikw">${kws}</ul>` : ''}
+      <p class="ispd">${I.done ? 'Resolved.' : d.speed === 'fast' ? 'Resolves before enemy units act.' : 'Resolves after enemy units act.'}</p></div>`;
+  }
+  // What the front item of the Queue acts from and on, so the board can show it.
+  function frontRefs(G) {
+    const it = G.queue[0], r = {}; if (!it) return r;
+    const side = u => G.c[u] && G.c[u].side;
+    if (it.type === 'mob' || it.type === 'abil') {
+      r.src = it.uid;
+      if (it.act === 'move') r.sp = side(it.uid) + '-' + it.lane;
+      else if (it.tgt && it.tgt.k === 'unit') r.tgt = it.tgt.uid;
+      else if (it.tgt && it.tgt.k === 'lane') r.sp = (side(it.uid) === 'a' ? 'e' : 'a') + '-' + it.tgt.lane;
+    } else if (it.type === 'play') {
+      if (it.tgt.k === 'unit') r.tgt = it.tgt.uid; else if (it.tgt.k === 'space' || it.tgt.k === 'espace') r.sp = (it.tgt.side || 'a') + '-' + it.tgt.lane;
+    } else if (it.type === 'trig' || it.type === 'sys') r.src = it.src;
+    else if (it.type === 'intent') { const I = G.intents[it.idx]; if (I.lane != null) r.sp = I.side + '-' + I.lane; if (I.tgt && I.tgt.k === 'unit') r.tgt = I.tgt.uid; }
+    return r;
+  }
+  // targets for the current selection, in a common shape
+  function selTargets() {
+    const G = S.G, s = UI.sel; if (!s || !G || G.phase !== 'main') return [];
+    if (s.k === 'card') { const P = G.players[s.pi]; return E.playTargets(G, s.pi, s.uid).filter(t => E.cost(G, s.pi, s.uid, t) <= P.mana); }
+    if (s.k === 'unit') { const o = E.mobOptions(G, s.uid); return [...o.atk.map(t => ({ ...t, atk: 1 })), ...o.mv.map(l => ({ k: 'move', lane: l }))]; }
+    if (s.k === 'abil') return E.abilTargets(G, s.pi, s.uid);
+    return [];
+  }
+  function spaceTarget(T, side, lane, uid) {
+    if (uid) { const t = T.find(x => x.k === 'unit' && x.uid === uid); if (t) return t; }
+    return T.find(x => (x.k === 'space' && side === 'a' && x.lane === lane) || (x.k === 'espace' && x.side === side && x.lane === lane) || (x.k === 'lane' && side === 'e' && x.lane === lane) || (x.k === 'move' && side === 'a' && x.lane === lane)) || null;
+  }
+  function unitTile(G, uid, pv, tg, Q) {
+    const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), side = c.side;
+    const ctl = E.ctl(G, uid);
+    const canAct = side === 'a' && G.phase === 'main' && E.canMob(G, uid) && mySeat(ctl);
+    const left = side === 'a' ? Math.max(0, E.maxMob(G, uid) - c.mob) : 0;
+    const fresh = c.entered === G.round && !s.kw.includes('Charge');
+    const st = c.st || {};
+    const tags = [];
+    if (st.stun) tags.push('<i class="bad">Stunned</i>');
+    if (st.shield) tags.push(`<i class="sh">Shield ${st.shield}</i>`);
+    if (st.emp) tags.push(`<i class="good">+${st.emp} Atk</i>`);
+    if (st.weak) tags.push(`<i class="bad">−${st.weak} Atk</i>`);
+    if (st.exp) tags.push(`<i class="bad">Exposed ${st.exp}</i>`);
+    if (side === 'a' && fresh) tags.push('<i class="new">New: acts next round</i>');
+    const falls = pv && (pv.lost.includes(uid) || pv.killed.includes(uid));
+    const atkMod = s.atk - (d.atk || 0), defMod = s.def - (d.def || 0);
+    const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
+      Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? 'dragging' : ''].join(' ');
+    return `<div class="${cls}" data-uid="${uid}" data-h="u:${uid}" style="--pc:${side === 'a' ? pc(ctl) : 'var(--enemy)'}">
+      <span class="un">${esc(d.name)}</span>
+      ${s.kw.length ? `<span class="ukw">${s.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}
+      ${tags.length ? `<span class="utags">${tags.join('')}</span>` : ''}
+      ${falls ? '<span class="fall">Falls this round</span>' : ''}
+      ${tg ? `<span class="tgl">Targeted: ${esc(tg)}</span>` : ''}
+      <span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
+        ${side === 'a' ? `<span class="mob" title="Mobilise left">${fresh ? '' : Array.from({ length: E.maxMob(G, uid) }, (_, k) => `<i class="${k < left && !st.stun ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+        <span class="def ${c.dmg ? 'hurt' : ''} ${defMod > 0 ? 'up' : defMod < 0 ? 'dn' : ''}">${s.rem}${c.dmg ? `<small>/${s.def}</small>` : ''}</span></span>
+    </div>`;
+  }
+  function lanesHTML(G, pv) {
+    const T = selTargets(), selKind = UI.sel ? UI.sel.k : '', Q = frontRefs(G);
+    const inc = {};
+    if (pv) for (const e of pv.ev) if (e.k === 'atk' && e.side === 'e') { const key = e.tgt.k === 'unit' ? 'u' + e.tgt.uid : 'l' + e.tgt.lane; inc[key] = (inc[key] || 0) + e.n; }
+    const ghost = {}, eghost = {}, tgBy = {};
+    G.intents.forEach((I, i) => {
+      if (I.done) return; const d = D(G.c[I.uid].id);
+      if (d.type === 'unit' && I.lane != null) ghost[I.lane] = i;
+      if (d.type === 'enchant') eghost[I.side + I.lane] = d;
+      if (I.tgt && I.tgt.k === 'unit') tgBy[I.tgt.uid] = (tgBy[I.tgt.uid] ? tgBy[I.tgt.uid] + ', ' : '') + d.name;
+    });
+    const mine = new Set(E.lanesOf(G, UI.pi));
+    let h = '';
+    for (let l = 0; l < G.N; l++) {
+      const own = G.lanes[l].owners;
+      const label = G.players.length === 1 ? '' : own.map(p => `<i style="--pc:${pc(p)}">${esc(G.players[p].name)}</i>`).join('');
+      const sp = side => {
+        const uid = (side === 'a' ? G.ally : G.enemy)[l], en = (side === 'a' ? G.aen : G.een)[l];
+        const tt = spaceTarget(T, side, l, uid);
+        let tcls = '';
+        if (tt) tcls = tt.atk || tt.k === 'lane' ? 't-atk' : tt.k === 'move' ? 't-move' : selKind === 'card' && D(G.c[UI.sel.uid].id).type !== 'spell' ? 't-play' : 't-spell';
+        let body = '';
+        if (uid) body = unitTile(G, uid, pv, side === 'a' ? tgBy[uid] : '', Q);
+        else if (side === 'e' && ghost[l] != null) { const i = ghost[l], I = G.intents[i], d = D(G.c[I.uid].id), front = G.queue[0] && G.queue[0].type === 'intent' && G.queue[0].idx === i;
+          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}"><span class="un">${esc(d.name)}</span><span class="muted">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
+        else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
+        const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
+        const eg = eghost[side + l] ? `<span class="ench incoming">${esc(eghost[side + l].name)} incoming</span>` : '';
+        const hit = side === 'a' ? (uid ? inc['u' + uid] : inc['l' + l]) : 0;
+        const hitTag = hit ? `<span class="hit">${uid ? '−' + hit : '−' + hit + ' life'}</span>` : '';
+        const key = side + '-' + l;
+        return `<div class="sp ${side} ${tcls} ${side === 'a' && mine.has(l) ? 'mine' : ''} ${Q.sp === key ? 'qtgt' : ''}" data-a="sp" data-side="${side}" data-lane="${l}" data-sp="${key}"${tcls ? ' tabindex="0" role="button"' : ''}>${side === 'e' ? enc : ''}${body}${side === 'a' ? enc + eg : ''}${hitTag}</div>`;
+      };
+      h += `<div class="lane ${own.length > 1 ? 'shared' : ''}" style="--pc:${pc(own[0])};--pc2:${pc(own[1] != null ? own[1] : own[0])}">${sp('e')}<div class="lab"><b>${l + 1}</b>${label}</div>${sp('a')}</div>`;
+    }
+    return h;
+  }
+  function burnBlock(G, P, uid) {
+    if (!P.hand.includes(uid)) return 'Only cards in your hand can be burned.';
+    if (G.c[uid].burned) return 'Already burned this battle.';
+    if (D(G.c[uid].id).noBurn) return 'This card can\'t be burned.';
+    if (P.burnedRound) return 'You\'ve already burned this round.';
+    return '';
+  }
+  function playerPanel(G) {
+    const P = G.players[UI.pi], main = G.phase === 'main';
+    const tabs = G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
+    const me = mySeat(P.i);
+    const pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}"></i>`).join('');
+    const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
+    const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
+    const sig = P.rz[0];
+    const sigHTML = sig ? handCard(G, P, sig, true) : '';
+    const cards = P.hand.map(u => handCard(G, P, u, false)).join('');
+    return `<section class="pp" style="--pc:${pc(P.i)}">${tabs}
+      <div class="prow">
+        <div class="mana ${held ? (canB ? 'canburn' : 'noburn') : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}"><span class="ml">Mana</span><span class="pips">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="bst ${!held && !P.burnedRound ? 'good' : ''}">${esc(bmsg)}</span></div>
+        <div class="kv"><span>Deck</span><b>${P.deck.length}</b></div><div class="kv"><span>Graveyard</span><b>${P.grave.length}</b></div>
+        <div class="kv ruler" data-h="r:${P.i}" tabindex="0"><span>Ruler</span><b>${esc(D(P.ruler).name)}</b></div>
+        <span class="grow"></span>
+        ${btn('undo', 'Undo', canUndo() && main ? '' : 'disabled')}
+        ${btn('pass', P.passed ? 'Withdraw pass' : G.players.length > 1 ? 'Pass' : 'Pass (end Main Phase)', main && me ? '' : 'disabled', P.passed ? 'on' : 'primary')}
+      </div>
+      <div class="abar">${actionBar(G)}</div>
+      <div class="hand" aria-label="${esc(P.name)}'s hand">${sigHTML}${cards || '<span class="muted">No cards in hand.</span>'}</div>
+    </section>`;
+  }
+  function canUndo() {
+    if (isClient()) return !!(S.M && S.M.undo >= 0 && mySeat(S.M.undo));
+    const top = UI.undo[UI.undo.length - 1];
+    return !!top && (!online() || mySeat(top.pi));
+  }
+  function handCard(G, P, uid, isSig) {
+    const c = G.c[uid], d = D(c.id);
+    const can = E.canPlay(G, P.i, uid) && mySeat(P.i), mc = E.minCost(G, P.i, uid);
+    const tag = isSig ? 'Ruler Zone' : c.burned ? 'Burned' : '';
+    const on = UI.sel && UI.sel.uid === uid;
+    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? 'dragging' : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
+  }
+  function actionBar(G) {
+    const s = UI.sel, P = G.players[UI.pi];
+    if (G.phase !== 'main') return `<span class="muted">${G.phase === 'mull' ? 'Mulligan first.' : 'Players can\'t act until the next Main Phase.'}</span>`;
+    if (!mySeat(UI.pi)) return `<span class="muted">You're looking at ${esc(pLabel(UI.pi))}'s hand. Only the person in that seat can act for it.</span>`;
+    if (UI.drag) return `<span id="dragmsg">${esc(dragMsg(null))}</span>`;
+    if (!s) return `<span class="muted">Drag a card onto the board to play it, or onto your mana to burn it. Drag a unit to move or attack.</span>${P.passed ? ' <b>You have passed.</b>' : ''}`;
+    if (s.k === 'card') {
+      const d = D(G.c[s.uid].id), T = selTargets();
+      const msg = T.length ? (T[0].k === 'none' ? 'Drop it on the board to play it.' : 'Drop it on a highlighted space.') : P.mana < E.minCost(G, UI.pi, s.uid) ? 'Not enough mana to play it.' : 'No legal target.';
+      return `<b>${esc(d.name)}</b> <span class="muted">${msg}${E.canBurn(G, UI.pi, s.uid) ? ' Or drop it on your mana to burn it.' : ''}</span> ${btn('cancel', 'Cancel')}`;
+    }
+    if (s.k === 'unit') {
+      const c = G.c[s.uid], d = D(c.id), o = E.mobOptions(G, s.uid);
+      const why = c.zone !== 'board' ? '' : c.st.stun ? 'It\'s Stunned.' : c.entered === G.round && !E.stats(G, s.uid).kw.includes('Charge') ? 'It entered this round, so it can\'t act yet.' : c.mob >= E.maxMob(G, s.uid) ? 'It has already Mobilised this round.' : '';
+      const ab = d.act && E.canActivate(G, UI.pi, s.uid) ? btn('abil', esc(d.act.text), '', 'warm') : '';
+      return `<b>${esc(d.name)}</b> <span class="muted">${o.atk.length || o.mv.length ? `${o.atk.length ? 'Red: attack.' : ''} ${o.mv.length ? 'Blue: move.' : ''}` : why || 'No legal moves or attacks.'}</span> ${ab} ${btn('cancel', 'Cancel')}`;
+    }
+    if (s.k === 'abil') return `<b>${esc(D(G.c[s.uid].id).name)}</b> <span class="muted">Choose a target for its ability.</span> ${btn('cancel', 'Cancel')}`;
+    return '';
+  }
+  function queueBar(G) {
+    const shown = G.queue.slice(0, 8);
+    const items = shown.map((it, i) => { const who = E.isP(it.who) ? pc(it.who) : 'var(--enemy)';
+      return `<li class="qi ${it.kind} ${i === 0 ? 'now' : ''}" style="--pc:${who}" data-h="q:${i}" tabindex="0"><span class="qk">${i === 0 ? 'Next · ' : ''}${it.kind === 'trig' ? 'Trigger' : 'Action'}</span><span class="qd">${esc(it.desc)}</span></li>`; }).join('');
+    const more = G.queue.length > shown.length ? `<li class="qmore">+${G.queue.length - shown.length} more</li>` : '';
+    return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue<small>${G.queue.length ? G.queue.length + ' waiting' : 'empty'}</small></h3>
+      ${G.queue.length ? `<ol>${items}${more}</ol>` : ''}${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</section>`;
+  }
+  function logHTML(G) {
+    const rows = G.log.slice(-120).map(e => `<li class="${e.c}">${esc(e.m)}</li>`).join('');
+    return `<section class="panel log"><h3>Log</h3><ol id="log">${rows}</ol></section>`;
+  }
+  function tipHTML(key) {
+    const G = S.G, [k, a] = key.split(':');
+    const big = (d, o) => `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, o)}</div>`;
+    if (k === 'd') { const d = D(a); return d ? big(d) + termsHTML(d, d.kw) : ''; }
+    if (!G) return '';
+    if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a);
+    if (k === 'c' && G.c[a]) return handTip(G, a);
+    if (k === 'e' && G.c[a] && G.c[a].zone === 'board') { const c = G.c[a], d = D(c.id); return `<p class="tl">On the ${c.side === 'a' ? 'ally' : 'enemy'} space of ${E.ln(c.lane)}${E.isP(c.owner) && G.players.length > 1 ? `, owned by ${esc(G.players[c.owner].name)}` : ''}.</p>${big(d)}${termsHTML(d, d.kw)}`; }
+    if (k === 'i' && G.intents[+a]) {
+      const I = G.intents[+a], d = D(G.c[I.uid].id), now = E.intentNow(G, I);
+      return `<p class="tl">${esc(E.who(G, I.foe))}'s intent${G.players.length > 1 ? ' for ' + esc(G.players[I.for].name) : ''}${I.done ? ', resolved' : ''}.</p>${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}${big(d)}${termsHTML(d, d.kw)}`;
+    }
+    if (k === 'q' && G.queue[+a]) {
+      const it = G.queue[+a], src = it.type === 'intent' ? G.intents[it.idx].uid : it.uid || it.src, d = src && G.c[src] ? D(G.c[src].id) : null;
+      return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p><p class="muted">${it.kind === 'trig' ? 'A trigger: it resolves before the next action.' : 'An action: actions resolve in the order they were made.'}</p>${d ? big(d) : ''}`;
+    }
+    if (k === 'r' && G.players[+a]) return big(D(G.players[+a].ruler));
+    if (k === 'f' && G.foes[a]) {
+      const f = G.foes[a];
+      return `<p class="tl"><b>Threat</b></p><p>Each round, ${esc(f.name)} reveals cards for ${f.boss ? 'each player' : esc(G.players[f.facing].name)} from the top of its deck until the next card's threat cost won't fit in its Threat. It always reveals at least one.</p><p>Escalate cards raise its Threat by 1 when they resolve${f.boss ? ', for the player they were revealed for' : ''}.</p><p class="muted">Deck ${f.deck.length} · Graveyard ${f.grave.length}</p>`;
+    }
+    return '';
+  }
+  function unitTip(G, uid) {
+    const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];
+    if (c.side === 'a' && G.players.length > 1 && c.owner !== ctl) bits.push(`Owned by ${esc(G.players[c.owner].name)}, controlled by ${esc(G.players[ctl].name)}.`);
+    if (c.dmg) bits.push(`${c.dmg} damage: ${s.rem} of ${s.def} Def left.`);
+    const layers = s.layers.length ? `<h4>Auras and effects</h4><ol class="layers">${s.layers.map(L => `<li><b>${esc(L.label || '')}</b> <span class="muted">${[L.src && L.src !== 'Status' ? 'from ' + esc(L.src) : '', L.on === 'space' ? 'on its space' : '', esc(L.dur || '')].filter(Boolean).join(', ')}</span></li>`).join('')}</ol>` : '';
+    return `${bits.length ? `<p class="tl">${bits.join(' ')}</p>` : ''}<div class="card big ${c.side === 'e' ? 'en' : ''}">${cardFace(d, { stats: s, kw: s.kw })}</div>${termsHTML(d, s.kw, c.st)}${layers}`;
+  }
+  function handTip(G, uid) {
+    const c = G.c[uid], d = D(c.id), P = E.isP(c.owner) ? G.players[c.owner] : null, notes = [];
+    const mc = P ? E.minCost(G, P.i, uid) : d.cost;
+    if (P && isFinite(mc) && mc !== d.cost) notes.push(`Costs ${mc} now. ${D(P.ruler).name}: ${D(P.ruler).passive}`);
+    if (c.burned) notes.push('Burned this battle, so it can\'t be burned again.');
+    return `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost })}</div>${notes.length ? `<h4>Auras and effects</h4>${notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}` : ''}${termsHTML(d, d.kw)}`;
+  }
+
+  function mullView(G) {
+    const todo = G.seats.filter(pi => !G.players[pi].mull && mySeat(pi));
+    if (!todo.length) {
+      const wait = G.seats.filter(pi => !G.players[pi].mull).map(pLabel);
+      return `<div class="ov"><div class="dlg" role="dialog" aria-label="Mulligan"><h2>Waiting</h2><p>Waiting for ${esc(wait.join(', '))} to choose ${wait.length > 1 ? 'their opening hands' : 'an opening hand'}.</p></div></div>`;
+    }
+    if (!todo.includes(UI.pi)) UI.pi = todo[0];
+    const P = G.players[UI.pi], sel = UI.mull[UI.pi] || [];
+    return `<div class="ov"><div class="dlg wide" role="dialog" aria-label="Mulligan">
+      <h2>${G.players.length > 1 ? esc(P.name) + ': ' : ''}your opening hand</h2>
+      <p>Pick any cards to redraw. They go to the bottom of your deck, and you draw that many. You get one mulligan.</p>
+      <div class="hand">${P.hand.map(u => `<button type="button" class="card ${sel.includes(u) ? 'redraw' : ''}" data-a="mull" data-uid="${u}" data-h="c:${u}" aria-pressed="${sel.includes(u)}">${cardFace(D(G.c[u].id))}${sel.includes(u) ? '<span class="burnok">Redraw</span>' : ''}</button>`).join('')}</div>
+      <div class="row">${btn('mullgo', sel.length ? `Redraw ${sel.length} card${sel.length > 1 ? 's' : ''}` : 'Keep this hand', '', 'primary big')}</div></div></div>`;
+  }
+  function resultView(G) {
+    const R = S.run, won = G.phase === 'won';
+    const last = R.stop >= R.plan.length - 1;
+    const next = !won ? (R.mode === 'run' ? 'Open your pack' : 'Back to the menu') : R.mode !== 'run' ? 'Back to the menu' : last ? 'Open your pack' : 'Continue the run';
+    return `<div class="ov"><div class="dlg" role="dialog" aria-label="Battle over">
+      <h2 class="${won ? 'good' : 'bad'}">${won ? 'Victory' : 'Defeat'}</h2>
+      <p>${won ? `Enemy life reached 0 in round ${G.round}.` : `The players' life reached 0 in round ${G.round}.`} The players' life is ${Math.max(0, G.life)} of ${G.lifeMax}${won ? ' and carries over to the next battle.' : '.'}</p>
+      ${R.mode === 'run' ? `<p class="muted">Battles won this run: ${R.won + (won ? 1 : 0)}. Your end-of-run pack holds 2 cards for each.</p>` : ''}
+      <div class="row">${online() && !isHost() && !mySeatAny() ? '<span class="muted">Waiting for a player to continue.</span>' : btn('next', next, '', 'primary big')}</div></div></div>`;
+  }
+  function battleView() {
+    const G = S.G, pv = preview(), T = selTargets(), anywhere = T.length === 1 && T[0].k === 'none';
+    return `<main class="game"><div class="maincol">${statusBar(G, pv)}${foeStrip(G)}${queueBar(G)}
+      <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div>
+      ${playerPanel(G)}</div>
+      <aside class="side">${logHTML(G)}</aside></main>
+      ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
+  }
+  // ---------- event screen ----------
+  function eventView() {
+    const R = S.run, V = S.evt, ev = EVENTS.find(e => e.id === V.id);
+    let body = '';
+    if (V.stage === 'choose') {
+      const players = R.players.map((p, i) => {
+        const ch = V.choice[i];
+        const dd = mySeat(i) ? '' : 'disabled';
+        const offer = V.offer[i] ? `<div class="offer">${V.offer[i].map(id => `<button type="button" class="card ${V.picked[i] === id ? 'sel' : ''}" data-a="epick" data-i="${i}" data-v="${id}" data-h="d:${id}" ${dd}>${cardFace(D(id))}</button>`).join('')}</div>` : '';
+        return `<div class="pset" style="--pc:${pc(i)}"><h3>${esc(online() ? pLabel(i) : p.name)} · ${FACTIONS[p.faction].name}</h3>
+          <div class="opts">${ev.opts.map(o => `<button type="button" class="opt ${ch === o.id ? 'on' : ''}" data-a="echoose" data-i="${i}" data-v="${o.id}" ${dd}><b>${esc(o.label)}</b><span>${esc(o.text)}</span></button>`).join('')}</div>${offer}</div>`;
+      }).join('');
+      const ready = R.players.every((p, i) => V.choice[i] && (V.choice[i] !== 'train' || V.picked[i]));
+      body = `<p>${esc(ev.text)}${ev.mode === 'vote' ? ' Each player casts a vote.' : ''}</p><div class="psets">${players}</div>
+        <div class="row">${btn('eapply', ev.mode === 'vote' ? 'Count the votes' : 'Confirm choices', ready && (!isClient() || mySeatAny()) ? '' : 'disabled', 'primary big')}<span class="muted">Your life: ${R.life} of ${R.max}.</span></div>`;
+    } else {
+      body = `<p class="good">${esc(V.result)}</p><p>Once every choice is made, each player can change their deck (rulebook 13.4.2). Rulers can't change.</p>${deckEditor()}`;
+    }
+    return `<main class="eventpage"><section class="hero ev"><h1>${esc(ev.name)}</h1><p class="muted">Event · ${ev.mode === 'vote' ? 'group vote' : 'each player chooses for themselves'}</p></section><section class="cfg">${body}</section></main>`;
+  }
+  const LIM = { C: 3, U: 2, R: 1 };
+  function deckEditor() {
+    const R = S.run, V = S.evt, pi = R.players[UI.deckPi] ? UI.deckPi : 0, p = R.players[pi], dd = mySeat(pi) ? '' : 'disabled', ready = V.ready || {};
+    const counts = {}; for (const id of p.deck) counts[id] = (counts[id] || 0) + 1;
+    const ids = Object.keys(p.coll).sort((a, b) => (D(a).cost - D(b).cost) || D(a).name.localeCompare(D(b).name));
+    const valid = deckProblems(p);
+    const tabs = R.players.length > 1 ? `<div class="ptabs">${R.players.map((q, i) => `<button type="button" class="ptab ${i === pi ? 'on' : ''}" data-a="dtab" data-i="${i}" style="--pc:${pc(i)}"><b>${esc(online() ? pLabel(i) : q.name)}</b> ${q.deck.length} cards${deckProblems(q).length ? ' · needs fixing' : online() && ready[i] ? ' · done' : ''}</button>`).join('')}</div>` : '';
+    const rows = ids.map(id => { const d = D(id), n = counts[id] || 0, lim = Math.min(p.coll[id], LIM[d.rar] || 1);
+      return `<tr><td><b>${esc(d.name)}</b><small> ${esc(typeLine(d))}</small></td><td>${d.cost}</td><td>${p.coll[id]}</td><td class="num">${n} / ${lim}</td>
+        <td>${btn('dminus', '−', `data-v="${id}" aria-label="Remove ${esc(d.name)}" ${n && !dd ? '' : 'disabled'}`)} ${btn('dplus', '+', `data-v="${id}" aria-label="Add ${esc(d.name)}" ${n < lim && p.deck.length < 60 && !dd ? '' : 'disabled'}`)}</td></tr>`; }).join('');
+    const go = online()
+      ? `${mySeat(pi) ? btn('eready', ready[pi] ? 'Not done yet' : 'Done with this deck', `data-i="${pi}" data-v="${ready[pi] ? 0 : 1}" ${valid.length ? 'disabled' : ''}`, ready[pi] ? 'on' : 'primary big') : ''}<span class="muted">The run continues when every player is done: ${R.players.map((q, i) => `${esc(pLabel(i))} ${ready[i] ? 'done' : 'editing'}`).join(', ')}.</span>`
+      : btn('edone', 'Continue the run', R.players.every(q => !deckProblems(q).length) ? '' : 'disabled', 'primary big');
+    return `${tabs}<div class="deckhead"><h3>${esc(online() ? pLabel(pi) : p.name)}'s deck: ${p.deck.length} cards</h3><span class="muted">30–60 cards; up to 3 of a common, 2 of an uncommon, 1 of a rare.</span></div>
+      <div class="scroll"><table class="deck"><thead><tr><th>Card</th><th>Cost</th><th>Owned</th><th>In deck</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row">${valid.length ? `<span class="bad">${esc(valid.join(' '))}</span>` : ''}${go}</div>`;
+  }
+  function deckProblems(p) {
+    const o = []; if (p.deck.length < 30) o.push(`${p.name}'s deck needs at least 30 cards.`); if (p.deck.length > 60) o.push(`${p.name}'s deck can have at most 60 cards.`);
+    return o;
+  }
+  function applyEvent() {
+    const R = S.run, V = S.evt, ev = EVENTS.find(e => e.id === V.id), n = R.players.length;
+    const gain = (p, id) => { p.coll[id] = (p.coll[id] || 0) + 1; p.gained.push(id); };
+    const res = [];
+    if (ev.mode === 'each') {
+      R.players.forEach((p, i) => {
+        const c = V.choice[i];
+        if (c === 'rest') { const b = R.life; R.life = Math.min(R.max, R.life + 6); res.push(`${p.name} rests: life +${R.life - b}.`); }
+        if (c === 'train') { gain(p, V.picked[i]); res.push(`${p.name} gains ${D(V.picked[i]).name}.`); }
+        if (c === 'scrounge') { const pool = PLAYER_CARDS.filter(d => d.fac === 'N'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} finds ${d.name}.`); }
+      });
+    } else {
+      const tally = {}; Object.values(V.choice).forEach(v => (tally[v] = (tally[v] || 0) + 1));
+      const max = Math.max(...Object.values(tally)); const top = Object.keys(tally).filter(k => tally[k] === max);
+      const win = top[rint(top.length)];
+      res.push(`Votes: ${ev.opts.map(o => `${o.label} ${tally[o.id] || 0}`).join(', ')}.${top.length > 1 ? ' A tie, broken at random.' : ''}`);
+      if (win === 'mend') { const b = R.life; R.life = Math.min(R.max, R.life + 4 * n); res.push(`Blessing of mending: life +${R.life - b}.`); }
+      else R.players.forEach(p => { const pool = PLAYER_CARDS.filter(d => d.fac === p.faction && d.rar === 'R'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} gains ${d.name}.`); });
+    }
+    V.result = res.join(' '); V.stage = 'deck'; UI.deckPi = 0;
+  }
+
+  // ---------- pack screen ----------
+  function packView() {
+    const R = S.run;
+    const ps = R.players.map((p, i) => {
+      const cards = S.packs[i];
+      const face = x => x.none ? `<div class="card"><b>Nothing left</b><span class="muted">Duplicate protection: every card this slot could give is already at its limit.</span></div>`
+        : `<div class="card r-${x.rar}" data-h="d:${x.id}" tabindex="0">${cardFace(D(x.id), { tag: (x.slot === 'own' ? 'Your faction' : 'Random faction') + (x.boss ? ' · boss guarantee' : '') + (x.moved ? ' · moved by duplicate protection' : '') })}<span class="rar r-${x.rar}">${RARN[x.rar]}</span></div>`;
+      return `<div class="pset" style="--pc:${pc(i)}"><h3>${esc(online() ? pLabel(i) : p.name)}'s pack · ${cards.length} cards</h3>
+        ${cards.length ? `<div class="offer">${cards.map(face).join('')}</div>` : '<p class="muted">No battles won, so the pack is empty.</p>'}</div>`;
+    }).join('');
+    return `<main class="eventpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'Run complete' : 'Run over'}</h1>
+      <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: half from their own faction, half from a random faction (neutral counts as one). Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
+      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. The demo's pools are tiny, so it often moves cards to another faction. Nothing is saved to a collection.</p></section>
+      <section class="cfg"><div class="psets">${ps}</div><div class="row">${isClient() ? btn('n-leave', 'Leave table', '', 'primary big') + '<span class="muted">Or stay: the host can start another game at this table.</span>' : btn('quit', isHost() ? 'Back to the table' : 'Back to the menu', '', 'primary big')}</div></section></main>`;
+  }
+  // ---------- render ----------
+  let lastEvs = [];
+  function render() {
+    const app = $('#app');
+    const keep = {}; for (const s of ['.boardwrap', '.hand', '.side', '.log ol']) { const el = $(s); if (el) keep[s] = [el.scrollLeft, el.scrollTop]; }
+    const focusA = document.activeElement && document.activeElement.dataset ? [document.activeElement.dataset.a, document.activeElement.dataset.uid, document.activeElement.dataset.i, document.activeElement.dataset.v] : null;
+    const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    const top = $('#topin'); if (top) top.innerHTML = topBar();
+    let html = onlineBar();
+    if (S.screen === 'wait') html += waitView();
+    else if (S.screen === 'setup') html += setupView();
+    else if (S.screen === 'battle') html += battleView();
+    else if (S.screen === 'event') html += eventView();
+    else if (S.screen === 'pack') html += packView();
+    if (UI.help) html += helpView();
+    app.innerHTML = html;
+    for (const s in keep) { const el = $(s); if (el) { el.scrollLeft = keep[s][0]; el.scrollTop = keep[s][1]; } }
+    if (UI.focusLanes && S.screen === 'battle' && S.G) { UI.focusLanes = false; const ls = E.lanesOf(S.G, UI.pi), w = $('.boardwrap'), a = w && w.querySelector(`[data-sp="a-${ls[0]}"]`), b = w && w.querySelector(`[data-sp="a-${ls[ls.length - 1]}"]`); if (a && b) w.scrollLeft = Math.max(0, (a.offsetLeft + b.offsetLeft + b.offsetWidth) / 2 - w.clientWidth / 2); }
+    const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+    if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
+    else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+    if (S.screen === 'battle' && S.G) { drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs); fxEvents(evs); }
+    if (isHost()) { if (ON.link) ON.link.dirty(); advertise(); }
+    if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
+    if (UI.drag) { const r = DR.over; markOver(r ? dropAt(r.x, r.y) : null); }
+  }
+  function drawArrows() {
+    const svg = $('.board svg.arrows'), pv = UI.pv; if (!svg) return;
+    const board = svg.parentElement, br = board.getBoundingClientRect();
+    svg.setAttribute('width', board.scrollWidth); svg.setAttribute('height', board.scrollHeight);
+    svg.setAttribute('viewBox', `0 0 ${board.scrollWidth} ${board.scrollHeight}`);
+    if (!pv) { svg.innerHTML = ''; return; }
+    const seen = new Set(); let paths = '';
+    for (const e of pv.ev) {
+      if (e.k !== 'atk' || e.side !== 'e') continue;
+      const key = e.uid + ':' + (e.tgt.k === 'unit' ? e.tgt.uid : 'l' + e.tgt.lane); if (seen.has(key)) continue; seen.add(key);
+      const a = board.querySelector(`[data-sp="e-${e.lane}"]`), b = board.querySelector(`[data-sp="a-${e.tgt.lane}"]`); if (!a || !b) continue;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      const x1 = ra.left - br.left + ra.width / 2 + (e.tgt.lane - e.lane) * 10, y1 = ra.bottom - br.top - 8;
+      const x2 = rb.left - br.left + rb.width / 2, y2 = rb.top - br.top + 10;
+      const my = (y1 + y2) / 2;
+      paths += `<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" class="${e.tgt.k === 'lane' ? 'life' : ''}" marker-end="url(#ah)"/>`;
+    }
+    svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--enemy)"/></marker></defs>${paths}`;
+  }
+  function fxEvents(evs) {
+    if (!evs.length || UI.speed === 'instant') return;
+    const layer = $('#fx'); if (!layer) return;
+    const count = {};
+    const spawn = (el, txt, cls) => {
+      if (!el) return; const r = el.getBoundingClientRect(); if (!r.width) return;
+      const k = Math.round(r.left) + ':' + Math.round(r.top); count[k] = (count[k] || 0) + 1;
+      const f = document.createElement('div'); f.className = 'float ' + cls; f.textContent = txt;
+      f.style.left = r.left + r.width / 2 + 'px'; f.style.top = r.top + r.height / 3 + (count[k] - 1) * 18 + 'px';
+      layer.appendChild(f); setTimeout(() => f.remove(), 1300);
+    };
+    for (const e of evs) {
+      if (e.k === 'dmg') spawn(document.querySelector(`[data-uid="${e.uid}"]`), '−' + e.n, 'dmg');
+      else if (e.k === 'heal') spawn(document.querySelector(`[data-uid="${e.uid}"]`), '+' + e.n, 'heal');
+      else if (e.k === 'shield') spawn(document.querySelector(`[data-uid="${e.uid}"]`), 'Shield −' + e.n, 'sh');
+      else if (e.k === 'life') spawn($(e.side === 'a' ? '.lifebox.ally' : '.lifebox.enemy'), (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'heal' : 'dmg');
+      else if (e.k === 'die') spawn(document.querySelector(`[data-sp="${e.side}-${e.lane}"]`), 'Destroyed', 'dmg');
+      else if (e.k === 'fizzle') spawn(document.querySelector(`[data-uid="${e.uid}"]`) || $('.abar'), 'Fizzled', 'sh');
+      else if (e.k === 'status') spawn(document.querySelector(`[data-uid="${e.uid}"]`), { stun: 'Stunned', shield: 'Shield +' + e.n, emp: '+' + e.n + ' Atk', exp: 'Exposed', weak: '−' + e.n + ' Atk' }[e.s] || e.s, e.s === 'stun' || e.s === 'exp' ? 'dmg' : 'heal');
+      else if (e.k === 'atk') { const el = document.querySelector(`[data-uid="${e.uid}"]`); if (el) el.classList.add('strike'); }
+      else if (e.k === 'phase') spawn($('.lifebox.enemy'), 'Phase 2', 'dmg');
+      else if (e.k === 'threat') spawn(document.querySelector(`[data-h="f:${e.foe}"]`), 'Threat ' + e.n, 'dmg');
+    }
+  }
+  function helpView() {
+    return `<div class="ov" data-a="closehelp-bg"><div class="dlg wide help" role="dialog" aria-label="Help">${$('#helptext').innerHTML}<div class="row">${btn('closehelp', 'Close', '', 'primary')}</div></div></div>`;
+  }
+
+  // ---------- input ----------
+  function selectUnit(uid) {
+    const G = S.G, c = G.c[uid];
+    if (c.side === 'a' && !mySeat(E.ctl(G, uid))) { UI.sel = null; return; }
+    if (c.side === 'a') UI.pi = E.ctl(G, uid);
+    UI.sel = { k: 'unit', uid, pi: UI.pi };
+  }
+  function boardClick(side, lane, uid) {
+    const G = S.G, s = UI.sel;
+    if (G.phase === 'main' && s) {
+      const T = selTargets(), t = T.length === 1 && T[0].k === 'none' && s.k === 'card' ? T[0] : spaceTarget(T, side, lane, uid);
+      if (t) {
+        if (s.k === 'card') { doCmd({ k: 'play', pi: s.pi, uid: s.uid, t }); UI.sel = null; render(); return; }
+        if (s.k === 'unit') { const pi = E.ctl(G, s.uid); doCmd({ k: 'mob', pi, uid: s.uid, ch: t.k === 'move' ? { act: 'move', lane: t.lane } : { act: 'atk', tgt: t } }); if (isClient() || !E.canMob(S.G, s.uid)) UI.sel = null; render(); return; }
+        if (s.k === 'abil') { doCmd({ k: 'abil', pi: s.pi, uid: s.uid, t }); UI.sel = null; render(); return; }
+      }
+    }
+    if (uid && G.c[uid].side === 'a') { if (s && s.uid === uid) UI.sel = null; else selectUnit(uid); }
+    else UI.sel = null;
+    render();
+  }
+  function onClick(e) {
+    if (Date.now() < DR.quietUntil) return;
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a, G = S.G, st = S.setup;
+    if (t.disabled) return;
+    switch (a) {
+      case 'sn': doCmd({ k: 'sn', v: +t.dataset.v }); break;
+      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v }); break;
+      case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v }); break;
+      case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
+      case 'start': if (isClient()) return; newRun(); return;
+      case 'resume': { if (isClient()) return; const s = loadSaved(); if (s) { S = s; UI.undo = []; UI.sel = null; UI.cd = null; if (isHost()) fixSeats(); if (S.G) { UI.pi = firstMine(S.G); changed(); } render(); schedule(300); } return; }
+      case 'n-host': hostTable(); return;
+      case 'n-reopen': reopenTable(); return;
+      case 'n-join': joinTable(t.dataset.v, t.dataset.i != null ? +t.dataset.i : -1); return;
+      case 'n-invite': copyInvite(+t.dataset.i); return;
+      case 'n-retry': startOnline(); return;
+      case 'n-see': { const l = document.getElementById('lobby'); if (l) { l.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const h = l.querySelector('h3') || l.querySelector('h2'); if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.focus({ preventScroll: true }); } } return; }
+      case 'n-leave': leaveTable(); return;
+      case 'n-close': closeTable(); return;
+      case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
+      case 'help': UI.help = true; break;
+      case 'closehelp': UI.help = false; break;
+      case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
+      case 'quit': if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
+      case 'tools': if (isClient()) return; UI.tools = !UI.tools; break;
+      case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
+      case 'hand': {
+        if (!G || G.phase !== 'main' || !mySeat(UI.pi)) return;
+        const uid = t.dataset.uid;
+        UI.sel = UI.sel && UI.sel.uid === uid ? null : { k: 'card', uid, pi: UI.pi };
+        break;
+      }
+      case 'manaburn': { const s = UI.sel; if (!s || s.k !== 'card' || !E.canBurn(G, s.pi, s.uid)) return; doCmd({ k: 'burn', pi: s.pi, uid: s.uid }); UI.sel = null; break; }
+      case 'abil': if (UI.sel) UI.sel = { k: 'abil', uid: UI.sel.uid, pi: UI.pi }; break;
+      case 'cancel': UI.sel = null; break;
+      case 'pass': { if (!G || !mySeat(UI.pi)) return; const v = !G.players[UI.pi].passed; doCmd({ k: 'pass', pi: UI.pi, v }); UI.sel = null;
+        if (v && G.players.length > 1) { const nx = G.seats.find(pi => pi !== UI.pi && !G.players[pi].passed && mySeat(pi)); if (nx != null) UI.pi = nx; }
+        render(); return; }
+      case 'undo': doCmd({ k: 'undo' }); UI.sel = null; break;
+      case 'sp': { boardClick(t.dataset.side, +t.dataset.lane, e.target.closest('[data-uid]') ? e.target.closest('[data-uid]').dataset.uid : null); return; }
+      case 'mull': { if (!mySeat(UI.pi)) return; const u = t.dataset.uid, arr = UI.mull[UI.pi] = UI.mull[UI.pi] || []; const i = arr.indexOf(u); if (i >= 0) arr.splice(i, 1); else arr.push(u); break; }
+      case 'mullgo': { doCmd({ k: 'mull', pi: UI.pi, uids: UI.mull[UI.pi] || [] }); if (!isClient() && S.G.phase !== 'mull') { UI.pi = firstMine(S.G); UI.focusLanes = true; } break; }
+      case 'next': doCmd({ k: 'next' }); return;
+      case 't-pause': if (isClient()) return; UI.paused = !UI.paused; if (!UI.paused) schedule(50); break;
+      case 't-step': if (G.queue.length) E.resolveNext(G); else if (G.phase !== 'main') E.advance(G); changed(); break;
+      case 't-mana': act(() => { G.players[UI.pi].mana++; }); return;
+      case 't-max': act(() => { G.players[UI.pi].max++; G.players[UI.pi].mana++; }); return;
+      case 't-draw': act(() => { E.draw(G, UI.pi, 1); E.check(G); }); return;
+      case 't-heal': act(() => { G.life = G.lifeMax; }); return;
+      case 't-edmg': act(() => { G.elife -= 5; E.check(G); }); return;
+      case 't-win': act(() => { G.elife = 0; E.check(G); }); return;
+      case 't-lose': act(() => { G.life = 0; E.check(G); }); return;
+      case 't-peek': UI.peek = !UI.peek; break;
+      case 'echoose': doCmd({ k: 'echoose', i: +t.dataset.i, v: t.dataset.v }); break;
+      case 'epick': doCmd({ k: 'epick', i: +t.dataset.i, v: t.dataset.v }); break;
+      case 'eapply': doCmd({ k: 'eapply' }); break;
+      case 'dtab': UI.deckPi = +t.dataset.i; break;
+      case 'dplus': doCmd({ k: 'dplus', i: UI.deckPi, v: t.dataset.v }); break;
+      case 'dminus': doCmd({ k: 'dminus', i: UI.deckPi, v: t.dataset.v }); break;
+      case 'eready': doCmd({ k: 'eready', i: +t.dataset.i, v: t.dataset.v === '1' }); break;
+      case 'edone': doCmd({ k: 'edone' }); return;
+      default: return;
+    }
+    render();
+  }
+  function onChange(e) {
+    const t = e.target;
+    if (t.id === 'nname') { setName(t.value); return; }
+    if (t.id === 'speed') { if (isClient()) return; UI.speed = t.value; try { localStorage.setItem('coop-demo-speed', UI.speed); } catch (x) { /* ignore */ } schedule(); }
+    if (t.id === 'enc') doCmd({ k: 'senc', v: t.value });
+    render();
+  }
+  // ---------- hover cards ----------
+  const tip = { key: null, el: null, t: 0, touch: 0 };
+  function placeTip(el) {
+    const t = $('#tip'); if (!t || t.hidden) return;
+    if (innerWidth < 640) { t.classList.add('dock'); t.style.left = t.style.top = ''; return; }
+    t.classList.remove('dock');
+    const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
+    let x = r.right + 10; if (x + w > innerWidth - 8) x = r.left - w - 10; if (x < 8) x = Math.max(8, Math.min(innerWidth - w - 8, r.left));
+    let y = r.top; if (y + h > innerHeight - 8) y = innerHeight - h - 8; if (y < 8) y = 8;
+    t.style.left = x + 'px'; t.style.top = y + 'px';
+  }
+  function showTip(el) {
+    const h = tipHTML(el.dataset.h); if (!h) return hideTip();
+    tip.key = el.dataset.h; tip.el = el;
+    const t = $('#tip'); t.innerHTML = h; t.hidden = false; placeTip(el);
+  }
+  function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
+  function onOver(e) {
+    if (UI.drag || Date.now() - tip.touch < 900) return;
+    const el = e.target.closest('[data-h]'); clearTimeout(tip.t);
+    if (!el) { if (tip.key) tip.t = setTimeout(hideTip, 120); return; }
+    if (el.dataset.h === tip.key) { tip.el = el; return; }
+    tip.t = setTimeout(() => showTip(el), tip.key ? 60 : 260);
+  }
+  function onOut(e) {
+    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-h]') : null;
+    if (to) return; clearTimeout(tip.t); if (tip.key) tip.t = setTimeout(hideTip, 120);
+  }
+
+  // ---------- drag and drop: cards to the board or the mana pool, units to their targets ----------
+  const DR = { st: null, ghost: null, over: null, lp: 0, quietUntil: 0 };
+  function dropAt(x, y) {
+    const G = S.G, s = UI.sel; if (!G || !s) return null;
+    const el = document.elementFromPoint(x, y); if (!el) return null;
+    const T = selTargets();
+    if (s.k === 'card') {
+      const m = el.closest('.mana'); if (m) return { el: m, burn: E.canBurn(G, s.pi, s.uid) };
+      if (T.length === 1 && T[0].k === 'none' && el.closest('.boardwrap')) return { el: el.closest('.boardwrap'), t: T[0] };
+    }
+    const sp = el.closest('.sp'); if (!sp) return null;
+    const side = sp.dataset.side, lane = +sp.dataset.lane, uid = (side === 'a' ? G.ally : G.enemy)[lane];
+    const t = spaceTarget(T, side, lane, uid); return t ? { el: sp, t } : null;
+  }
+  function dragMsg(r) {
+    const G = S.G, s = UI.sel; if (!s) return '';
+    const name = D(G.c[s.uid].id).name;
+    if (!r) return s.k === 'card' ? `${name}: drop it on a highlighted space${E.canBurn(G, s.pi, s.uid) ? ', or on your mana to burn it' : ''}.` : `${name}: drop it on a red space to attack or a blue one to move.`;
+    if (r.burn === true) return `Burn ${name}: +1 max mana, and 1 mana now.`;
+    if (r.burn === false) return burnBlock(G, G.players[s.pi], s.uid) || `${name} can't be burned.`;
+    const t = r.t;
+    if (s.k === 'card') return `Play ${name}${t.k === 'unit' ? ' on ' + E.cname(G, t.uid) : t.k === 'none' ? '' : ' into ' + E.ln(t.lane)} (${E.cost(G, s.pi, s.uid, t)} mana).`;
+    if (t.k === 'move') return `Move ${name} to ${E.ln(t.lane)}.`;
+    return `${name} attacks ${t.k === 'unit' ? E.cname(G, t.uid) : 'the empty ' + E.ln(t.lane)}.`;
+  }
+  function markOver(r) {
+    document.querySelectorAll('.dropover').forEach(x => x.classList.remove('dropover'));
+    if (r && r.el && r.burn !== false) r.el.classList.add('dropover');
+    const m = $('#dragmsg'); if (m) m.textContent = dragMsg(r);
+  }
+  function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch') {
+      tip.touch = Date.now();
+      if (tip.key && !e.target.closest('#tip')) hideTip();
+      const h = e.target.closest('[data-h]'); clearTimeout(DR.lp);
+      if (h) DR.lp = setTimeout(() => { if (!DR.st || !DR.st.started) { DR.st = null; showTip(h); DR.quietUntil = Date.now() + 700; } }, 480);
+    }
+    const G = S.G; if (!G || S.screen !== 'battle' || G.phase !== 'main') return;
+    const card = e.target.closest('[data-a="hand"]'), unit = e.target.closest('.u.a[data-uid]');
+    if (card && !mySeat(UI.pi)) return;
+    if (unit && !card && !mySeat(E.ctl(G, unit.dataset.uid))) return;
+    if (card) DR.st = { kind: 'card', uid: card.dataset.uid, pi: UI.pi, x0: e.clientX, y0: e.clientY };
+    else if (unit && E.canMob(G, unit.dataset.uid)) DR.st = { kind: 'unit', uid: unit.dataset.uid, pi: E.ctl(G, unit.dataset.uid), x0: e.clientX, y0: e.clientY };
+  }
+  function beginDrag(d) {
+    const G = S.G; d.started = true; clearTimeout(DR.lp); hideTip();
+    if (d.kind === 'unit') UI.pi = d.pi;
+    UI.sel = { k: d.kind, uid: d.uid, pi: d.pi }; UI.drag = d;
+    const g = document.createElement('div'); g.className = 'dragghost';
+    g.innerHTML = d.kind === 'card' ? `<div class="card">${cardFace(D(G.c[d.uid].id), { short: true })}</div>` : `<div class="u a" style="--pc:${pc(d.pi)}"><span class="un">${esc(E.cname(G, d.uid))}</span></div>`;
+    $('#fx').appendChild(g); DR.ghost = g;
+    render();
+  }
+  function onMove(e) {
+    const d = DR.st; if (!d) return;
+    if (!d.started) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; beginDrag(d); }
+    e.preventDefault();
+    DR.ghost.style.transform = `translate(${e.clientX - 40}px, ${e.clientY - 30}px)`;
+    DR.over = { x: e.clientX, y: e.clientY }; markOver(dropAt(e.clientX, e.clientY));
+    const w = $('.boardwrap'); if (w) { const r = w.getBoundingClientRect(); if (e.clientY > r.top && e.clientY < r.bottom) { if (e.clientX < r.left + 48) w.scrollLeft -= 14; else if (e.clientX > r.right - 48) w.scrollLeft += 14; } }
+  }
+  function endDrag(e, cancel) {
+    clearTimeout(DR.lp);
+    const d = DR.st; DR.st = null; if (!d || !d.started) return;
+    const G = S.G, r = cancel ? null : dropAt(e.clientX, e.clientY);
+    if (DR.ghost) DR.ghost.remove(); DR.ghost = null; DR.over = null; UI.drag = null; DR.quietUntil = Date.now() + 250;
+    if (r && G && G.phase === 'main') {
+      if (r.burn === true) doCmd({ k: 'burn', pi: d.pi, uid: d.uid });
+      else if (r.t && d.kind === 'card') doCmd({ k: 'play', pi: d.pi, uid: d.uid, t: r.t });
+      else if (r.t && d.kind === 'unit') doCmd({ k: 'mob', pi: d.pi, uid: d.uid, ch: r.t.k === 'move' ? { act: 'move', lane: r.t.lane } : { act: 'atk', tgt: r.t } });
+    }
+    UI.sel = null; render();
+  }
+  document.addEventListener('click', onClick);
+  { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
+  document.addEventListener('change', onChange);
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || ''; });
+  document.addEventListener('mouseover', onOver);
+  document.addEventListener('mouseout', onOut);
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-h]'); if (el && !UI.drag && e.target.matches(':focus-visible')) showTip(el); });
+  document.addEventListener('focusout', () => { if (tip.key) hideTip(); });
+  document.addEventListener('pointerdown', onDown);
+  document.addEventListener('pointermove', onMove, { passive: false });
+  document.addEventListener('pointerup', e => endDrag(e, false));
+  document.addEventListener('pointercancel', e => endDrag(e, true));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { const tt = document.getElementById('toast'); if (tt && !tt.hidden) { tt.hidden = true; return; } if (UI.help) UI.help = false; else UI.sel = null; hideTip(); render(); return; }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-a]:not(button)')) { e.preventDefault(); onClick({ target: e.target }); }
+  });
+  window.addEventListener('resize', () => { if (S.screen === 'battle') drawArrows(); hideTip(); });
+  window.addEventListener('scroll', () => { if (tip.el) placeTip(tip.el); }, { passive: true });
+
+  // ---------- commands: every change to the game goes through runCmd, so the host can run a follower's too ----------
+  const ownK = (o, k) => typeof k === 'string' && !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const tgtOf = t => (t && typeof t === 'object' ? { k: String(t.k), uid: typeof t.uid === 'string' ? t.uid : undefined, lane: Number.isInteger(t.lane) ? t.lane : undefined, side: typeof t.side === 'string' ? t.side : undefined } : null);
+  function doCmd(c) {
+    if (isClient()) { if (!ON.link || !ON.link.req(c)) { ON.err = 'Not connected to the host yet.'; render(); } return; }
+    runCmd(c, null);
+  }
+  // May this command act for seat pi? from is null for this page, or the follower's peer.
+  function may(pi, from) {
+    if (!Number.isInteger(pi) || pi < 0 || pi >= nSeats()) return false;
+    if (from == null) return mySeat(pi);
+    const st = ON.seats[pi]; return !!(st && st.peer === from.peer);
+  }
+  const seated = from => from == null || ON.seats.some((st, i) => i < nSeats() && st && st.peer === from.peer);
+  function runCmd(c, from) {
+    if (!c || typeof c.k !== 'string') return;
+    const G = S.G, st = S.setup, V = S.evt, R = S.run, local = from == null;
+    switch (c.k) {
+      case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
+      case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
+      case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
+      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !['W', 'R'].includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; break; }
+      case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; break; }
+      case 'seat': takeSeat(from, c.i); break;
+      case 'play': case 'burn': case 'abil': case 'mob': {
+        if (!G || S.screen !== 'battle' || G.phase !== 'main' || !may(c.pi, from) || !G.players[c.pi] || !ownK(G.c, c.uid)) return;
+        const pi = c.pi, u = c.uid, ch = c.ch || {};
+        if (c.k === 'play') act(() => E.play(G, pi, u, tgtOf(c.t)), pi);
+        else if (c.k === 'burn') act(() => E.burn(G, pi, u), pi);
+        else if (c.k === 'abil') act(() => E.activate(G, pi, u, tgtOf(c.t)), pi);
+        else act(() => E.mobilise(G, pi, u, ch.act === 'move' ? { act: 'move', lane: ch.lane } : { act: 'atk', tgt: tgtOf(ch.tgt) }), pi);
+        return;
+      }
+      case 'pass': if (!G || G.phase !== 'main' || !may(c.pi, from) || !G.players[c.pi]) return; E.setPass(G, c.pi, !!c.v); if (!c.v) UI.cd = null; changed(); schedule(50); break;
+      case 'mull': { if (!G || G.phase !== 'mull' || !may(c.pi, from) || !G.players[c.pi] || G.players[c.pi].mull) return; const P = G.players[c.pi];
+        E.mulligan(G, c.pi, Array.isArray(c.uids) ? [...new Set(c.uids)].filter(u => P.hand.includes(u)) : []); changed(); if (G.phase !== 'mull') schedule(300); break; }
+      case 'undo': { const top = UI.undo[UI.undo.length - 1]; if (!G || G.phase !== 'main' || !top || (online() && !may(top.pi, from))) return;
+        UI.undo.pop(); S.G = JSON.parse(top.snap); UI.cd = null; changed(); fixSel(); break; }
+      case 'next': if (!G || S.screen !== 'battle' || (G.phase !== 'won' && G.phase !== 'lost') || !seated(from)) return; finishBattle(); return;
+      case 'echoose': { if (S.screen !== 'event' || !V || V.stage !== 'choose' || !may(c.i, from)) return; const ev = EVENTS.find(e => e.id === V.id); if (!ev.opts.some(o => o.id === c.v)) return;
+        V.choice[c.i] = c.v;
+        if (c.v === 'train' && !V.offer[c.i]) { const pool = shuffled(PLAYER_CARDS.filter(d => d.fac === R.players[c.i].faction && d.rar === 'U')); V.offer[c.i] = pool.slice(0, 2).map(d => d.id); }
+        if (c.v !== 'train') { delete V.offer[c.i]; delete V.picked[c.i]; }
+        break; }
+      case 'epick': if (S.screen !== 'event' || !V || V.stage !== 'choose' || !may(c.i, from) || !V.offer[c.i] || !V.offer[c.i].includes(c.v)) return; V.picked[c.i] = c.v; break;
+      case 'eapply': if (S.screen !== 'event' || !V || V.stage !== 'choose' || !seated(from) || !R.players.every((p, i) => V.choice[i] && (V.choice[i] !== 'train' || V.picked[i]))) return; applyEvent(); save(); break;
+      case 'dplus': case 'dminus': {
+        if (S.screen !== 'event' || !V || V.stage !== 'deck' || !may(c.i, from)) return;
+        const p = R.players[c.i]; if (!ownK(p.coll, c.v)) return;
+        const n = p.deck.filter(x => x === c.v).length, lim = Math.min(p.coll[c.v], LIM[D(c.v).rar] || 1);
+        if (c.k === 'dplus') { if (n >= lim || p.deck.length >= 60) return; p.deck.push(c.v); } else { if (!n) return; p.deck.splice(p.deck.lastIndexOf(c.v), 1); }
+        if (V.ready) delete V.ready[c.i];
+        break; }
+      case 'eready': { if (S.screen !== 'event' || !V || V.stage !== 'deck' || !may(c.i, from)) return; V.ready = V.ready || {};
+        if (c.v && !deckProblems(R.players[c.i]).length) V.ready[c.i] = true; else delete V.ready[c.i];
+        if (R.players.every((p, i) => V.ready[i] && !deckProblems(p).length)) { R.stop++; startStop(); return; }
+        break; }
+      case 'edone': if (!local || online() || S.screen !== 'event' || !V || V.stage !== 'deck' || !R.players.every(q => !deckProblems(q).length)) return; R.stop++; startStop(); return;
+      default: return;
+    }
+  }
+  // After a change arrives, drop a selection that no longer makes sense.
+  function fixSel() {
+    const s = UI.sel, G = S.G; if (!s) return;
+    if (!G || G.phase !== 'main' || !ownK(G.c, s.uid)) { UI.sel = null; return; }
+    if (s.k === 'card') { const P = G.players[s.pi]; if (!P || !(P.hand.includes(s.uid) || P.rz.includes(s.uid))) UI.sel = null; }
+    else { const c = G.c[s.uid]; if (c.zone !== 'board' || c.side !== 'a') UI.sel = null; }
+  }
+
+  // ---------- online: seats ----------
+  const peerName = p => nm(p && p.presence && p.presence.name) || 'Player';
+  function takeSeat(from, i) {
+    if (!isHost()) return;
+    const cur = ON.seats.findIndex(x => x && (from ? x.peer === from.peer : x.host));
+    if (i === -1) { if (from && cur >= 0) ON.seats[cur] = null; return; }
+    if (!Number.isInteger(i) || i < 0 || i >= nSeats() || ON.seats[i]) return;
+    const rec = cur >= 0 ? ON.seats[cur] : from ? { peer: from.peer, name: peerName(from) } : { host: true, name: ON.me };
+    if (cur >= 0) ON.seats[cur] = null;
+    ON.seats[i] = rec;
+  }
+  function fixSeats() {
+    if (!isHost()) return;
+    const n = nSeats(), free = () => ON.seats.findIndex((x, k) => k < n && !x);
+    for (let i = n; i < 4; i++) if (ON.seats[i]) { const j = free(); if (j >= 0) ON.seats[j] = ON.seats[i]; ON.seats[i] = null; }
+    if (!ON.seats.some(x => x && x.host)) { const j = free(); if (j >= 0) ON.seats[j] = { host: true, name: ON.me }; }
+  }
+  // The table's seats before the game starts. An open seat is a button that copies an invite link to it.
+  function seatsPanel() {
+    const n = nSeats(), seats = seatList(), host = isHost(), watcher = isClient() && !mySeatAny();
+    const tiles = Array.from({ length: n }, (_, i) => {
+      const st = seats[i], p = S.setup.players[i];
+      if (!st) return `<li class="seat open" style="--pc:${pc(i)}">
+        <button type="button" class="seatbtn" data-a="n-invite" data-i="${i}"><b>P${i + 1}</b><span>Open seat</span><small>Click to copy an invite link</small></button>
+        ${watcher || (host && i === n - 1 && i > 0) ? `<div class="seatx">${watcher ? btn('n-seat', 'Sit here', `data-i="${i}"`, 'primary') : ''}${host && i === n - 1 && i > 0 ? btn('sn', 'Remove seat', `data-v="${n - 1}"`) : ''}</div>` : ''}</li>`;
+      const me = mySeat(i) && (host ? !!st.host : st.peer === ON.peer), r = RULERS.find(x => x.id === p.ruler);
+      return `<li class="seat" style="--pc:${pc(i)}"><div class="seatbtn"><b>P${i + 1}</b><span>${esc(nm(st.name) || 'Player')}${st.host ? ' <i class="tag">Host</i>' : ''}${me ? ' <i class="tag you">You</i>' : ''}</span>
+        <small>${esc(FACTIONS[p.faction].name)}${r ? ` · ${esc(r.name)}` : ''}${host && st.peer && ON.miss[st.peer] ? ' · reconnecting…' : ''}</small></div>
+        ${isClient() && me ? `<div class="seatx">${btn('n-seat', 'Watch instead', 'data-i="-1"')}</div>` : ''}</li>`;
+    }).join('');
+    const add = host && n < 4 ? `<li class="seat add"><button type="button" class="seatbtn" data-a="sn" data-v="${n + 1}"><b>+</b><span>Add a seat</span><small>Then click it to copy an invite link</small></button></li>` : '';
+    return `<section class="cfg seats" aria-label="Seats"><div class="row"><h2>Seats at table ${esc(ON.code)}</h2>
+      <p class="muted">Click an open seat to copy an invite link to it.${host ? ' You play any seat nobody takes.' : watcher ? ' You\'re watching: choose Sit here to play.' : ''}</p></div>
+      <ol class="seatgrid">${tiles}${add}</ol></section>`;
+  }
+  function hostPeers(ps, ch) {
+    ON.peers = ch.peers;
+    // Peers who already hold a seat go first, and a seat is only reclaimed by name when its own peer is really gone,
+    // so a watcher who shares a player's name can't take the seat of a player who is still here.
+    const here = new Set(ch.peers.map(p => p.peer)), holds = p => ON.seats.some(x => x && x.peer === p.peer);
+    ps = ps.slice().sort((a, b) => holds(b) - holds(a));
+    for (const p of ps) {
+      delete ON.miss[p.peer];
+      if (!p.presence || p.presence.role !== 'player') continue;
+      const name = peerName(p), at = ON.seats.findIndex(x => x && x.peer === p.peer);
+      if (at >= 0) { if (ON.seats[at].name !== name) ON.seats[at] = { peer: p.peer, name }; continue; }
+      if (ON.known[p.peer]) continue;
+      ON.known[p.peer] = true;
+      const back = ON.seats.findIndex(x => x && x.peer && ON.miss[x.peer] && !here.has(x.peer) && x.name === name);
+      if (back >= 0) { delete ON.miss[ON.seats[back].peer]; ON.seats[back] = { peer: p.peer, name }; continue; }
+      const w = p.presence.want;
+      let free = Number.isInteger(w) && w >= 0 && w < nSeats() && !ON.seats[w] ? w : ON.seats.findIndex((x, k) => k < nSeats() && !x);
+      if (free < 0 && S.screen === 'setup' && S.setup.n < 4) { S.setup.n++; fixSeats(); free = ON.seats.findIndex((x, k) => k < nSeats() && !x); }
+      if (free >= 0) ON.seats[free] = { peer: p.peer, name };
+    }
+    for (const p of ch.left) if (ON.seats.some(x => x && x.peer === p.peer)) ON.miss[p.peer] = Date.now();
+    render();
+  }
+  // A player who has been gone for 20 seconds gives their seat back to the host.
+  function sweepSeats() {
+    let gone = false;
+    ON.seats.forEach((x, i) => { if (x && x.peer && ON.miss[x.peer] && Date.now() - ON.miss[x.peer] > 20000) { ON.seats[i] = null; delete ON.miss[x.peer]; delete ON.known[x.peer]; gone = true; } });
+    if (gone) render();
+  }
+  function shareView() {
+    const top = UI.undo[UI.undo.length - 1];
+    return { screen: S.screen, setup: S.setup, run: S.run, G: S.G ? { ...S.G, ev: [] } : null, evt: S.evt, packs: S.packs,
+      M: { seats: ON.seats, host: ON.me, cd: UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0, undo: top && S.G && S.G.phase === 'main' ? top.pi : -1, paused: UI.paused } };
+  }
+  function advertise() {
+    if (!isHost() || !ON.room) return;
+    const n = nSeats(), seats = ON.seats.slice(0, n), st = S.setup, R = S.run;
+    const mode = R ? R.mode : st.mode, enc = ENCOUNTERS.find(e => e.id === (R && R.mode === 'battle' ? R.plan[0].enc : st.enc));
+    const tbl = { code: ON.code, name: ON.me, n, taken: seats.filter(Boolean).length, phase: S.screen === 'setup' ? 'setup' : 'playing',
+      seats: seats.map(x => (x ? x.name : null)), hs: seats.findIndex(x => x && x.host), mode, enc: mode === 'battle' && enc ? enc.name : '', where: whereNow() };
+    const j = JSON.stringify(tbl) + JSON.stringify(ON.seats);
+    if (j === ON.adv) return; ON.adv = j;
+    ON.room.presence({ tbl }).catch(() => {});
+    try { localStorage.setItem('coop-demo-table', JSON.stringify({ code: ON.code, seats: ON.seats })); } catch (e) { /* ignore */ }
+  }
+  function lastTable() {
+    try {
+      const t = JSON.parse(localStorage.getItem('coop-demo-table') || 'null');
+      if (!t || !/^[a-z0-9]{6}$/.test(t.code) || !Array.isArray(t.seats)) return null;
+      const seats = [0, 1, 2, 3].map(i => { const x = t.seats[i]; return !x ? null : x.host ? { host: true, name: ON.me } : typeof x.peer === 'string' ? { peer: x.peer, name: nm(x.name) || 'Player' } : null; });
+      return { code: t.code, seats };
+    } catch (e) { return null; }
+  }
+  function tableOf(p) {
+    const t = p.presence && p.presence.tbl; if (!t || typeof t !== 'object' || !/^[a-z0-9]{6}$/.test(t.code)) return null;
+    const n = Math.max(1, Math.min(4, Math.floor(+t.n) || 1));
+    const txt = v => (typeof v === 'string' ? v.replace(/[<>"&`]/g, '').slice(0, 60) : '');
+    const seats = Array.isArray(t.seats) ? Array.from({ length: n }, (_, i) => { const x = t.seats[i]; return typeof x === 'string' && x ? nm(x) || 'Player' : null; }) : null;
+    const taken = seats ? seats.filter(Boolean).length : Math.max(0, Math.min(n, Math.floor(+t.taken) || 0)), phase = t.phase === 'setup' ? 'setup' : 'playing';
+    return { code: t.code, name: nm(t.name) || 'Someone', n, taken, open: n - taken, room: phase === 'setup' && n < 4, phase, seats,
+      hs: Number.isInteger(t.hs) && t.hs >= 0 && t.hs < n ? t.hs : -1, mode: t.mode === 'battle' ? 'battle' : t.mode === 'run' ? 'run' : '', enc: txt(t.enc), where: txt(t.where) };
+  }
+  // Where a table's game has got to, in a few words, for the list of open tables.
+  function whereNow() {
+    const R = S.run, G = S.G;
+    if (S.screen === 'setup' || !R) return 'Setting up';
+    const k = R.plan[R.stop] ? R.plan[R.stop].k : 'battle', stop = R.mode === 'run' ? `${cap(k)}, stop ${R.stop + 1} of ${R.plan.length}` : '';
+    const add = x => (stop ? `${stop}, ${x}` : cap(x));
+    if (S.screen === 'battle' && G) return add(G.phase === 'mull' ? 'mulligans' : G.phase === 'won' || G.phase === 'lost' ? G.phase : `round ${G.round}`);
+    if (S.screen === 'pack') return 'Opening packs';
+    return stop || 'Playing';
+  }
+  // Invite links open the artifact's own page with the table (and seat) in its hash.
+  const inviteURL = i => `${location.origin}${location.pathname}#table-${ON.code}${i >= 0 ? '-p' + (i + 1) : ''}`;
+  let toastT = 0;
+  function toast(html, keep) {
+    const el = document.getElementById('toast'); if (!el) return;
+    el.innerHTML = `<div class="tmsg">${html}</div><button type="button" class="b tx" aria-label="Close">Close</button>`;
+    el.hidden = false; clearTimeout(toastT);
+    if (!keep) toastT = setTimeout(() => { el.hidden = true; }, 9000);
+  }
+  function legacyCopy(text) {
+    const back = document.activeElement, a = document.createElement('textarea');
+    a.value = text; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    a.remove(); if (back && back.focus) back.focus();
+    return ok;
+  }
+  // Must run inside the click handler: the browser only lets a click write to the clipboard.
+  function copyInvite(i) {
+    if (!online() || !ON.code) return;
+    const url = inviteURL(i), what = i >= 0 ? `seat P${i + 1}` : 'this table';
+    const done = ok => {
+      if (ok) toast(`<b>Invite link for ${what} copied.</b> Send it to whoever you want to play with: it opens this table${i >= 0 ? ` and seats them in P${i + 1} if it's still open` : ''}.`);
+      else {
+        toast(`<b>Copy this invite link for ${what}:</b> <input id="invurl" type="text" readonly value="${esc(url)}" aria-label="Invite link">`, true);
+        const f = document.getElementById('invurl'); if (f) { f.focus(); f.select(); }
+      }
+    };
+    let p = null;
+    try { p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : null; } catch (e) { p = null; }
+    if (p && p.then) p.then(() => done(true), () => done(legacyCopy(url)));
+    else done(legacyCopy(url));
+  }
+  const setHash = h => { try { if (h ? location.hash !== '#' + h : location.hash) location.hash = h; } catch (e) { /* ignore */ } };
+  function setName(v) { ON.me = nm(v); try { localStorage.setItem('coop-demo-name', ON.me); } catch (e) { /* ignore */ } }
+
+  // ---------- online: hosting, joining, leaving ----------
+  function watchConn(T) {
+    let t = 0;
+    const off = T.onConnection(ok => { clearTimeout(t); if (ok) { if (!ON.conn) { ON.conn = true; render(); } } else t = setTimeout(() => { ON.conn = false; render(); }, 2000); });
+    ON.offConn = () => { clearTimeout(t); off(); };
+  }
+  function netFail(e) {
+    const code = (e && e.code) || 'error';
+    if (isClient()) { leaveTable(); ON.err = `Lost the table (${code}).`; render(); }
+    else if (isHost()) { closeTable(true); ON.err = `The table closed (${code}). Your game is still here: reopen the table to carry on together.`; render(); }
+  }
+  async function hostTable(code, seats) {
+    if (!ON.room || online() || ON.busy) return false;
+    if (!ON.me) { ON.err = 'Type your name first.'; render(); const f = $('#nname'); if (f) f.focus(); return false; }
+    ON.busy = true; ON.err = ''; render();
+    code = code || NET.rid(6);
+    let T = null;
+    try { T = NET.scope(ON.room, code); await T.emit('st', { hello: 1 }); }
+    catch (e) {
+      ON.busy = false; if (T) T.leave().catch(() => {});
+      ON.err = `Couldn't open a table (${(e && e.code) || 'error'}). Try again in a moment.`;
+      render(); return false;
+    }
+    ON.busy = false; ON.mode = 'host'; ON.T = T; ON.code = code; ON.known = {}; ON.miss = {}; ON.hostHere = true; ON.conn = true; ON.adv = '';
+    ON.seats = seats || [{ host: true, name: ON.me }, null, null, null];
+    for (const x of ON.seats) if (x && x.peer) ON.miss[x.peer] = Date.now();
+    fixSeats();
+    ON.link = NET.host(T, { name: ON.me, view: shareView, onReq: (p, c) => { runCmd(c, p); render(); }, onPeers: hostPeers, onError: netFail });
+    watchConn(T);
+    ON.sweep = setInterval(sweepSeats, 2000);
+    setHash('table-' + code);
+    render();
+    return true;
+  }
+  async function reopenTable() {
+    const t = lastTable(), s = loadSaved(); if (!t) return;
+    if (s && s.screen) { S = s; UI.undo = []; UI.sel = null; UI.cd = null; }
+    if (await hostTable(t.code, t.seats)) { if (S.G) { UI.pi = firstMine(S.G); changed(); } render(); schedule(300); }
+  }
+  async function joinTable(code, want = -1) {
+    if (!ON.room || online() || ON.busy || !/^[a-z0-9]{6}$/.test(code || '')) return;
+    ON.busy = true; ON.err = ''; render();
+    let T = null;
+    try { T = NET.scope(ON.room, code); }
+    catch (e) { ON.busy = false; ON.err = `Couldn't join that table (${(e && e.code) || 'error'}).`; render(); return; }
+    ON.busy = false;
+    clearTimeout(timer); clearInterval(cdTimer); UI.cd = null;
+    ON.local = S; ON.mode = 'client'; ON.T = T; ON.last = null; ON.code = code; ON.hostHere = false; ON.peer = null; ON.peers = []; ON.conn = true;
+    S = { screen: 'wait', setup: JSON.parse(JSON.stringify(S.setup)), run: null, G: null, evt: null, packs: null, M: null };
+    UI.sel = null; UI.tools = false; UI.paused = false; UI.undo = []; UI.mull = {}; UI.peek = false;
+    ON.link = NET.follow(T, { name: ON.me || 'Player', want, onState, onHost: hp => { ON.hostHere = !!hp; render(); },
+      onPeers: peers => { ON.peers = peers; const me = peers.find(p => p.sameTab); if (me) ON.peer = me.peer; render(); }, onError: netFail });
+    watchConn(T);
+    setHash('table-' + code);
+    render();
+  }
+  function onState(st, evs) {
+    if (!st || typeof st !== 'object' || !st.setup) return;
+    // The follower patches its state in place, so compare with what this page last showed.
+    const L = ON.last || {}, was = L.screen, wasPhase = L.phase, wasStage = L.stage;
+    S = st;
+    ON.last = { screen: S.screen, phase: S.G && S.G.phase, stage: S.evt && S.evt.stage };
+    if (S.G && !Array.isArray(S.G.ev)) S.G.ev = [];
+    changed();
+    if (S.G && S.screen === 'battle' && (was !== 'battle' || (wasPhase === 'mull' && S.G.phase !== 'mull') || !S.G.players[UI.pi])) { UI.pi = firstMine(S.G); UI.focusLanes = true; UI.sel = null; if (was !== 'battle') UI.mull = {}; }
+    if (S.evt && S.evt.stage === 'deck' && wasStage !== 'deck' && S.run) { const i = S.run.players.findIndex((p, k) => mySeat(k)); UI.deckPi = i >= 0 ? i : 0; }
+    fixSel();
+    try { render(); } catch (e) { console.warn('Render failed', e); }
+    if (evs && evs.length) fxEvents(evs);
+  }
+  function endLink() {
+    if (ON.link) ON.link.close(); ON.link = null;
+    if (ON.offConn) ON.offConn(); ON.offConn = null;
+    if (ON.T) ON.T.leave().catch(() => {}); ON.T = null;
+    clearInterval(ON.sweep); ON.sweep = 0;
+    ON.code = null; ON.peers = []; ON.hostHere = false; ON.conn = true;
+  }
+  function leaveTable() {
+    if (!isClient()) return;
+    endLink(); ON.mode = 'off';
+    S = ON.local || { screen: 'setup', setup: S.setup, run: null, G: null, evt: null, packs: null };
+    delete S.M; ON.local = null;
+    UI.sel = null; UI.undo = []; UI.cd = null; UI.mull = {};
+    if (S.G) { UI.pi = S.G.seats[0]; changed(); schedule(300); }
+    setHash(''); render();
+  }
+  function closeTable(keep) {
+    if (!isHost()) return;
+    endLink(); ON.mode = 'off'; ON.seats = [null, null, null, null]; ON.adv = '';
+    if (ON.room) ON.room.presence({ tbl: null }).catch(() => {});
+    if (!keep) { try { localStorage.removeItem('coop-demo-table'); } catch (e) { /* ignore */ } setHash(''); }
+    if (S.G) UI.pi = S.G.seats[0];
+    render();
+  }
+
+  // ---------- online: views ----------
+  function waitView() {
+    return `<main class="eventpage"><section class="hero"><h1>Joining table ${esc(ON.code || '')}</h1>
+      <p>${ON.hostHere ? 'Getting the game from the host…' : 'Waiting for the host. If they closed this table, leave it and pick another.'}</p></section></main>`;
+  }
+  // Open tables, the most joinable first: open seats, then tables still setting up.
+  function tableList() {
+    const score = t => (t.open ? 0 : t.room ? 1 : 2) * 2 + (t.phase === 'setup' ? 0 : 1);
+    return ON.tables.slice().sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+  }
+  const seatsWord = k => `${k} open seat${k === 1 ? '' : 's'}`;
+  function tableCard(t) {
+    const dis = ON.busy ? 'disabled' : '';
+    const badge = t.open ? `<span class="badge on">${seatsWord(t.open)}</span>` : t.room ? '<span class="badge on">Room for more</span>' : '<span class="badge">Full</span>';
+    const what = [t.phase === 'setup' ? 'Setting up' : 'Playing', t.mode === 'run' ? 'Full run' : t.mode === 'battle' ? `Single battle${t.enc ? ': ' + esc(t.enc) : ''}` : '', t.phase === 'setup' ? '' : esc(t.where)].filter(Boolean).join(' · ');
+    const seats = t.seats ? `<ol class="tseats">${t.seats.map((x, i) => (x ? `<li style="--pc:${pc(i)}"><b>P${i + 1}</b> ${esc(x)}${i === t.hs ? ' <small>host</small>' : ''}</li>`
+      : `<li style="--pc:${pc(i)}" class="open"><button type="button" data-a="n-join" data-v="${t.code}" data-i="${i}" ${dis}><b>P${i + 1}</b> open · join this seat</button></li>`)).join('')}</ol>`
+      : `<p class="muted">${t.taken} of ${t.n} seat${t.n > 1 ? 's' : ''} taken</p>`;
+    return `<li class="tcard"><div class="th"><b>${esc(t.name)}'s table</b>${badge}<span class="grow"></span><span class="muted code">${t.code}</span></div>
+      <p class="muted">${what}</p>${seats}
+      <div class="tgo">${btn('n-join', t.open || t.room ? 'Join' : 'Watch', `data-v="${t.code}" ${dis}`, t.open || t.room ? 'primary' : '')}<span class="muted">${t.open ? 'Join takes the first open seat.' : t.room ? 'Joining adds a seat.' : 'Every seat is taken; you can watch, and sit if one opens.'}</span></div></li>`;
+  }
+  // A strip at the top of the start screen, so open tables are seen before anything else.
+  function tablesBanner() {
+    if (ON.status === 'none' && /^#table-[a-z0-9]{6}/.test(location.hash || '')) return `<section class="tbanner" aria-label="Invite"><span class="otag">Invite</span>
+      <span>You were invited to a table, but the game server can't be reached right now.</span><span class="grow"></span>${btn('n-see', 'Why')}</section>`;
+    if (ON.status !== 'ready' || !ON.tables.length) return '';
+    const list = tableList(), k = list.length, t = list[0], open = list.filter(x => x.open || x.room).length;
+    const msg = k === 1 ? `<b>${esc(t.name)}'s table</b> is open · ${t.open ? seatsWord(t.open) : t.room ? 'room for more' : 'full'} · ${t.phase === 'setup' ? 'setting up' : 'playing'}`
+      : `<b>${k} tables</b> are open${open ? ` · ${open} you can join` : ''}`;
+    return `<section class="tbanner" aria-label="Open tables"><span class="otag">Live</span><span>${msg}</span><span class="grow"></span>
+      ${k === 1 && (t.open || t.room) ? btn('n-join', 'Join', `data-v="${t.code}" ${ON.busy ? 'disabled' : ''}`, 'primary') : ''}${btn('n-see', k === 1 ? 'See the table' : 'See tables')}</section>`;
+  }
+  function lobbyHTML() {
+    let body;
+    if (ON.status === 'connecting') body = '<p class="muted">Connecting…</p>';
+    else if (ON.status !== 'ready') body = `<p class="bad">Couldn't reach the game server.</p>
+      <p>Check your connection, then try again. You can still play hot-seat below.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
+    else {
+      const last = lastTable(), saved = loadSaved(), list = tableList();
+      const tables = list.length ? `<ul class="tables">${list.map(tableCard).join('')}</ul>`
+        : '<p class="muted">No tables are open right now. Host one, then click an open seat to copy an invite link for the people you want to play with.</p>';
+      body = `<div class="row"><label class="sel">Your name <input id="nname" type="text" maxlength="16" autocomplete="nickname" value="${esc(ON.me)}" placeholder="Name"></label>
+        ${btn('n-host', 'Host a table', ON.busy ? 'disabled' : '', 'primary')}${last && saved && saved.screen ? btn('n-reopen', 'Reopen your last table', ON.busy ? 'disabled' : '') : ''}</div>
+        ${ON.err ? `<p class="bad">${esc(ON.err)}</p>` : ''}
+        <h3 tabindex="-1">Open tables${list.length ? ` <span class="badge">${list.length}</span>` : ''}</h3>${tables}
+        <p class="muted">The list updates by itself. The host's screen runs the game, so the host keeps this page open and chooses the settings below, before or after opening the table. People who join take open seats, and the host plays any seat nobody takes.</p>`;
+    }
+    return `<section class="cfg lobby" id="lobby" aria-label="Play online"><h2>Play online</h2>${body}</section>`;
+  }
+  async function startOnline() {
+    if (ON.room) return;
+    ON.status = 'connecting'; if (S.screen === 'setup' && !online()) render();
+    let room = null;
+    try { room = window.ROOM ? await window.ROOM.connect() : null; } catch (e) { room = null; }
+    ON.room = room; ON.status = room ? 'ready' : 'none';
+    if (room) {
+      room.onPeers(ch => {
+        const seen = new Set();
+        ON.tables = ch.peers.filter(p => p.kind === 'viewer' && !p.sameTab).map(tableOf).filter(t => t && !seen.has(t.code) && seen.add(t.code));
+        if (S.screen === 'setup' && !online()) render();
+      }, () => { if (!online()) { ON.status = 'none'; render(); } });
+      const fromHash = () => {
+        const m = /^#table-([a-z0-9]{6})(?:-p([1-4]))?$/.exec(location.hash || '');
+        if (m && !online()) { const last = lastTable(); if (!(last && last.code === m[1])) joinTable(m[1], m[2] ? +m[2] - 1 : -1); }
+      };
+      fromHash();
+      if (!startOnline.hashed) { startOnline.hashed = true; window.addEventListener('hashchange', () => { if (ON.room) fromHash(); }); }
+    }
+    if (S.screen === 'setup') render();
+  }
+
+  // ---------- boot ----------
+  const startApp = data => {
+    if (data && data.S && data.S.screen) { S = data.S; if (S.G) { UI.pi = S.G.seats[0]; changed(); schedule(300); } }
+    render();
+  };
+  startApp({});
+  window.DEMO = { get S() { return S; }, UI, ON, render, tick, view: () => (isHost() ? shareView() : S) };
+  startOnline();
+}

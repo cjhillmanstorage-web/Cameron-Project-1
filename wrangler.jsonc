@@ -1,0 +1,15 @@
+{
+  // Cloudflare settings for the game. You shouldn't need to change anything here.
+  // "name" becomes part of your address: https://<name>.<your-subdomain>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "coop-card-game",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-20",
+  // The game's files (HTML, scripts) are served straight from this folder.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // One small "Durable Object" holds the lobby: who is online and the messages between them.
+  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }] },
+  // SQLite-backed, so it runs on Cloudflare's free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
+  "observability": { "enabled": true }
+}
