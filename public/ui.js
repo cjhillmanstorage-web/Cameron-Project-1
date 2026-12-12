@@ -30,7 +30,7 @@
   // ---------- app state ----------
   const defaultsP = i => ({ faction: i % 2 ? 'R' : 'W', ruler: i % 2 ? 'raidlord' : 'steward' });
   let S = { screen: 'setup', setup: { n: 1, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
-  const UI = { pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
+  const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
   // ---------- online play (transport in net.js) ----------
@@ -215,7 +215,8 @@
     const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
     const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : typeLine(d);
     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
-    return `<span class="ct">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>
+    const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'W'})`;
+    return `<span class="ct" style="--fc:${fc}">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>
       <span class="ty">${esc(ty)}${o.tag ? ` · <em>${esc(o.tag)}</em>` : ''}</span>
       ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
       <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
@@ -370,16 +371,11 @@
   // An intent says everything it will do, and why it chose what it chose.
   function intentCard(G, I, i) {
     const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
-    const lines = cardLines(d).filter(l => !(d.place && l === PLACE[d.place]));
-    const kws = d.kw.map(k => `<li><b>${esc(kwName(k))}:</b> ${esc(kwHelp(k))}</li>`).join('');
     const front = q && q.type === 'intent' && q.idx === i;
+    const line = I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
     return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" tabindex="0" style="--pc:${pc(I.for)}">
-      <div class="ih"><span class="tcost" title="Threat cost">${d.tc || 1}</span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span><b>${esc(d.name)}</b>
-        <span class="mini">${d.type === 'unit' ? `${d.atk}/${d.def}` : cap(d.type)}</span><span class="grow"></span>${G.players.length > 1 ? `<span class="for">for ${esc(G.players[I.for].name)}</span>` : ''}</div>
-      ${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}
-      ${lines.length ? `<p class="itx">${lines.map(esc).join(' ')}</p>` : ''}
-      ${kws ? `<ul class="ikw">${kws}</ul>` : ''}
-      <p class="ispd">${I.done ? 'Resolved.' : d.speed === 'fast' ? 'Resolves before enemy units act.' : 'Resolves after enemy units act.'}</p></div>`;
+      <div class="ih"><span class="tcost" title="Threat cost">${d.tc || 1}</span><b>${esc(d.name)}</b><span class="mini">${d.type === 'unit' ? `${d.atk}/${d.def}` : cap(d.type)}</span>${d.kw.length ? `<span class="ikws">${d.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}<span class="grow"></span>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>
+      <p class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</p></div>`;
   }
   // What the front item of the Queue acts from and on, so the board can show it.
   function frontRefs(G) {
@@ -468,7 +464,7 @@
         const hit = side === 'a' ? (uid ? inc['u' + uid] : inc['l' + l]) : 0;
         const hitTag = hit ? `<span class="hit">${uid ? '−' + hit : '−' + hit + ' life'}</span>` : '';
         const key = side + '-' + l;
-        return `<div class="sp ${side} ${tcls} ${side === 'a' && mine.has(l) ? 'mine' : ''} ${Q.sp === key ? 'qtgt' : ''}" data-a="sp" data-side="${side}" data-lane="${l}" data-sp="${key}"${tcls ? ' tabindex="0" role="button"' : ''}>${side === 'e' ? enc : ''}${body}${side === 'a' ? enc + eg : ''}${hitTag}</div>`;
+        return `<div class="sp ${side} ${uid ? 'occ' : ''} ${tcls} ${side === 'a' && mine.has(l) ? 'mine' : ''} ${Q.sp === key ? 'qtgt' : ''}" data-a="sp" data-side="${side}" data-lane="${l}" data-sp="${key}"${tcls ? ' tabindex="0" role="button"' : ''}>${side === 'e' ? enc : ''}${body}${side === 'a' ? enc + eg : ''}${hitTag}</div>`;
       };
       h += `<div class="lane ${own.length > 1 ? 'shared' : ''}" style="--pc:${pc(own[0])};--pc2:${pc(own[1] != null ? own[1] : own[0])}">${sp('e')}<div class="lab"><b>${l + 1}</b>${label}</div>${sp('a')}</div>`;
     }
@@ -481,6 +477,15 @@
     if (P.burnedRound) return 'You\'ve already burned this round.';
     return '';
   }
+  // Hand order is a display choice on this screen only: the engine's hand order is untouched.
+  function handOrder(P) {
+    const o = UI.order[P.i] || [], at = u => { const k = o.indexOf(u); return k < 0 ? 1e6 + P.hand.indexOf(u) : k; };
+    return [...P.hand].sort((a, b) => at(a) - at(b));
+  }
+  function moveInHand(pi, uid, to) {
+    const P = S.G.players[pi], cur = handOrder(P).filter(u => u !== uid);
+    cur.splice(Math.max(0, Math.min(cur.length, to)), 0, uid); UI.order[pi] = cur;
+  }
   function playerPanel(G) {
     const P = G.players[UI.pi], main = G.phase === 'main';
     const tabs = G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
@@ -490,18 +495,17 @@
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
     const sig = P.rz[0];
     const sigHTML = sig ? handCard(G, P, sig, true) : '';
-    const cards = P.hand.map(u => handCard(G, P, u, false)).join('');
+    const cards = handOrder(P).map(u => handCard(G, P, u, false)).join('');
     return `<section class="pp" style="--pc:${pc(P.i)}">${tabs}
       <div class="prow">
         <div class="mana ${held ? (canB ? 'canburn' : 'noburn') : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}"><span class="ml">Mana</span><span class="pips">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="bst ${!held && !P.burnedRound ? 'good' : ''}">${esc(bmsg)}</span></div>
         <div class="kv"><span>Deck</span><b>${P.deck.length}</b></div><div class="kv"><span>Graveyard</span><b>${P.grave.length}</b></div>
         <div class="kv ruler" data-h="r:${P.i}" tabindex="0"><span>Ruler</span><b>${esc(D(P.ruler).name)}</b></div>
-        <span class="grow"></span>
-        ${btn('undo', 'Undo', canUndo() && main ? '' : 'disabled')}
-        ${btn('pass', P.passed ? 'Withdraw pass' : G.players.length > 1 ? 'Pass' : 'Pass (end Main Phase)', main && me ? '' : 'disabled', P.passed ? 'on' : 'primary')}
+        <div class="abar">${actionBar(G)}</div>
+        <div class="pbtns">${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}${btn('undo', 'Undo', canUndo() && main ? '' : 'disabled')}
+        ${btn('pass', P.passed ? 'Withdraw pass' : 'Pass', `${main && me ? '' : 'disabled'} title="${G.players.length > 1 ? 'Pass: the Main Phase ends once everyone has passed' : 'Pass and end the Main Phase'}"`, P.passed ? 'on' : 'primary')}</div>
       </div>
-      <div class="abar">${actionBar(G)}</div>
-      <div class="hand" aria-label="${esc(P.name)}'s hand">${sigHTML}${cards || '<span class="muted">No cards in hand.</span>'}</div>
+      <div class="hand" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it.">${sigHTML}${cards || '<span class="muted">No cards in hand.</span>'}</div>
     </section>`;
   }
   function canUndo() {
@@ -521,7 +525,7 @@
     if (G.phase !== 'main') return `<span class="muted">${G.phase === 'mull' ? 'Mulligan first.' : 'Players can\'t act until the next Main Phase.'}</span>`;
     if (!mySeat(UI.pi)) return `<span class="muted">You're looking at ${esc(pLabel(UI.pi))}'s hand. Only the person in that seat can act for it.</span>`;
     if (UI.drag) return `<span id="dragmsg">${esc(dragMsg(null))}</span>`;
-    if (!s) return `<span class="muted">Drag a card onto the board to play it, or onto your mana to burn it. Drag a unit to move or attack.</span>${P.passed ? ' <b>You have passed.</b>' : ''}`;
+    if (!s) return P.passed ? '<b>You have passed.</b> <span class="muted">Withdraw to keep playing.</span>' : '<span class="muted">Drag a card onto the board to play it, or onto your mana to burn it. Drag a unit to move or attack.</span>';
     if (s.k === 'card') {
       const d = D(G.c[s.uid].id), T = selTargets();
       const msg = T.length ? (T[0].k === 'none' ? 'Drop it on the board to play it.' : 'Drop it on a highlighted space.') : P.mana < E.minCost(G, UI.pi, s.uid) ? 'Not enough mana to play it.' : 'No legal target.';
@@ -541,8 +545,8 @@
     const items = shown.map((it, i) => { const who = E.isP(it.who) ? pc(it.who) : 'var(--enemy)';
       return `<li class="qi ${it.kind} ${i === 0 ? 'now' : ''}" style="--pc:${who}" data-h="q:${i}" tabindex="0"><span class="qk">${i === 0 ? 'Next · ' : ''}${it.kind === 'trig' ? 'Trigger' : 'Action'}</span><span class="qd">${esc(it.desc)}</span></li>`; }).join('');
     const more = G.queue.length > shown.length ? `<li class="qmore">+${G.queue.length - shown.length} more</li>` : '';
-    return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue<small>${G.queue.length ? G.queue.length + ' waiting' : 'empty'}</small></h3>
-      ${G.queue.length ? `<ol>${items}${more}</ol>` : ''}${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</section>`;
+    return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue <span class="qn">${G.queue.length}</span></h3>
+      ${G.queue.length ? `<ol>${items}${more}</ol>` : '<span class="qempty">Empty. Played cards, moves and enemy intents wait here and resolve from the left.</span>'}${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</section>`;
   }
   function logHTML(G) {
     const rows = G.log.slice(-120).map(e => `<li class="${e.c}">${esc(e.m)}</li>`).join('');
@@ -738,6 +742,8 @@
   // Keep the board steady: spaces only ever grow during a battle, to the tallest any of them has needed,
   // so units gaining or losing tags don't shift the board and the hand below it.
   function holdBoard() {
+    if (S.screen !== 'battle' || !S.G || S.G.round < UI.ordRound) UI.order = {};
+    UI.ordRound = S.G && S.screen === 'battle' ? S.G.round : 0;
     const b = S.screen === 'battle' && S.G ? $('.board') : null;
     const key = b ? `${window.innerWidth}x${window.innerHeight}` : '';
     if (!b || key !== UI.sphKey || S.G.round < UI.sphRound) { UI.sph = 0; UI.sphKey = key; }
@@ -857,6 +863,7 @@
         if (v && G.players.length > 1) { const nx = G.seats.find(pi => pi !== UI.pi && !G.players[pi].passed && mySeat(pi)); if (nx != null) UI.pi = nx; }
         render(); return; }
       case 'undo': doCmd({ k: 'undo' }); UI.sel = null; break;
+      case 'hsort': { const G = S.G, P = G && G.players[UI.pi]; if (!P) return; UI.order[UI.pi] = [...P.hand].sort((a, b) => { const x = D(G.c[a].id), y = D(G.c[b].id); return x.cost - y.cost || x.name.localeCompare(y.name); }); break; }
       case 'sp': { boardClick(t.dataset.side, +t.dataset.lane, e.target.closest('[data-uid]') ? e.target.closest('[data-uid]').dataset.uid : null); return; }
       case 'mull': { if (!mySeat(UI.pi)) return; const u = t.dataset.uid, arr = UI.mull[UI.pi] = UI.mull[UI.pi] || []; const i = arr.indexOf(u); if (i >= 0) arr.splice(i, 1); else arr.push(u); break; }
       case 'mullgo': { doCmd({ k: 'mull', pi: UI.pi, uids: UI.mull[UI.pi] || [] }); if (!isClient() && S.G.phase !== 'mull') { UI.pi = firstMine(S.G); UI.focusLanes = true; } break; }
@@ -944,6 +951,21 @@
     if (t.k === 'move') return `Move ${name} to ${E.ln(t.lane)}.`;
     return `${name} attacks ${t.k === 'unit' ? E.cname(G, t.uid) : 'the empty ' + E.ln(t.lane)}.`;
   }
+  // Where a dragged hand card would land if dropped back on the hand: before the first card whose middle is right of the pointer.
+  function handDrop(x, y, d) {
+    if (!d || d.kind !== 'card' || d.sig) return null;
+    const h = $('.pp .hand'); if (!h) return null;
+    const r = h.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top - 12 || y > r.bottom + 12) return null;
+    const els = [...h.querySelectorAll('[data-a="hand"]:not(.sig)')].filter(el => el.dataset.uid !== d.uid);
+    let idx = els.findIndex(el => { const b = el.getBoundingClientRect(); return x < b.left + b.width / 2; });
+    if (idx < 0) idx = els.length;
+    return { idx, el: els[idx] || null, last: els[els.length - 1] || null };
+  }
+  function markHand(hd) {
+    document.querySelectorAll('.insb,.insa').forEach(x => x.classList.remove('insb', 'insa'));
+    if (!hd) return;
+    if (hd.el) hd.el.classList.add('insb'); else if (hd.last) hd.last.classList.add('insa');
+  }
   function markOver(r) {
     document.querySelectorAll('.dropover').forEach(x => x.classList.remove('dropover'));
     if (r && r.el && r.burn !== false) r.el.classList.add('dropover');
@@ -957,17 +979,19 @@
       const h = e.target.closest('[data-h]'); clearTimeout(DR.lp);
       if (h) DR.lp = setTimeout(() => { if (!DR.st || !DR.st.started) { DR.st = null; showTip(h); DR.quietUntil = Date.now() + 700; } }, 480);
     }
-    const G = S.G; if (!G || S.screen !== 'battle' || G.phase !== 'main') return;
-    const card = e.target.closest('[data-a="hand"]'), unit = e.target.closest('.u.a[data-uid]');
+    const G = S.G; if (!G || S.screen !== 'battle' || G.phase === 'mull') return;
+    const main = G.phase === 'main', card = e.target.closest('.pp [data-a="hand"]'), unit = e.target.closest('.u.a[data-uid]');
     if (card && !mySeat(UI.pi)) return;
     if (unit && !card && !mySeat(E.ctl(G, unit.dataset.uid))) return;
-    if (card) DR.st = { kind: 'card', uid: card.dataset.uid, pi: UI.pi, x0: e.clientX, y0: e.clientY };
-    else if (unit && E.canMob(G, unit.dataset.uid)) DR.st = { kind: 'unit', uid: unit.dataset.uid, pi: E.ctl(G, unit.dataset.uid), x0: e.clientX, y0: e.clientY };
+    // Outside the Main Phase a hand card can still be dragged, but only to reorder the hand.
+    if (card) DR.st = { kind: 'card', uid: card.dataset.uid, pi: UI.pi, x0: e.clientX, y0: e.clientY, ro: !main, sig: card.classList.contains('sig') };
+    else if (main && unit && E.canMob(G, unit.dataset.uid)) DR.st = { kind: 'unit', uid: unit.dataset.uid, pi: E.ctl(G, unit.dataset.uid), x0: e.clientX, y0: e.clientY };
   }
   function beginDrag(d) {
     const G = S.G; d.started = true; clearTimeout(DR.lp); hideTip();
     if (d.kind === 'unit') UI.pi = d.pi;
-    UI.sel = { k: d.kind, uid: d.uid, pi: d.pi }; UI.drag = d;
+    if (!d.ro) UI.sel = { k: d.kind, uid: d.uid, pi: d.pi };
+    UI.drag = d;
     const g = document.createElement('div'); g.className = 'dragghost';
     g.innerHTML = d.kind === 'card' ? `<div class="card">${cardFace(D(G.c[d.uid].id), { short: true })}</div>` : `<div class="u a" style="--pc:${pc(d.pi)}"><span class="un">${esc(E.cname(G, d.uid))}</span></div>`;
     $('#fx').appendChild(g); DR.ghost = g;
@@ -978,15 +1002,20 @@
     if (!d.started) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; beginDrag(d); }
     e.preventDefault();
     DR.ghost.style.transform = `translate(${e.clientX - 40}px, ${e.clientY - 30}px)`;
-    DR.over = { x: e.clientX, y: e.clientY }; markOver(dropAt(e.clientX, e.clientY));
+    DR.over = { x: e.clientX, y: e.clientY };
+    const hd = handDrop(e.clientX, e.clientY, d); markHand(hd);
+    if (hd) { markOver(null); const m = $('#dragmsg'); if (m) m.textContent = 'Drop to put it here in your hand.'; }
+    else markOver(d.ro ? null : dropAt(e.clientX, e.clientY));
+    const hw = $('.pp .hand'); if (hw && hd) { const r = hw.getBoundingClientRect(); if (e.clientX < r.left + 40) hw.scrollLeft -= 12; else if (e.clientX > r.right - 40) hw.scrollLeft += 12; }
     const w = $('.boardwrap'); if (w) { const r = w.getBoundingClientRect(); if (e.clientY > r.top && e.clientY < r.bottom) { if (e.clientX < r.left + 48) w.scrollLeft -= 14; else if (e.clientX > r.right - 48) w.scrollLeft += 14; } }
   }
   function endDrag(e, cancel) {
     clearTimeout(DR.lp);
     const d = DR.st; DR.st = null; if (!d || !d.started) return;
-    const G = S.G, r = cancel ? null : dropAt(e.clientX, e.clientY);
+    const G = S.G, hd = cancel ? null : handDrop(e.clientX, e.clientY, d), r = cancel || hd || d.ro ? null : dropAt(e.clientX, e.clientY);
     if (DR.ghost) DR.ghost.remove(); DR.ghost = null; DR.over = null; UI.drag = null; DR.quietUntil = Date.now() + 250;
-    if (r && G && G.phase === 'main') {
+    if (hd && G) moveInHand(d.pi, d.uid, hd.idx);
+    else if (r && G && G.phase === 'main') {
       if (r.burn === true) doCmd({ k: 'burn', pi: d.pi, uid: d.uid });
       else if (r.t && d.kind === 'card') doCmd({ k: 'play', pi: d.pi, uid: d.uid, t: r.t });
       else if (r.t && d.kind === 'unit') doCmd({ k: 'mob', pi: d.pi, uid: d.uid, ch: r.t.k === 'move' ? { act: 'move', lane: r.t.lane } : { act: 'atk', tgt: r.t } });
@@ -1006,6 +1035,11 @@
   document.addEventListener('pointerup', e => endDrag(e, false));
   document.addEventListener('pointercancel', e => endDrag(e, true));
   document.addEventListener('keydown', e => {
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.G && e.target.closest && e.target.closest('.pp [data-a="hand"]:not(.sig)')) {
+      const uid = e.target.dataset.uid, P = S.G.players[UI.pi];
+      if (mySeat(UI.pi) && P.hand.includes(uid)) { e.preventDefault(); const o = handOrder(P); moveInHand(UI.pi, uid, o.indexOf(uid) + (e.key === 'ArrowLeft' ? -1 : 1)); render(); }
+      return;
+    }
     if (e.key === 'Escape') { const tt = document.getElementById('toast'); if (tt && !tt.hidden) { tt.hidden = true; return; } if (UI.help) UI.help = false; else UI.sel = null; hideTip(); render(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-a]:not(button)')) { e.preventDefault(); onClick({ target: e.target }); }
   });
