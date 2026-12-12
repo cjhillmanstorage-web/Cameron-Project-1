@@ -424,7 +424,7 @@
     const falls = pv && (pv.lost.includes(uid) || pv.killed.includes(uid));
     const atkMod = s.atk - (d.atk || 0), defMod = s.def - (d.def || 0);
     const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
-      Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? 'dragging' : ''].join(' ');
+      Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''].join(' ');
     return `<div class="${cls}" data-uid="${uid}" data-h="u:${uid}" style="--pc:${side === 'a' ? pc(ctl) : 'var(--enemy)'}">
       <span class="un">${esc(d.name)}</span>
       ${s.kw.length ? `<span class="ukw">${s.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}
@@ -493,22 +493,33 @@
     const P = G.players[UI.pi], main = G.phase === 'main';
     const tabs = G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
     const me = mySeat(P.i);
-    const pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}"></i>`).join('');
+    const pn = Math.max(P.max, P.mana, 1), pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}" style="--k:${k};--n:${pn}"></i>`).join('');
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
     const sig = P.rz[0];
-    const sigHTML = sig ? handCard(G, P, sig, true) : '';
-    const cards = handOrder(P).map(u => handCard(G, P, u, false)).join('');
-    return `<section class="pp" style="--pc:${pc(P.i)}">${tabs}
-      <div class="prow">
-        <div class="mana ${held ? (canB ? 'canburn' : 'noburn') : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}"><span class="ml">Mana</span><span class="pips">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="bst ${!held && !P.burnedRound ? 'good' : ''}">${esc(bmsg)}</span></div>
-        <div class="kv"><span>Deck</span><b>${P.deck.length}</b></div><div class="kv"><span>Graveyard</span><b>${P.grave.length}</b></div>
-        <div class="kv ruler" data-h="r:${P.i}" tabindex="0"><span>Ruler</span><b>${esc(D(P.ruler).name)}</b></div>
-        <div class="abar">${actionBar(G)}</div>
-        <div class="pbtns">${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}${btn('undo', 'Undo', canUndo() && main ? '' : 'disabled')}
-        ${btn('pass', P.passed ? 'Withdraw pass' : 'Pass', `${main && me ? '' : 'disabled'} title="${G.players.length > 1 ? 'Pass: the Main Phase ends once everyone has passed' : 'Pass and end the Main Phase'}"`, P.passed ? 'on' : 'primary')}</div>
+    const order = [...(sig ? [sig] : []), ...handOrder(P)], n = order.length;
+    // Fan: each card turns a little around a point below the hand, like cards held in a hand.
+    const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0;
+    const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.2).toFixed(1)}px;--z:${i + 1}`); }).join('');
+    const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack" aria-hidden="true"><i></i><i></i><i></i></span><b>${list.length}</b><span>${label}</span></button>`;
+    const passTitle = G.players.length > 1 ? 'Pass (E): the Main Phase ends once everyone has passed' : 'Pass (E): end the Main Phase';
+    return `<section class="pp" style="--pc:${pc(P.i)}"><div class="pptop">${tabs}<div class="abar">${actionBar(G)}</div></div>
+      <div class="pdock">
+        <div class="pside pleft">
+          <div class="mana orb ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
+            <span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
+          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
+          <div class="prow2"><span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>${pile('deck', 'Deck', P.deck)}</div>
+        </div>
+        <div class="hwrap">
+          <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
+        </div>
+        <div class="pside pright">
+          ${btn('pass', P.passed ? 'Withdraw<small>pass</small>' : 'Pass<small>end your turn · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}
+          <div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div>
+          ${pile('grave', 'Graveyard', P.grave)}
+        </div>
       </div>
-      <div class="hand" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it.">${sigHTML}${cards || '<span class="muted">No cards in hand.</span>'}</div>
     </section>`;
   }
   function canUndo() {
@@ -516,12 +527,12 @@
     const top = UI.undo[UI.undo.length - 1];
     return !!top && (!online() || mySeat(top.pi));
   }
-  function handCard(G, P, uid, isSig) {
+  function handCard(G, P, uid, isSig, fan = '') {
     const c = G.c[uid], d = D(c.id);
     const can = E.canPlay(G, P.i, uid) && mySeat(P.i), mc = E.minCost(G, P.i, uid);
     const tag = isSig ? 'Ruler Zone' : c.burned ? 'Burned' : '';
     const on = UI.sel && UI.sel.uid === uid;
-    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? 'dragging' : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
+    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}"${fan ? ` style="${fan}"` : ''}>${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
   }
   function actionBar(G) {
     const s = UI.sel, P = G.players[UI.pi];
@@ -561,7 +572,7 @@
     if (k === 'd') { const d = D(a); return d ? big(d) + termsHTML(d, d.kw) : ''; }
     if (!G) return '';
     if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a);
-    if (k === 'c' && G.c[a]) return handTip(G, a);
+    if (k === 'c' && G.c[a]) return handTip(G, a, !!(tip.el && tip.el.closest && tip.el.closest('.pp .hand')));
     if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board')) return enchTip(G, a, big);
     if (k === 'i' && G.intents[+a]) {
       const I = G.intents[+a], d = D(G.c[I.uid].id), now = E.intentNow(G, I);
@@ -597,12 +608,14 @@
     const layers = ls.length ? `<ol class="layers">${ls.map(L => `<li><b>${esc(L.label || '')}</b> <span class="muted">from ${esc(L.src || 'an effect')}${L.on === 'space' ? '' : L.dur ? ', ' + esc(L.dur) : ''}</span></li>`).join('')}</ol>` : '';
     return `${bits.length ? `<p class="tl">${bits.join(' ')}</p>` : ''}<div class="card big ${c.side === 'e' ? 'en' : ''}">${cardFace(d, { stats: s, kw: s.kw })}</div>${termsHTML(d, s.kw, c.st)}${layers}`;
   }
-  function handTip(G, uid) {
+  function handTip(G, uid, inHand) {
     const c = G.c[uid], d = D(c.id), P = E.isP(c.owner) ? G.players[c.owner] : null, notes = [];
     const mc = P ? E.minCost(G, P.i, uid) : d.cost;
     if (P && isFinite(mc) && mc !== d.cost) notes.push(`Costs ${mc} now. ${D(P.ruler).name}: ${D(P.ruler).passive}`);
     if (c.burned) notes.push('Burned this battle, so it can\'t be burned again.');
-    return `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost })}</div>${notes.map(n => `<p class="note">${esc(n)}</p>`).join('')}${termsHTML(d, d.kw)}`;
+    const rest = notes.map(n => `<p class="note">${esc(n)}</p>`).join('') + termsHTML(d, d.kw);
+    if (inHand) return rest ? `<div class="tipside">${rest}</div>` : '';
+    return `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, { cost: isFinite(mc) ? mc : d.cost })}</div>${rest}`;
   }
 
   function mullView(G) {
@@ -729,6 +742,7 @@
     else if (S.screen === 'battle') html += battleView();
     else if (S.screen === 'event') html += eventView();
     else if (S.screen === 'pack') html += packView();
+    if (UI.pile && S.screen === 'battle' && S.G) html += pileView();
     if (UI.help) html += helpView();
     app.innerHTML = html;
     for (const s in keep) { const el = $(s); if (el) { el.scrollLeft = keep[s][0]; el.scrollTop = keep[s][1]; } }
@@ -736,7 +750,7 @@
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
-    holdBoard();
+    holdBoard(); fitHand(); banner();
     if (S.screen === 'battle' && S.G) { drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs); fxEvents(evs); }
     if (isHost()) { if (ON.link) ON.link.dirty(); advertise(); }
     if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
@@ -757,6 +771,45 @@
     for (const sp of b.querySelectorAll('.sp')) h = Math.max(h, Math.ceil(sp.offsetHeight));
     b.classList.remove('measuring');
     if (h !== UI.sph || !UI.sph) { UI.sph = h; b.style.setProperty('--sph', h + 'px'); }
+  }
+  // Fan the hand: cards overlap just enough to fit, and only scroll when they would get too thin to pick.
+  function fitHand() {
+    const h = $('.pp .hand.fan'); if (!h) return;
+    const cs = h.querySelectorAll('.card'), n = cs.length; if (!n) return;
+    const cw = cs[0].offsetWidth, W = h.clientWidth - 24 - 40; // room for neighbours to step aside
+    let ov = n > 1 ? Math.min(-14, (W - n * cw) / (n - 1)) : 0, scroll = false;
+    if (cw + ov < 36) { scroll = true; ov = 6; }
+    h.classList.toggle('scroll', scroll);
+    for (const c of cs) { const t = c.querySelector('.tx'); if (t) c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
+    h.style.setProperty('--ov', Math.floor(ov) + 'px');
+  }
+  // A short banner when a new Main Phase or Enemy Phase begins.
+  function banner() {
+    const G = S.G;
+    if (S.screen !== 'battle' || !G) { UI.bkey = ''; return; }
+    const key = G.round + ':' + G.phase; if (key === UI.bkey) return;
+    const was = UI.bkey; UI.bkey = key;
+    if (G.phase !== 'main' && G.phase !== 'enemy') return;
+    if (was === '' && G.phase !== 'main') return;
+    if (UI.speed === 'instant' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = $('#fx'); if (!layer) return;
+    layer.querySelectorAll('.banner').forEach(x => x.remove());
+    const b = document.createElement('div'); b.className = 'banner ' + G.phase;
+    b.innerHTML = G.phase === 'main' ? `<small>Round ${G.round}</small><b>Main Phase</b>` : `<small>Round ${G.round}</small><b>Enemy Phase</b>`;
+    layer.appendChild(b); setTimeout(() => b.remove(), 1300);
+  }
+  function pileView() {
+    const G = S.G, P = G.players[UI.pile.pi]; if (!P) { UI.pile = null; return ''; }
+    const deck = UI.pile.k === 'deck';
+    const ids = (deck ? [...P.deck] : [...P.grave].reverse()).map(u => G.c[u].id);
+    if (deck) ids.sort((a, b) => D(a).cost - D(b).cost || D(a).name.localeCompare(D(b).name));
+    const cards = ids.map(id => { const d = D(id); return `<div class="card r-${d.rar || 'C'}" data-h="d:${id}" tabindex="0">${cardFace(d, { short: true })}</div>`; }).join('');
+    const who = G.players.length > 1 ? esc(pLabel(P.i)) + '\'s ' : 'Your ';
+    return `<div class="ov" data-a="closepile-bg"><div class="dlg wide pileview" role="dialog" aria-label="${deck ? 'Deck' : 'Graveyard'}">
+      <h2>${who}${deck ? 'deck' : 'graveyard'} <span class="muted">· ${ids.length} card${ids.length === 1 ? '' : 's'}</span></h2>
+      <p class="muted">${deck ? 'Shown in cost order, not draw order.' : 'Most recent first.'}</p>
+      ${ids.length ? `<div class="offer">${cards}</div>` : `<p>${deck ? 'The deck is empty.' : 'Nothing here yet.'}</p>`}
+      <div class="row">${btn('closepile', 'Close', '', 'primary')}</div></div></div>`;
   }
   function drawArrows() {
     const svg = $('.board svg.arrows'), pv = UI.pv; if (!svg) return;
@@ -849,8 +902,11 @@
       case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
       case 'help': UI.help = true; break;
       case 'closehelp': UI.help = false; break;
+      case 'pile': if (!G) return; UI.pile = { pi: UI.pi, k: t.dataset.v === 'grave' ? 'grave' : 'deck' }; UI.sel = null; break;
+      case 'closepile': UI.pile = null; break;
+      case 'closepile-bg': if (e.target === t) UI.pile = null; else return; break;
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
-      case 'quit': if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
+      case 'quit': UI.pile = null; if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
       case 'tools': if (isClient()) return; UI.tools = !UI.tools; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
       case 'hand': {
@@ -912,8 +968,8 @@
     t.style.left = x + 'px'; t.style.top = y + 'px';
   }
   function showTip(el) {
-    const h = tipHTML(el.dataset.h); if (!h) return hideTip();
-    tip.key = el.dataset.h; tip.el = el;
+    tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
+    tip.key = el.dataset.h;
     const t = $('#tip'); t.innerHTML = h; t.hidden = false; placeTip(el);
   }
   function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
@@ -930,7 +986,22 @@
   }
 
   // ---------- drag and drop: cards to the board or the mana pool, units to their targets ----------
-  const DR = { st: null, ghost: null, over: null, lp: 0, quietUntil: 0 };
+  const DR = { st: null, ghost: null, aim: null, over: null, lp: 0, quietUntil: 0 };
+  // The aiming arrow: a curve from the dragged unit or card to the pointer, coloured by what a drop there would do.
+  function drawAim(d, x, y, r) {
+    const a = DR.aim; if (!a) return;
+    const src = d.kind === 'card' ? document.querySelector(`.pp .hand [data-uid="${d.uid}"]`) : document.querySelector(`.u.a[data-uid="${d.uid}"]`);
+    if (!src) return;
+    const b = src.getBoundingClientRect(), sx = b.left + b.width / 2, sy = d.kind === 'card' ? b.top + 10 : b.top + b.height / 2;
+    const cx = sx + (x - sx) * 0.15, cy = Math.min(sy, y) - Math.max(40, Math.abs(x - sx) * 0.25);
+    let tx = x - cx, ty = y - cy; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+    const bx = x - tx * 16, by = y - ty * 16, nx = -ty * 10, ny = tx * 10;
+    a.querySelector('.tail').setAttribute('d', `M${sx},${sy} Q${cx},${cy} ${bx},${by}`);
+    a.querySelector('.head').setAttribute('d', `M${x},${y} L${bx + nx},${by + ny} L${bx - nx},${by - ny} Z`);
+    const tipc = a.querySelector('.tip'); tipc.setAttribute('cx', sx); tipc.setAttribute('cy', sy);
+    const k = !r ? 'none' : r.burn === false ? 'none' : r.burn ? 'ok' : r.t.k === 'move' ? 'move' : d.kind === 'unit' || r.t.atk || (r.t.k === 'unit' && S.G.c[r.t.uid] && S.G.c[r.t.uid].side === 'e') ? 'atk' : 'ok';
+    a.setAttribute('class', 'aim aim-' + k);
+  }
   function dropAt(x, y) {
     const G = S.G, s = UI.sel; if (!G || !s) return null;
     const el = document.elementFromPoint(x, y); if (!el) return null;
@@ -960,7 +1031,9 @@
     const h = $('.pp .hand'); if (!h) return null;
     const r = h.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top - 12 || y > r.bottom + 12) return null;
     const els = [...h.querySelectorAll('[data-a="hand"]:not(.sig)')].filter(el => el.dataset.uid !== d.uid);
-    let idx = els.findIndex(el => { const b = el.getBoundingClientRect(); return x < b.left + b.width / 2; });
+    // Cards overlap in the fan, so use the middle of the part of each card you can see.
+    const bs = els.map(el => el.getBoundingClientRect());
+    let idx = bs.findIndex((b, i) => x < (b.left + Math.min(b.right, bs[i + 1] ? bs[i + 1].left : b.right)) / 2);
     if (idx < 0) idx = els.length;
     return { idx, el: els[idx] || null, last: els[els.length - 1] || null };
   }
@@ -994,7 +1067,15 @@
     const G = S.G; d.started = true; clearTimeout(DR.lp); hideTip();
     if (d.kind === 'unit') UI.pi = d.pi;
     if (!d.ro) UI.sel = { k: d.kind, uid: d.uid, pi: d.pi };
+    // Units, and cards that pick a unit, aim with an arrow; everything else is carried as a card.
+    const T = d.ro ? [] : selTargets();
+    d.aim = d.kind === 'unit' || (d.kind === 'card' && T.length > 0 && T.every(t => t.k === 'unit'));
     UI.drag = d;
+    if (d.aim) {
+      const a = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); a.setAttribute('class', 'aim'); a.setAttribute('aria-hidden', 'true');
+      a.innerHTML = '<path class="tail"/><path class="head"/><circle class="tip" r="5"/>';
+      $('#fx').appendChild(a); DR.aim = a; render(); return;
+    }
     const g = document.createElement('div'); g.className = 'dragghost';
     g.innerHTML = d.kind === 'card' ? `<div class="card">${cardFace(D(G.c[d.uid].id), { short: true })}</div>` : `<div class="u a" style="--pc:${pc(d.pi)}"><span class="un">${esc(E.cname(G, d.uid))}</span></div>`;
     $('#fx').appendChild(g); DR.ghost = g;
@@ -1004,11 +1085,11 @@
     const d = DR.st; if (!d) return;
     if (!d.started) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; beginDrag(d); }
     e.preventDefault();
-    DR.ghost.style.transform = `translate(${e.clientX - 40}px, ${e.clientY - 30}px)`;
+    if (DR.ghost) DR.ghost.style.transform = `translate(${e.clientX - 40}px, ${e.clientY - 30}px)`;
     DR.over = { x: e.clientX, y: e.clientY };
-    const hd = handDrop(e.clientX, e.clientY, d); markHand(hd);
+    const hd = d.aim ? null : handDrop(e.clientX, e.clientY, d); markHand(hd);
     if (hd) { markOver(null); const m = $('#dragmsg'); if (m) m.textContent = 'Drop to put it here in your hand.'; }
-    else markOver(d.ro ? null : dropAt(e.clientX, e.clientY));
+    else { const r = d.ro ? null : dropAt(e.clientX, e.clientY); markOver(r); if (d.aim) drawAim(d, e.clientX, e.clientY, r); }
     const hw = $('.pp .hand'); if (hw && hd) { const r = hw.getBoundingClientRect(); if (e.clientX < r.left + 40) hw.scrollLeft -= 12; else if (e.clientX > r.right - 40) hw.scrollLeft += 12; }
     const w = $('.boardwrap'); if (w) { const r = w.getBoundingClientRect(); if (e.clientY > r.top && e.clientY < r.bottom) { if (e.clientX < r.left + 48) w.scrollLeft -= 14; else if (e.clientX > r.right - 48) w.scrollLeft += 14; } }
   }
@@ -1016,7 +1097,7 @@
     clearTimeout(DR.lp);
     const d = DR.st; DR.st = null; if (!d || !d.started) return;
     const G = S.G, hd = cancel ? null : handDrop(e.clientX, e.clientY, d), r = cancel || hd || d.ro ? null : dropAt(e.clientX, e.clientY);
-    if (DR.ghost) DR.ghost.remove(); DR.ghost = null; DR.over = null; UI.drag = null; DR.quietUntil = Date.now() + 250;
+    if (DR.ghost) DR.ghost.remove(); if (DR.aim) DR.aim.remove(); DR.ghost = null; DR.aim = null; DR.over = null; UI.drag = null; DR.quietUntil = Date.now() + 250;
     if (hd && G) moveInHand(d.pi, d.uid, hd.idx);
     else if (r && G && G.phase === 'main') {
       if (r.burn === true) doCmd({ k: 'burn', pi: d.pi, uid: d.uid });
@@ -1043,10 +1124,24 @@
       if (mySeat(UI.pi) && P.hand.includes(uid)) { e.preventDefault(); const o = handOrder(P); moveInHand(UI.pi, uid, o.indexOf(uid) + (e.key === 'ArrowLeft' ? -1 : 1)); render(); }
       return;
     }
-    if (e.key === 'Escape') { const tt = document.getElementById('toast'); if (tt && !tt.hidden) { tt.hidden = true; return; } if (UI.help) UI.help = false; else UI.sel = null; hideTip(); render(); return; }
+    if (e.key === 'Escape') { const tt = document.getElementById('toast'); if (tt && !tt.hidden) { tt.hidden = true; return; } if (DR.st && DR.st.started) { endDrag(e, true); return; } if (UI.help) UI.help = false; else if (UI.pile) UI.pile = null; else UI.sel = null; hideTip(); render(); return; }
+    if (S.screen === 'battle' && S.G && !UI.help && !UI.pile && !(e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) {
+      const press = sel => { const el = document.querySelector(sel); if (el && !el.disabled) { e.preventDefault(); DR.quietUntil = 0; el.click(); return true; } return false; };
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key) && S.G.phase === 'main') {
+        const el = document.querySelectorAll('.pp .hand [data-a="hand"]')[+e.key - 1]; if (el) { e.preventDefault(); DR.quietUntil = 0; el.focus({ preventScroll: true }); el.click(); } return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'e' || e.key === 'E')) { press('.pp [data-a="pass"]'); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { press('.pp [data-a="undo"]'); return; }
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-a]:not(button)')) { e.preventDefault(); onClick({ target: e.target }); }
   });
-  window.addEventListener('resize', () => { if (S.screen === 'battle') drawArrows(); hideTip(); });
+  // Right-click cancels a drag or a selection, as in most card games.
+  document.addEventListener('contextmenu', e => {
+    if (S.screen !== 'battle' || !(UI.sel || (DR.st && DR.st.started))) return;
+    e.preventDefault();
+    if (DR.st && DR.st.started) endDrag(e, true); else { DR.st = null; UI.sel = null; render(); }
+  });
+  window.addEventListener('resize', () => { if (S.screen === 'battle') { drawArrows(); fitHand(); } hideTip(); });
   window.addEventListener('scroll', () => { if (tip.el) placeTip(tip.el); }, { passive: true });
 
   // ---------- commands: every change to the game goes through runCmd, so the host can run a follower's too ----------

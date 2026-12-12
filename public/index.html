@@ -281,29 +281,76 @@ svg.arrows path.life{stroke-width:3.5;opacity:.95}
 .pp{background:var(--panel);border-radius:14px;padding:10px 12px 4px;border-top:4px solid var(--pc);box-shadow:var(--shadow)}
 /* the hand stays in view under the board while the rest of the page scrolls */
 @media(min-height:620px) and (min-width:700px){.pp{position:sticky;bottom:0;z-index:7;box-shadow:0 -8px 24px rgba(40,28,12,.12),var(--shadow)}}
-.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pptop{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:2px}.pptop .abar{flex:1 1 320px}
+.ptabs{display:flex;gap:6px;flex-wrap:wrap}
 .ptab{border:1px solid var(--line);border-bottom:5px solid var(--pc);background:var(--panel2);border-radius:9px;padding:6px 12px;min-height:44px;cursor:pointer;text-align:left}
 .ptab.on{background:var(--card);box-shadow:0 0 0 2px var(--pc)}
-.prow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
-.pbtns{display:flex;gap:8px;margin-left:auto}
-.mana{display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;align-items:center;gap:0 8px;font-weight:700;border:2px dashed transparent;border-radius:10px;padding:4px 10px;transition:background .15s}
-.mana .bst{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--muted)}.mana .bst.good{color:var(--good)}
-.mana.canburn{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--panel));cursor:copy}.mana.canburn .bst{color:var(--ink)}
-.mana.noburn{border-color:var(--line)}.mana.noburn .bst{color:var(--bad)}
-.mana>b{font-size:26px}.mana small{font-size:15px;color:var(--muted)}
-.pips{display:flex;gap:4px;flex-wrap:wrap;max-width:200px}
-.pips i{width:16px;height:16px;border-radius:50%;border:2px solid var(--blue)}.pips i.on{background:var(--blue)}
-.kv{display:flex;flex-direction:column;line-height:1.15}
-.kv>span{font-size:13px;color:var(--muted)}.kv>b{font-size:17px}
-.kv.ruler{cursor:help}
-.abar{flex:1 1 200px;padding:6px 12px;border-radius:10px;background:var(--panel2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;min-height:52px;font-size:15px;line-height:1.25}
+/* the dock: mana, ruler and deck on the left, the fanned hand in the middle, Pass and the graveyard on the right */
+.pdock{display:grid;grid-template-columns:138px minmax(0,1fr) 138px;gap:8px 14px;align-items:end}
+.pside{display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:8px;min-width:0}
+.hwrap{min-width:0;display:flex;flex-direction:column}
+.abar{padding:4px 12px;border-radius:10px;background:var(--panel2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:center;text-align:center;min-height:44px;font-size:15px;line-height:1.25}
 .abar .b{min-height:36px;padding:4px 12px}
+/* mana orb: also where you drop a card to burn it */
+.mana.orb{--d:84px;position:relative;width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;margin:6px 0 2px;color:#fff;
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--blue) 55%,#fff) 0,var(--blue) 45%,color-mix(in srgb,var(--blue) 60%,#000) 100%);
+  box-shadow:0 0 0 3px var(--panel),0 0 0 5px color-mix(in srgb,var(--blue) 50%,var(--line)),0 6px 16px rgba(20,40,90,.3);transition:box-shadow .15s,transform .15s,filter .15s}
+.mana.orb>b{font-size:30px;line-height:1;text-shadow:0 2px 3px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
+.mana.orb>b small{font-size:15px;color:rgba(255,255,255,.8);margin-left:1px}
+.mana.orb .ol{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}
+.mana.orb .ring{position:absolute;inset:0;pointer-events:none}
+.mana.orb .ring i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--panel);border:2px solid var(--blue);transform:rotate(calc(var(--k) * 360deg / var(--n) - 90deg)) translateX(calc(var(--d) / 2 + 2px))}
+.mana.orb .ring i.on{background:color-mix(in srgb,var(--blue) 30%,#fff);border-color:#fff;box-shadow:0 0 6px color-mix(in srgb,var(--blue) 80%,#fff)}
+.mana.orb.canburn{cursor:copy;box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--accent),0 0 26px 6px color-mix(in srgb,var(--accent) 60%,transparent);animation:orbpulse 1.1s ease-in-out infinite alternate}
+.mana.orb.canburn .ol{background:var(--accent);border-color:var(--accent);color:#1f1205}
+.mana.orb.noburn{filter:saturate(.35) brightness(.9)}.mana.orb.noburn .ol{color:var(--bad)}
+.mana.orb.dropover{transform:scale(1.08)}
+@keyframes orbpulse{to{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--accent),0 0 36px 12px color-mix(in srgb,var(--accent) 45%,transparent)}}
+.bst{font-size:12.5px;font-weight:600;color:var(--muted);text-align:center;line-height:1.2;min-height:30px;max-width:150px;margin-top:4px}
+.bst.good{color:var(--good)}.bst.bad{color:var(--bad)}
+.prow2{display:flex;gap:8px;align-items:stretch}
+.rport{width:64px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:help;border-radius:10px;padding:3px;border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--card))}
+.rport .rpa{position:relative;display:block;width:54px;height:40px;border-radius:7px;overflow:hidden}
+.rport .rpa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rport>b{font-size:11px;line-height:1.1;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:60px}
+/* deck and graveyard: stacks of card backs you can open */
+.pile{position:relative;width:64px;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;border:0;background:none;padding:0 0 2px;cursor:pointer;color:var(--ink);font:inherit}
+.pile .stack{position:relative;width:40px;height:50px;margin-bottom:2px}
+.pile .stack i{position:absolute;inset:0;border-radius:6px;border:2px solid var(--card);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--pc) 70%,#000) 0 5px,color-mix(in srgb,var(--pc) 55%,#000) 5px 10px);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.pile .stack i:nth-child(2){transform:translate(-3px,-3px)}.pile .stack i:nth-child(3){transform:translate(-6px,-6px)}
+.pile.grave .stack i{background:repeating-linear-gradient(-45deg,#5a5550 0 5px,#4a4541 5px 10px)}
+.pile>b{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:18px;color:#fff;text-shadow:0 1px 3px #000}
+.pile>span:last-child{font-size:12px;font-weight:600;color:var(--muted)}
+.pile:hover .stack i{border-color:var(--accent)}
+.pile:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+/* Pass: the big end-turn button */
+.passbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:128px;min-height:62px;border-radius:999px;font-size:20px;line-height:1.05;letter-spacing:.02em}
+.passbtn small{font-size:11.5px;font-weight:600;opacity:.75;letter-spacing:0}
+.passbtn.on{background:var(--panel2);border:2px solid var(--pc)}
+.passbtn.primary:not(:disabled){animation:passglow 2.4s ease-in-out infinite}
+@keyframes passglow{50%{box-shadow:inset 0 -2px 0 rgba(0,0,0,.16),0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent)}}
+.pmini{display:flex;gap:6px}.pmini .b{min-height:36px;padding:2px 10px;font-size:14px}
+/* the hand: fanned and overlapping, a card rises and turns straight when you point at it */
 .hand{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 10px}
+.hand.fan{--chh:206px;gap:0;justify-content:center;align-items:flex-end;overflow:visible;padding:12px 12px 14px;height:calc(var(--chh) + 26px)}
+.hand.fan .card{height:var(--chh);min-height:0}.hand.fan .card .tx{flex:0 1 auto;min-height:0;overflow:hidden}
+.hand.fan .card.clip .tx{-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+.hand.fan .card:hover,.hand.fan .card:focus-visible,.hand.fan .card.sel{height:auto;min-height:var(--chh)}.hand.fan .card:hover .tx,.hand.fan .card:focus-visible .tx,.hand.fan .card.sel .tx{overflow:visible;-webkit-mask-image:none;mask-image:none}
+.hand.fan .card{transform-origin:50% 140%;transform:translateY(var(--y,0)) rotate(var(--r,0deg));z-index:var(--z,1);transition:transform .16s ease,translate .2s ease,box-shadow .16s,border-color .14s}
+.hand.fan{--ov:-14px}.hand.fan .card+.card{margin-left:var(--ov)}
+.hand.fan .card:hover,.hand.fan .card:focus-visible,.hand.fan .card.sel{z-index:60;transform:translateY(-34px) scale(1.12) rotate(0deg);box-shadow:0 16px 34px rgba(0,0,0,.3)}
+.hand.fan .card:hover::after,.hand.fan .card.sel::after{content:"";position:absolute;left:0;right:0;top:100%;height:46px}
+.hand.fan .card:hover~.card{translate:26px 0}.hand.fan .card:has(~.card:hover){translate:-26px 0}
+.hand.fan .card.aiming{z-index:60;transform:translateY(-30px) scale(1.06) rotate(0deg);outline:3px solid var(--accent);outline-offset:1px}
+.hand.fan.scroll{justify-content:flex-start;overflow-x:auto;padding-top:14px;height:auto}.hand.fan.scroll .card,.hand.fan.scroll .card:hover{height:var(--chh)}
+.hand.fan.scroll .card{transform:none;margin-left:0}.hand.fan.scroll .card+.card{margin-left:6px}
+.hand.fan.scroll .card:hover,.hand.fan.scroll .card.sel{transform:translateY(-6px);translate:none}
+.hand.fan.scroll .card~.card,.hand.fan.scroll .card:has(~.card:hover){translate:none}
 .card{flex:none;width:156px;min-height:220px;text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 9px;position:relative;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(40,28,12,.07);transition:transform .14s ease,box-shadow .14s ease,border-color .14s}
 button.card:hover{border-color:var(--accent)}
-.hand button.card:hover,.dlg button.card:hover{transform:translateY(-8px);box-shadow:var(--lift)}
+.hand:not(.fan) button.card:hover,.dlg button.card:hover{transform:translateY(-8px);box-shadow:var(--lift)}
 .card.play{border-color:color-mix(in srgb,var(--good) 60%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,var(--good) 30%,transparent),0 4px 12px rgba(40,28,12,.07)}
-.card.sel{outline:3px solid var(--accent);outline-offset:1px;transform:translateY(-10px);box-shadow:var(--lift)}
+.card.sel{outline:3px solid var(--accent);outline-offset:1px;box-shadow:var(--lift)}.hand:not(.fan) .card.sel{transform:translateY(-10px)}
 .card.sig{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 7%,var(--card))}
 .card.insb{box-shadow:-9px 0 0 -3px var(--accent),0 4px 12px rgba(40,28,12,.07)}.card.insa{box-shadow:9px 0 0 -3px var(--accent),0 4px 12px rgba(40,28,12,.07)}
 .card.redraw{opacity:.6;border-color:var(--enemy)}
@@ -311,6 +358,7 @@ button.card:hover{border-color:var(--accent)}
 .hand .card{touch-action:pan-x;user-select:none;-webkit-user-select:none}.hand .card.play{cursor:grab}
 .u.a.can{cursor:grab;touch-action:pan-x;user-select:none;-webkit-user-select:none}
 .card.dragging,.u.dragging{opacity:.35}
+.u.aiming{outline:3px solid var(--accent);outline-offset:2px;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent)}
 .dropover{box-shadow:0 0 0 4px var(--accent)!important}
 .sp.dropover{border-color:var(--accent)}
 .boardwrap.tnone{outline:3px dashed var(--accent);outline-offset:-3px}
@@ -343,7 +391,8 @@ button.card:hover{border-color:var(--accent)}
 .rart{grid-column:1;grid-row:1/span 3;align-self:stretch;min-height:76px;border-radius:8px}
 .ruler-pick:not(.on) .rart{filter:saturate(.65)}
 /* short screens: keep the board and the hand in view together */
-@media(max-height:860px) and (min-width:700px){.board{--spmin:146px}.pp .card{min-height:180px}.pp .card .art{height:62px}.pp .card .ty{display:none}.hand{padding-top:10px;padding-bottom:4px}.ptabs{margin-bottom:4px}.ptab{min-height:34px;padding:2px 12px;font-size:15px}.pp{padding-top:6px}.abar{min-height:44px;padding:4px 10px}.prow .b{min-height:40px}}
+@media(max-height:860px) and (min-width:700px){.board{--spmin:146px}.pp .card{min-height:180px}.pp .card .art{height:62px}.pp .card .ty{display:none}.hand{padding-top:10px;padding-bottom:4px}.ptab{min-height:34px;padding:2px 12px;font-size:15px}.pp{padding-top:6px}.abar{min-height:40px;padding:3px 10px}.hand.fan{--chh:178px;padding-top:8px}.mana.orb{--d:70px}.mana.orb>b{font-size:25px}.pside{gap:4px;padding-bottom:4px}.bst{min-height:0}.passbtn{min-height:54px}}
+@media(max-width:899px){.pdock{grid-template-columns:1fr 1fr;grid-template-areas:"h h" "l r"}.hwrap{grid-area:h}.pleft{grid-area:l}.pright{grid-area:r}.pside{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center}}
 .kws i{font-style:normal;font-size:13px;background:var(--panel2);border-radius:5px;padding:0 5px;font-weight:700}
 .tx{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.25}
 .cs{margin-top:auto;display:flex;justify-content:space-between}
@@ -386,6 +435,23 @@ button.card:hover{border-color:var(--accent)}
 .help dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:4px 0}.help dt{font-weight:700}.help dd{margin:0}
 @media(max-width:600px){.help dl{grid-template-columns:1fr}.help dd{margin-bottom:6px}}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:30}
+/* aiming arrow for attacks, moves and spells that pick a unit */
+.aim{position:fixed;inset:0;width:100%;height:100%;overflow:visible;z-index:45;pointer-events:none;--ac:var(--muted)}
+.aim .tail{fill:none;stroke:var(--ac);stroke-width:7;stroke-linecap:round;stroke-dasharray:2 13;animation:aimrun .5s linear infinite;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.aim .head{fill:var(--ac);stroke:#fff;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.aim .tip{fill:var(--ac);stroke:#fff;stroke-width:2}
+.aim.aim-atk{--ac:var(--enemy)}.aim.aim-move{--ac:var(--blue)}.aim.aim-ok{--ac:var(--accent)}
+@keyframes aimrun{to{stroke-dashoffset:-15}}
+/* phase banner */
+.banner{position:fixed;left:0;right:0;top:38%;display:flex;flex-direction:column;align-items:center;gap:0;padding:12px 0 14px;color:#fff;pointer-events:none;z-index:35;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--band) 92%,transparent) 22%,color-mix(in srgb,var(--band) 92%,transparent) 78%,transparent);animation:bannerin 1.25s ease forwards}
+.banner.enemy{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--enemy) 88%,#000) 22%,color-mix(in srgb,var(--enemy) 88%,#000) 78%,transparent)}
+.banner b{font-size:38px;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.banner small{font-size:15px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+@keyframes bannerin{0%{opacity:0;transform:scaleY(.2)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.tipside{max-width:300px}
+.pileview .offer{max-height:min(62vh,640px);overflow:auto;padding:4px}
+.pileview h2{margin:0 0 2px}
 #tip{position:fixed;z-index:25;width:330px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.28);padding:10px 12px;pointer-events:none;font-size:15px}
 #tip.dock{left:8px;right:8px;top:8px;width:auto;max-height:46vh}
 #tip .card.big{margin:0 0 6px;border-width:1px}
@@ -396,7 +462,7 @@ button.card:hover{border-color:var(--accent)}
 .float{position:fixed;transform:translate(-50%,-50%);font-weight:800;font-size:21px;white-space:nowrap;animation:rise 1.25s ease-out forwards;paint-order:stroke;-webkit-text-stroke:4px var(--panel)}
 .float.dmg{color:#d3261b}.float.heal{color:#0b8a5f}.float.sh{color:var(--blue)}
 @keyframes rise{0%{opacity:0;transform:translate(-50%,-30%)}12%{opacity:1}100%{opacity:0;transform:translate(-50%,-170%)}}
-@media (prefers-reduced-motion:reduce){.float{animation:fade 1.25s forwards}.u.strike{animation:none}.card,.u,.b{transition:none}.hand button.card:hover,.dlg button.card:hover,.card.sel,.u.a.can:hover{transform:none}@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}}
+@media (prefers-reduced-motion:reduce){.float{animation:fade 1.25s forwards}.u.strike{animation:none}.card,.u,.b{transition:none}.mana.orb.canburn,.passbtn.primary:not(:disabled),.aim .tail{animation:none}.hand button.card:hover,.dlg button.card:hover,.card.sel,.u.a.can:hover{transform:none}@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}}
 </style>
 </head>
 <body>
@@ -410,16 +476,18 @@ button.card:hover{border-color:var(--accent)}
   <p>This demo follows rulebook draft 13. Every name, number and card is a placeholder for playtesting.</p>
   <h3>Playing</h3>
   <ul>
-    <li><b>Play a card:</b> drag it from your hand onto a highlighted space or unit. A card with no target can be dropped anywhere on the board.</li>
+    <li><b>Play a card:</b> drag it from your hand onto a highlighted space or unit. A card with no target can be dropped anywhere on the board. Spells that pick a unit, and your units, aim with an arrow: red attacks, blue moves.</li>
     <li><b>Reorder your hand:</b> drag a card sideways within your hand, or select it and press Alt with the left or right arrow. Sort puts your hand in cost order. Only your screen sees your order.</li>
-    <li><b>Burn a card:</b> drag it onto your mana. Your maximum mana goes up by 1, and you get 1 mana now. Once a round; the card goes back into your deck, never on top, and can't be burned again this battle.</li>
+    <li><b>Burn a card:</b> drag it onto your mana orb, which glows when it can take the card. Your maximum mana goes up by 1, and you get 1 mana now. Once a round; the card goes back into your deck, never on top, and can't be burned again this battle.</li>
     <li><b>Move or attack:</b> drag one of your units onto a red space to attack or a blue space to move. Each unit can Mobilise once a round, shown by its dots.</li>
     <li><b>Without dragging:</b> click or tap a card or unit, then click a highlighted space, or your mana to burn. On a keyboard, Tab to it and press Enter.</li>
     <li><b>Signature card:</b> the double-bordered card at the start of your hand sits in your Ruler Zone. Play it once per battle. If it fizzles, it comes back.</li>
     <li><b>Hover</b> over any card, unit, intent or Queue item, or press and hold on a touch screen, to see its full text, what each keyword means, and every aura on it.</li>
-    <li><b>Pass</b> when you're done. In multiplayer, a 3-second countdown starts once everyone has passed and the Queue is empty; anyone can withdraw.</li>
+    <li><b>Deck and graveyard:</b> click either pile beside your hand to look through it. The deck is shown in cost order, so it never gives away what you'll draw.</li>
+    <li><b>Pass</b> (the big button on the right) when you're done. In multiplayer, a 3-second countdown starts once everyone has passed and the Queue is empty; anyone can withdraw.</li>
     <li><b>Hot-seat:</b> with more than one player on one screen, you control everyone. Use the tabs to switch hands; dragging a unit switches to whoever controls it.</li>
     <li><b>Live preview:</b> the line under the life totals, the dashed red arrows and the red numbers show what enemies will do if everyone passes now. Units marked "Falls this round" would be destroyed.</li>
+    <li><b>Shortcuts:</b> 1 to 9 pick the card in that place in your hand, E passes, Ctrl+Z (Cmd+Z on a Mac) undoes, and Esc or a right-click cancels a selection or a drag.</li>
     <li><b>Undo</b> rewinds your last action in this Main Phase. <b>Testing tools</b> pause or step the Queue, add mana, draw, and force a win or loss.</li>
   </ul>
   <h3>Online play</h3>
