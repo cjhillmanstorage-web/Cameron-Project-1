@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Co-op card game demo</title>
-<meta name="description" content="A playable rules demo of a co-op lane-based card game for one to four players, hot-seat on one screen or online with each player on their own screen. You drag cards onto the board to play them or onto your mana to burn them, drag units to move and attack across a row of lanes, and watch foes reveal intents that explain their choices and ramp up their Threat, with a live threat preview, a sticky Queue bar and hover cards that define every keyword and aura. Plain text cards with no art on a warm tabletop layout; a deck-building, roguelike-run prototype for playtesting.">
+<meta name="description" content="A playable rules demo of a co-op lane-based card game for one to four players, hot-seat on one screen or online with each player on their own screen. You drag cards onto the board to play them or onto your mana to burn them, drag units to move and attack across a row of lanes, and watch foes reveal intents that explain their choices and ramp up their Threat, with a live threat preview, a sticky Queue bar and hover cards that define every keyword and aura. Cards with simple geometric art on a warm tabletop layout; a deck-building, roguelike-run prototype for playtesting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -296,10 +296,10 @@ svg.arrows path.life{stroke-width:3.5;opacity:.95}
 .kv{display:flex;flex-direction:column;line-height:1.15}
 .kv>span{font-size:13px;color:var(--muted)}.kv>b{font-size:17px}
 .kv.ruler{cursor:help}
-.abar{flex:1 1 300px;padding:6px 12px;border-radius:10px;background:var(--panel2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;min-height:52px;font-size:15px;line-height:1.25}
+.abar{flex:1 1 200px;padding:6px 12px;border-radius:10px;background:var(--panel2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;min-height:52px;font-size:15px;line-height:1.25}
 .abar .b{min-height:36px;padding:4px 12px}
 .hand{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 10px}
-.card{flex:none;width:156px;min-height:186px;text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 9px;position:relative;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(40,28,12,.07);transition:transform .14s ease,box-shadow .14s ease,border-color .14s}
+.card{flex:none;width:156px;min-height:220px;text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 9px;position:relative;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(40,28,12,.07);transition:transform .14s ease,box-shadow .14s ease,border-color .14s}
 button.card:hover{border-color:var(--accent)}
 .hand button.card:hover,.dlg button.card:hover{transform:translateY(-8px);box-shadow:var(--lift)}
 .card.play{border-color:color-mix(in srgb,var(--good) 60%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,var(--good) 30%,transparent),0 4px 12px rgba(40,28,12,.07)}
@@ -327,6 +327,23 @@ button.card:hover{border-color:var(--accent)}
 .ty{font-size:13px;color:var(--muted);line-height:1.2}
 .ty em{font-style:normal;font-weight:700;color:var(--accent)}
 .kws{display:flex;flex-wrap:wrap;gap:3px}
+/* card art */
+.art,.uart,.rart{display:block;position:relative;overflow:hidden;border-radius:7px;background:#222}
+.art img,.uart img,.rart img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.card .art{flex:none;height:84px;margin:-8px -9px 2px;border-radius:11px 11px 0 0;border-bottom:3px solid var(--fc,var(--line))}
+.card .art .ct{position:absolute;left:0;right:0;top:0;margin:0;padding:7px 8px 18px;border:0;border-radius:0;background:linear-gradient(rgba(8,5,2,.7),rgba(8,5,2,.35) 65%,rgba(8,5,2,0));color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.card .art .ct b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.big .art{height:130px}
+.dragghost .art{height:70px}
+.uart{flex:1 1 0;min-height:0;margin:1px -2px 2px;border-radius:6px}
+.ghost .uart{opacity:.55}
+.u.falls .uart{opacity:.75}
+.ruler-pick:has(.rart){display:grid;grid-template-columns:120px minmax(0,1fr);column-gap:12px;align-content:start}
+.ruler-pick:has(.rart)>:not(.rart){grid-column:2}
+.rart{grid-column:1;grid-row:1/span 3;align-self:stretch;min-height:76px;border-radius:8px}
+.ruler-pick:not(.on) .rart{filter:saturate(.65)}
+/* short screens: keep the board and the hand in view together */
+@media(max-height:860px) and (min-width:700px){.board{--spmin:146px}.pp .card{min-height:180px}.pp .card .art{height:62px}.pp .card .ty{display:none}.hand{padding-top:10px;padding-bottom:4px}.ptabs{margin-bottom:4px}.ptab{min-height:34px;padding:2px 12px;font-size:15px}.pp{padding-top:6px}.abar{min-height:44px;padding:4px 10px}.prow .b{min-height:40px}}
 .kws i{font-style:normal;font-size:13px;background:var(--panel2);border-radius:5px;padding:0 5px;font-weight:700}
 .tx{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.25}
 .cs{margin-top:auto;display:flex;justify-content:space-between}
@@ -437,6 +454,7 @@ button.card:hover{border-color:var(--accent)}
   </ul>
 </template>
 <script src="cards.js"></script>
+<script src="art.js"></script>
 <script src="engine.js"></script>
 <script src="room.js"></script>
 <script src="net.js"></script>

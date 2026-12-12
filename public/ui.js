@@ -196,6 +196,8 @@
     return `${cap(d.type)} · ${RARN[d.rar] || ''}${d.fac ? ' · ' + FACTIONS[d.fac].name : ''}`;
   };
   const cap = s => s[0].toUpperCase() + s.slice(1);
+  const art = (id, cls = 'art') => window.ART ? `<span class="${cls}" aria-hidden="true">${ART(id)}</span>` : '';
+
   function cardLines(d) {
     const L = [];
     if (d.type === 'ruler') { L.push('Passive: ' + d.passive); L.push('Signature card: ' + D(d.sig).name + '. ' + D(d.sig).text); return L; }
@@ -216,7 +218,8 @@
     const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : typeLine(d);
     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
     const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'W'})`;
-    return `<span class="ct" style="--fc:${fc}">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>
+    const ct = `<span class="ct" style="--fc:${fc}">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>`;
+    return `${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${ct}</span>` : ct}
       <span class="ty">${esc(ty)}${o.tag ? ` · <em>${esc(o.tag)}</em>` : ''}</span>
       ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
       <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
@@ -265,14 +268,14 @@
         <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
         <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${['W', 'R'].map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
         <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
-        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd}>
+        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd}>${art(r.id, 'rart')}
           <b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
       </div>`;
     }).join('');
     return `<main class="setup">
       ${online() ? '' : tablesBanner()}<section class="hero">
         <h1>Hold the lanes together</h1>
-        <p>A playable demo of rulebook draft 13 for testing the rules and the interface. Every name, number and card is a placeholder, and there's no card art.</p>
+        <p>A playable demo of rulebook draft 13 for testing the rules and the interface. Every name, number, card and picture is a placeholder.</p>
         <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
@@ -428,7 +431,7 @@
       ${tags.length ? `<span class="utags">${tags.join('')}</span>` : ''}
       ${falls ? '<span class="fall">Falls this round</span>' : ''}
       ${tg ? `<span class="tgl">Targeted: ${esc(tg)}</span>` : ''}
-      <span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
+      ${art(d.id, 'uart')}<span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
         ${side === 'a' ? `<span class="mob" title="Mobilise left">${fresh ? '' : Array.from({ length: E.maxMob(G, uid) }, (_, k) => `<i class="${k < left && !st.stun ? 'on' : ''}"></i>`).join('')}</span>` : ''}
         <span class="def ${c.dmg ? 'hurt' : ''} ${defMod > 0 ? 'up' : defMod < 0 ? 'dn' : ''}">${s.rem}${c.dmg ? `<small>/${s.def}</small>` : ''}</span></span>
     </div>`;
@@ -457,7 +460,7 @@
         let body = '';
         if (uid) body = unitTile(G, uid, pv, side === 'a' ? tgBy[uid] : '', Q);
         else if (side === 'e' && ghost[l] != null) { const i = ghost[l], I = G.intents[i], d = D(G.c[I.uid].id), front = G.queue[0] && G.queue[0].type === 'intent' && G.queue[0].idx === i;
-          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}"><span class="un">${esc(d.name)}</span><span class="muted">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
+          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}"><span class="un">${esc(d.name)}</span><span class="muted">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span>${art(G.c[I.uid].id, 'uart')}<span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
         else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
         const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
         const eg = eghost[side + l] ? `<span class="ench incoming" data-h="i:${eghost[side + l].i}">${esc(eghost[side + l].d.name)} incoming</span>` : '';
