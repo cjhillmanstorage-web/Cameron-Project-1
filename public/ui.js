@@ -223,10 +223,26 @@
   }
   // Definitions of every keyword, status and term on a card, for the hover card.
   function termsHTML(d, kw, st) {
-    const rows = [];
-    for (const k of kw) rows.push([kwName(k), kwHelp(k)]);
-    if (st) for (const k of Object.keys(ST)) if (st[k]) rows.push([ST[k][0] + (k === 'stun' ? '' : ' ' + st[k]), ST[k][1](st[k])]);
-    if (d.breach) rows.push(['Breach', 'Happens whenever this deals combat damage to the other side\'s life.']);
+    const rows = [], seen = new Set();
+    const add = (a, b, key = a) => { if (b && !seen.has(key)) { seen.add(key); rows.push([a, b]); } };
+    for (const k of kw) add(kwName(k), kwHelp(k), kwName(k).toLowerCase());
+    if (st) for (const k of Object.keys(ST)) if (st[k]) add(ST[k][0] + (k === 'stun' ? '' : ' ' + st[k]), ST[k][1](st[k]), 'st:' + k);
+    // Keywords and terms named in the card's own text, so a card in hand explains what it gives or does.
+    const tx = d.type === 'ruler' ? '' : cardLines(d).join(' ');
+    for (const k of Object.keys(KW)) if (k !== 'CantAttack' && new RegExp('\\b' + k + '\\b', 'i').test(tx)) add(k, KW[k], k.toLowerCase());
+    if (/can't attack/i.test(tx)) add('Can\'t attack', KW.CantAttack, 'can\'t attack');
+    const mob = tx.match(/\bMobile (\d+)/); if (mob) add('Mobile ' + mob[1], kwHelp('Mobile ' + mob[1]), 'mobile ' + mob[1].toLowerCase());
+    if (/\bstun(ned|s)?\b/i.test(tx)) add('Stunned', ST.stun[1](), 'st:stun');
+    for (const [k, re] of [['shield', /\bShielded (\d+)/i], ['emp', /\bEmpowered (\d+)/i], ['weak', /\bWeakened (\d+)/i], ['exp', /\bExposed (\d+)/i]]) {
+      const m = tx.match(re); if (m) add(ST[k][0] + ' ' + m[1], ST[k][1](m[1]), 'st:' + k);
+    }
+    if (/\bMobilise/i.test(tx)) add('Mobilise', 'Every unit can Mobilise once per round: it either moves or attacks. It has no cost.');
+    if (/\bsummon/i.test(tx)) add('Summon', 'Creates a unit token with the stats and keywords named and puts it on the Board. Tokens leave the game when they leave the Board.');
+    if (/\bthreaten/i.test(tx)) add('Threaten', 'A unit threatens its own lane and the lane on each side of it. It can only attack into those lanes.');
+    if (d.breach || /\bBreach:/.test(tx)) add('Breach', 'Happens whenever this deals combat damage to the other side\'s life.');
+    if (/\(→\)|\(←\)/.test(tx) && !d.tie) add('Tie arrow', 'If more than one option is equally good, (→) picks the rightmost and (←) the leftmost.');
+    if (d.burn) add('Burn', 'Happens when you burn this card (drag it onto your mana), on top of the usual +1 maximum mana and 1 mana now.');
+    if (d.noBurn) add('Can\'t be burned', 'You can\'t drag this card onto your mana to burn it.');
     if (d.onAttack) rows.push(['Attack', 'Triggers when this attacks, so it resolves before the attack does.']);
     if (d.upkeep) rows.push(['Fail', 'If you can\'t pay at the start of a round, this is destroyed.']);
     if (d.enemy && !d.token) { rows.push([d.speed === 'fast' ? 'Fast' : 'Slow', d.speed === 'fast' ? 'Resolves at the start of the Enemy Phase, before enemy units act.' : 'Resolves at the end of the Enemy Phase, after enemy units act.']);
@@ -430,7 +446,7 @@
     G.intents.forEach((I, i) => {
       if (I.done) return; const d = D(G.c[I.uid].id);
       if (d.type === 'unit' && I.lane != null) ghost[I.lane] = i;
-      if (d.type === 'enchant') eghost[I.side + I.lane] = d;
+      if (d.type === 'enchant') eghost[I.side + I.lane] = { d, i };
       if (I.tgt && I.tgt.k === 'unit') tgBy[I.tgt.uid] = (tgBy[I.tgt.uid] ? tgBy[I.tgt.uid] + ', ' : '') + d.name;
     });
     const mine = new Set(E.lanesOf(G, UI.pi));
@@ -449,7 +465,7 @@
           body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}"><span class="un">${esc(d.name)}</span><span class="muted">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
         else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
         const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
-        const eg = eghost[side + l] ? `<span class="ench incoming">${esc(eghost[side + l].name)} incoming</span>` : '';
+        const eg = eghost[side + l] ? `<span class="ench incoming" data-h="i:${eghost[side + l].i}">${esc(eghost[side + l].d.name)} incoming</span>` : '';
         const hit = side === 'a' ? (uid ? inc['u' + uid] : inc['l' + l]) : 0;
         const hitTag = hit ? `<span class="hit">${uid ? '−' + hit : '−' + hit + ' life'}</span>` : '';
         const key = side + '-' + l;
@@ -540,7 +556,7 @@
     if (!G) return '';
     if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a);
     if (k === 'c' && G.c[a]) return handTip(G, a);
-    if (k === 'e' && G.c[a] && G.c[a].zone === 'board') { const c = G.c[a], d = D(c.id); return `<p class="tl">On the ${c.side === 'a' ? 'ally' : 'enemy'} space of ${E.ln(c.lane)}${E.isP(c.owner) && G.players.length > 1 ? `, owned by ${esc(G.players[c.owner].name)}` : ''}.</p>${big(d)}${termsHTML(d, d.kw)}`; }
+    if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board')) return enchTip(G, a, big);
     if (k === 'i' && G.intents[+a]) {
       const I = G.intents[+a], d = D(G.c[I.uid].id), now = E.intentNow(G, I);
       return `<p class="tl">${esc(E.who(G, I.foe))}'s intent${G.players.length > 1 ? ' for ' + esc(G.players[I.for].name) : ''}${I.done ? ', resolved' : ''}.</p>${I.why ? `<p class="why">${esc(I.why)}.</p>` : ''}${now ? `<p class="why now">Now: ${esc(now)}.</p>` : ''}${big(d)}${termsHTML(d, d.kw)}`;
@@ -555,6 +571,22 @@
       return `<p class="tl"><b>Threat</b></p><p>Each round, ${esc(f.name)} reveals cards for ${f.boss ? 'each player' : esc(G.players[f.facing].name)} from the top of its deck until the next card's threat cost won't fit in its Threat. It always reveals at least one.</p><p>Escalate cards raise its Threat by 1 when they resolve${f.boss ? ', for the player they were revealed for' : ''}.</p><p class="muted">Deck ${f.deck.length} · Graveyard ${f.grave.length}</p>`;
     }
     return '';
+  }
+  // Hover card for a lane enchant: where it is, what it does and what it's doing right now.
+  function enchTip(G, uid, big) {
+    const c = G.c[uid], d = D(c.id), side = c.side === 'a' ? 'ally' : 'enemy';
+    const owner = E.isP(c.owner) ? (G.players.length > 1 ? `, played by ${esc(G.players[c.owner].name)}` : '') : `, played by ${esc(E.who(G, c.owner))}`;
+    const fx = [d.spaceAura, d.endRound, d.startRound].filter(h => h && h.text).map(h => h.text);
+    if (!fx.length && d.text) fx.push(d.text);
+    const unit = (c.side === 'a' ? G.ally : G.enemy)[c.lane];
+    let now;
+    if (!unit) now = 'No unit is on this space right now.';
+    else {
+      const L = E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
+      now = `Affecting ${esc(E.cname(G, unit))}${L && L.label ? `: ${esc(L.label)}` : ''}.`;
+    }
+    const tax = d.tax ? `<p class="muted">Playing another enchant on this space costs ${d.tax} more mana while this is here.</p>` : '';
+    return `<p class="tl"><b>Lane enchant</b> on the ${side} space of ${E.ln(c.lane)}${owner}.</p>${fx.map(t => `<p class="why">${esc(t)}</p>`).join('')}<p class="why now">${now}</p>${tax}<p class="muted">A new enchant on this space replaces it.</p>${big(d)}${termsHTML(d, d.kw)}`;
   }
   function unitTip(G, uid) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];
@@ -598,7 +630,7 @@
   function battleView() {
     const G = S.G, pv = preview(), T = selTargets(), anywhere = T.length === 1 && T[0].k === 'none';
     return `<main class="game"><div class="maincol">${statusBar(G, pv)}${foeStrip(G)}${queueBar(G)}
-      <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div>
+      <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}${UI.sph ? `;--sph:${UI.sph}px` : ''}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div>
       ${playerPanel(G)}</div>
       <aside class="side">${logHTML(G)}</aside></main>
       ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
@@ -702,10 +734,25 @@
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+    holdBoard();
     if (S.screen === 'battle' && S.G) { drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs); fxEvents(evs); }
     if (isHost()) { if (ON.link) ON.link.dirty(); advertise(); }
     if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
     if (UI.drag) { const r = DR.over; markOver(r ? dropAt(r.x, r.y) : null); }
+  }
+  // Keep the board steady: spaces only ever grow during a battle, to the tallest any of them has needed,
+  // so units gaining or losing tags don't shift the board and the hand below it.
+  function holdBoard() {
+    const b = S.screen === 'battle' && S.G ? $('.board') : null;
+    const key = b ? `${window.innerWidth}x${window.innerHeight}` : '';
+    if (!b || key !== UI.sphKey || S.G.round < UI.sphRound) { UI.sph = 0; UI.sphKey = key; }
+    if (!b) return;
+    UI.sphRound = S.G.round;
+    b.classList.add('measuring'); // spaces at their natural height for a moment, before the browser paints
+    let h = UI.sph;
+    for (const sp of b.querySelectorAll('.sp')) h = Math.max(h, Math.ceil(sp.offsetHeight));
+    b.classList.remove('measuring');
+    if (h !== UI.sph || !UI.sph) { UI.sph = h; b.style.setProperty('--sph', h + 'px'); }
   }
   function drawArrows() {
     const svg = $('.board svg.arrows'), pv = UI.pv; if (!svg) return;
