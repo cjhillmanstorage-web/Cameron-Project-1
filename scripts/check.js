@@ -1,5 +1,5 @@
 // Checks a running copy of the game: the page loads, and the game server relays presence and messages.
-// Usage: node scripts/check.js https://coop-card-game.<you>.workers.dev
+// Usage: node scripts/check.js https://cameron-project-1.<you>.workers.dev
 const base = (process.argv[2] || 'http://127.0.0.1:8787').replace(/\/+$/, '');
 const fail = m => { console.error('\n  ✗ ' + m + '\n'); process.exit(1); };
 const step = m => console.log('  ✓ ' + m);

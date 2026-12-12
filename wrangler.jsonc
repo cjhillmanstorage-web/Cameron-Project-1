@@ -1,8 +1,8 @@
 {
   // Cloudflare settings for the game. You shouldn't need to change anything here.
-  // "name" becomes part of your address: https://<name>.<your-subdomain>.workers.dev
+  // "name" becomes part of your address: https://cameron-project-1.<your-subdomain>.workers.dev
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "coop-card-game",
+  "name": "cameron-project-1",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-20",
   // The game's files (HTML, scripts) are served straight from this folder.
