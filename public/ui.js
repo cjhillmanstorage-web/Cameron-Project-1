@@ -215,12 +215,16 @@
     const kws = o.kw || d.kw;
     const cost = o.cost != null ? o.cost : d.cost;
     const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
-    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : typeLine(d);
+    // Rarity shows as the gem, so the line stays short enough for one row.
+    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : cap(d.type) + (d.rar === 'S' ? ' · Signature' : d.fac && FACTIONS[d.fac] ? ' · ' + FACTIONS[d.fac].name : '');
     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
     const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'W'})`;
-    const ct = `<span class="ct" style="--fc:${fc}">${costEl}${d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : ''}<b>${esc(d.name)}</b></span>`;
-    return `${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${ct}</span>` : ct}
-      <span class="ty">${esc(ty)}${o.tag ? ` · <em>${esc(o.tag)}</em>` : ''}</span>
+    // A frame in the card's colour, a cost gem on the corner, the picture, then a name banner across its foot.
+    const spd = d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : '';
+    const gem = RARN[d.rar] && !d.enemy ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
+    return `<span class="frame" style="--fc:${fc}" aria-hidden="true"></span>${costEl}
+      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}</span>` : spd}<span class="ct" style="--fc:${fc}"><b>${esc(d.name)}</b></span>
+      <span class="ty">${gem}${esc(ty)}</span>${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
       ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
       <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
       ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
@@ -274,8 +278,9 @@
     }).join('');
     return `<main class="setup">
       ${online() ? '' : tablesBanner()}<section class="hero">
-        <h1>Hold the lanes together</h1>
-        <p>A playable demo of rulebook draft 13 for testing the rules and the interface. Every name, number, card and picture is a placeholder.</p>
+        <div class="hcopy"><h1>Hold the lanes together</h1>
+        <p>A co-op lane battler for one to four players. Hold the line against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
+        <p class="muted">Playtest build of rulebook draft 13: names, numbers and art can still change.</p></div>
         <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
@@ -295,7 +300,7 @@
   // ---------- battle screen ----------
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
   function topBar() {
-    const R = S.run, brand = '<span class="brand">Co-op card game <small>rules demo</small></span>';
+    const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>Co-op card game</span>';
     if (!R || S.screen === 'setup' || S.screen === 'wait') return `${brand}<span class="grow"></span>${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
@@ -426,12 +431,12 @@
     const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
       Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''].join(' ');
     return `<div class="${cls}" data-uid="${uid}" data-h="u:${uid}" style="--pc:${side === 'a' ? pc(ctl) : 'var(--enemy)'}">
-      <span class="un">${esc(d.name)}</span>
+      ${art(d.id, 'uart')}<span class="un">${esc(d.name)}</span>
       ${s.kw.length ? `<span class="ukw">${s.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}
       ${tags.length ? `<span class="utags">${tags.join('')}</span>` : ''}
       ${falls ? '<span class="fall">Falls this round</span>' : ''}
       ${tg ? `<span class="tgl">Targeted: ${esc(tg)}</span>` : ''}
-      ${art(d.id, 'uart')}<span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
+      <span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
         ${side === 'a' ? `<span class="mob" title="Mobilise left">${fresh ? '' : Array.from({ length: E.maxMob(G, uid) }, (_, k) => `<i class="${k < left && !st.stun ? 'on' : ''}"></i>`).join('')}</span>` : ''}
         <span class="def ${c.dmg ? 'hurt' : ''} ${defMod > 0 ? 'up' : defMod < 0 ? 'dn' : ''}">${s.rem}${c.dmg ? `<small>/${s.def}</small>` : ''}</span></span>
     </div>`;
@@ -460,7 +465,7 @@
         let body = '';
         if (uid) body = unitTile(G, uid, pv, side === 'a' ? tgBy[uid] : '', Q);
         else if (side === 'e' && ghost[l] != null) { const i = ghost[l], I = G.intents[i], d = D(G.c[I.uid].id), front = G.queue[0] && G.queue[0].type === 'intent' && G.queue[0].idx === i;
-          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}"><span class="un">${esc(d.name)}</span><span class="muted">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span>${art(G.c[I.uid].id, 'uart')}<span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
+          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}">${art(G.c[I.uid].id, 'uart')}<span class="un">${esc(d.name)}</span><span class="gnote">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
         else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
         const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
         const eg = eghost[side + l] ? `<span class="ench incoming" data-h="i:${eghost[side + l].i}">${esc(eghost[side + l].d.name)} incoming</span>` : '';
@@ -786,7 +791,7 @@
   // A short banner when a new Main Phase or Enemy Phase begins.
   function banner() {
     const G = S.G;
-    if (S.screen !== 'battle' || !G) { UI.bkey = ''; return; }
+    if (S.screen !== 'battle' || !G) { UI.bkey = ''; document.querySelectorAll('#fx .banner').forEach(x => x.remove()); return; }
     const key = G.round + ':' + G.phase; if (key === UI.bkey) return;
     const was = UI.bkey; UI.bkey = key;
     if (G.phase !== 'main' && G.phase !== 'enemy') return;
@@ -841,9 +846,11 @@
       f.style.left = r.left + r.width / 2 + 'px'; f.style.top = r.top + r.height / 3 + (count[k] - 1) * 18 + 'px';
       layer.appendChild(f); setTimeout(() => f.remove(), 1300);
     };
+    // A short shake and flash on the unit itself, so a hit reads at a glance.
+    const flash = (uid, cls) => { const el = document.querySelector(`.u[data-uid="${uid}"]`); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 520); };
     for (const e of evs) {
-      if (e.k === 'dmg') spawn(document.querySelector(`[data-uid="${e.uid}"]`), '−' + e.n, 'dmg');
-      else if (e.k === 'heal') spawn(document.querySelector(`[data-uid="${e.uid}"]`), '+' + e.n, 'heal');
+      if (e.k === 'dmg') { spawn(document.querySelector(`[data-uid="${e.uid}"]`), '−' + e.n, 'dmg'); flash(e.uid, 'hitfx'); }
+      else if (e.k === 'heal') { spawn(document.querySelector(`[data-uid="${e.uid}"]`), '+' + e.n, 'heal'); flash(e.uid, 'healfx'); }
       else if (e.k === 'shield') spawn(document.querySelector(`[data-uid="${e.uid}"]`), 'Shield −' + e.n, 'sh');
       else if (e.k === 'life') spawn($(e.side === 'a' ? '.lifebox.ally' : '.lifebox.enemy'), (e.n > 0 ? '+' : '−') + Math.abs(e.n), e.n > 0 ? 'heal' : 'dmg');
       else if (e.k === 'die') spawn(document.querySelector(`[data-sp="${e.side}-${e.lane}"]`), 'Destroyed', 'dmg');
@@ -968,6 +975,8 @@
     t.style.left = x + 'px'; t.style.top = y + 'px';
   }
   function showTip(el) {
+    // The page may have been redrawn during the hover delay: use the element that is on screen now.
+    if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
     tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
     tip.key = el.dataset.h;
     const t = $('#tip'); t.innerHTML = h; t.hidden = false; placeTip(el);
