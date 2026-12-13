@@ -213,7 +213,7 @@
   E.transform = (G, uid, into) => {
     const c = G.c[uid]; if (c.zone !== 'board') return;
     const from = D(c.id).name; if (!c.base) c.base = c.id; c.id = into;
-    if (c.side === 'a' && E.isP(c.owner)) G.players[E.ctl(G, uid)].n.forms++;
+    if (c.side === 'a' && E.isP(c.owner)) { G.players[E.ctl(G, uid)].n.forms++; G.players[E.ctl(G, uid)].formR = G.round; }
     ev(G, { k: 'transform', uid }); log(G, `${from} transforms into ${D(into).name}!`, 'good');
   };
   // Bring a unit card from a player's Graveyard back onto the Board. Risen units leave the battle when they leave the Board.

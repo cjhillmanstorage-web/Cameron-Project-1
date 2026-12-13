@@ -136,8 +136,8 @@
       (G, x) => pairSummon(G, x.who, 't_mknight', 't_marcher')),
     S('s_hedgerow', 'S', 0, 'Hold the Hedgerow', 'Folk', 'none', 'Your leftmost unit gets Shielded 3. If it has Guard, it also gets Retaliate this round.',
       (G, x) => { const u = K.leftmost(G, x.who); if (!u) return; K.shield(G, u, 3); if (E.stats(G, u).kw.includes('Guard')) K.give(G, u, 'Retaliate', 'Hold the Hedgerow', 'round'); }),
-    S('s_rally', 'S', 1, 'Rally the Vale', 'Folk', 'none', 'You become the Monarch. If you already are, summon a 1/1 Hare into an empty space in your lanes.',
-      (G, x) => { if (K.mon(G, x.who)) E.summon(G, 'a', x.who, 't_hare', null, '→'); else E.crown(G, x.who); }),
+    S('s_rally', 'S', 1, 'Rally the Vale', 'Folk', 'none', 'Summon a 1/1 Hare into an empty space in your lanes. If you aren\'t the Monarch, you become it.',
+      (G, x) => { E.summon(G, 'a', x.who, 't_hare', null, '→'); E.crown(G, x.who); }),
   ];
   const tokens = [
     Tk('t_fieldmouse', 'Field Mouse', 'Mouse', '1/1', []),
@@ -150,16 +150,16 @@
       passive: 'Your units with a friendly unit beside them get +1 Atk.',
       deckRule: { text: 'Your deck may contain 4 copies of each common Mouse.', lim: d => (d.rar === 'C' && (d.tribe || '').includes('Mouse') ? 4 : null) },
       aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.beside(G, uid).length) return { atk: 1, label: '+1 Atk' }; } },
-    { id: 'r_hob', fac: 'I', type: 'ruler', name: 'Old Hob Barrowmere', title: 'Badger Warden of the Hedgerows', sig: 's_hedgerow', sigN: 2, sigOnce: true,
-      passive: 'Your leftmost unit has Guard. Whenever a friendly unit is destroyed, the friendly units beside where it stood get Shielded 2.',
+    { id: 'r_hob', fac: 'I', type: 'ruler', name: 'Old Hob Barrowmere', title: 'Badger Warden of the Hedgerows', sig: 's_hedgerow', sigN: 3, sigOnce: true,
+      passive: 'Your leftmost unit has Guard and +1/+2. Whenever a friendly unit is destroyed, the friendly units beside where it stood get Shielded 2.',
       deckRule: { text: 'The Hedgerow Accord: your deck may include up to 4 units with Guard from Drakengarde.', extra: d => d.fac === 'D' && d.type === 'unit' && (d.kw || []).includes('Guard'), extraMax: 4 },
-      aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.leftmost(G, pi) === uid) return { kw: ['Guard'], label: 'Leftmost: Guard' }; },
+      aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.leftmost(G, pi) === uid) return { atk: 1, def: 2, kw: ['Guard'], label: 'Leftmost: +1/+2, Guard' }; },
       onDie: K.on((G, x) => { if (x.data.side === 'a' && x.data.who === x.who) K.shield(G, K.besideLane(G, x.data.lane), 2); }) },
     { id: 'r_wren', fac: 'I', type: 'ruler', name: 'Wren Quickfeather', title: 'Herald of the Vale', sig: 's_rally', sigN: 2, sigOnce: true,
-      passive: 'At the start of each round, if you control no units, summon a 1/1 Field Mouse into the leftmost empty space in your lanes (←). Whenever you complete an Adventure, draw a card.',
+      passive: 'At the start of each round, if you control 1 or fewer units, summon a 1/1 Field Mouse into the leftmost empty space in your lanes (←). Whenever you complete an Adventure, draw a card and that unit gets +1/+1.',
       deckRule: { text: 'Your deck must contain at least 8 Adventure cards, and may contain 3 copies of each uncommon Adventure card.', req: [{ text: 'at least 8 Adventure cards', n: 8, test: d => !!d.adv }], lim: d => (d.rar === 'U' && d.adv ? 3 : null) },
-      startRound: K.on((G, x) => { if (!K.myUnits(G, x.who).length) E.summon(G, 'a', x.who, 't_fieldmouse', null, '←'); }),
-      onAdvDone: K.on((G, x) => E.draw(G, x.who, 1)) },
+      startRound: K.on((G, x) => { if (K.myUnits(G, x.who).length <= 1) E.summon(G, 'a', x.who, 't_fieldmouse', null, '←'); }),
+      onAdvDone: K.on((G, x) => { E.draw(G, x.who, 1); if (x.data.uid) K.buff(G, x.data.uid, 1, 1, 'Wren Quickfeather'); }) },
   ];
   FAC.I = { cards, sigs, tokens, rulers };
 })();

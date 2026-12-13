@@ -129,11 +129,11 @@
   ];
   const rulers = [
     { id: 'r_vaelthar', fac: 'W', type: 'ruler', name: 'Vaelthar the Unburied', title: 'Lich-lord of the West Reaches', sig: 's_riseagain', sigN: 2, sigOnce: true,
-      passive: 'Whenever a friendly unit that isn\'t a token and doesn\'t have Undying is destroyed, summon a 1/1 Husk into its space. Your Husks get +0/+1. Your Flashback costs are 1 less.',
+      passive: 'The first time each round a friendly unit that isn\'t a token and doesn\'t have Undying is destroyed, summon a 1/1 Husk into its space. Your Husks get +0/+1. Your Flashback costs are 1 less.',
       deckRule: { text: 'Your deck may contain 3 copies of each uncommon Undead.', lim: d => (d.rar === 'U' && (d.tribe || '').includes('Undead') ? 3 : null) },
       fbMod: -1,
       aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && G.c[uid].id === 't_husk') return { def: 1, label: '+0/+1' }; },
-      onDie: K.on((G, x) => { const d = x.data; if (d.side === 'a' && d.who === x.who && !d.token && !d.undying && !G.ally[d.lane]) E.summon(G, 'a', x.who, 't_husk', d.lane, '→'); }) },
+      onDie: K.on((G, x) => { const d = x.data; if (d.side === 'a' && d.who === x.who && !d.token && !d.undying && !G.ally[d.lane] && K.P(G, x.who).huskR !== G.round) { K.P(G, x.who).huskR = G.round; E.summon(G, 'a', x.who, 't_husk', d.lane, '→'); } }) },
     { id: 'r_gristle', fac: 'W', type: 'ruler', name: 'Mother Gristle', title: 'Eldest of the Coven', sig: 's_covencurse', sigN: 2, sigOnce: true,
       passive: 'Whenever you cast a Forbidden spell, deal 2 damage to the enemy unit with the lowest remaining Def in your lanes, and your life gains 1.',
       deckRule: { text: 'Your deck holds 3 Curses (Rot, Blood Debt and Gnawing Hunger) on top of its 30 cards. In return, you may include 2 copies of each rare.', lim: d => (d.rar === 'R' ? 2 : null) },

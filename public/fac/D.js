@@ -142,7 +142,7 @@
       { edictSlots: 1, onEdict: K.on((G, x) => { for (const u of K.myUnits(G, x.who)) E.inspire(G, u); }) }),
   ];
   const sigs = [
-    S('s_rescue', 'S', 3, 'Rescue Mission', 'Sanctioned', 'friendlyUnit', 'Summon a 1/3 Royal Guard with Guard into each empty space beside a friendly unit. That unit gets Shielded 2.',
+    S('s_rescue', 'S', 2, 'Rescue Mission', 'Sanctioned', 'friendlyUnit', 'Summon a 1/3 Royal Guard with Guard into each empty space beside a friendly unit. That unit gets Shielded 2.',
       (G, x) => { const l = G.c[x.tgt.uid].lane; for (const a of E.adj(G, l)) if (!G.ally[a] && E.lanesOf(G, x.who).includes(a)) E.summon(G, 'a', x.who, 't_guard', a, '→'); K.shield(G, x.tgt.uid, 2); }),
     S('s_peace', 'S', 0, 'The Gentle King\'s Peace', 'Sanctioned', 'none', 'Cancel an enemy intent with threat cost 2 or less. Purity: your life gains 2.',
       (G, x) => { E.cancelIntent(G, x.who, 'high', false, 2); if (K.pure(G, x.who)) E.gainLife(G, 2); }),
@@ -166,18 +166,19 @@
   const isK = (d, t) => ((d.tribe || '') + ' ').includes(t);
   const rulers = [
     { id: 'r_minsabre', fac: 'D', type: 'ruler', name: 'Lord Minsabre', title: 'Commander of the Royal Guard', sig: 's_rescue', sigN: 1,
-      passive: 'Your units with Guard get +1 Atk. The first Order you use each round costs 1 less.',
+      passive: 'Your units with Guard get +1/+1. The first Order you use each round costs 1 less.',
       deckRule: { text: 'Your deck may contain 4 copies of each common Soldier and Knight.', lim: d => (d.rar === 'C' && (isK(d, 'Soldier') || isK(d, 'Knight')) ? 4 : null) },
-      firstOrder: 1, aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && guard(G, uid)) return { atk: 1, label: '+1 Atk' }; } },
+      firstOrder: 1, aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && guard(G, uid)) return { atk: 1, def: 1, label: '+1/+1' }; } },
     { id: 'r_luthric', fac: 'D', type: 'ruler', name: 'King Luthric II', title: 'the Gentle, remembered', sig: 's_peace', sigN: 2, sigOnce: true,
       passive: 'At the end of each round, remove 2 damage from each friendly unit. Purity: your Edicts cost 1 less.',
       deckRule: { text: 'Your deck can\'t contain Forbidden cards. It may include up to 4 Folk spells from Idavale.', forbid: d => d.school === 'Forbidden', extra: d => d.fac === 'I' && d.type === 'spell' && d.school === 'Folk', extraMax: 4 },
       costMod(G, pi, uid) { return D(G.c[uid].id).edict && K.pure(G, pi) ? -1 : 0; },
       endRound: K.on((G, x) => K.heal(G, K.myUnits(G, x.who), 2)) },
     { id: 'r_aldric', fac: 'D', type: 'ruler', name: 'Prince Aldric Pyrulia', title: 'the Ember Heir', sig: 's_wings', sigN: 2, sigOnce: true,
-      passive: 'Transform costs 1 less. Your Dragons have "Slay: gets +1/+1."',
+      passive: 'Transform costs 1 less, and your first Transform each round costs 2 less. Your Dragons get +1/+1 and have "Slay: gets +1/+1."',
       deckRule: { text: 'Your deck is 25 cards and must contain at least 6 Drakmetamorphs.', size: 25, req: [{ text: 'at least 6 Drakmetamorphs', n: 6, test: d => isK(d, 'Drakmetamorph') }] },
-      actMod(G, pi, uid) { return D(G.c[uid].id).act.into ? -1 : 0; },
+      actMod(G, pi, uid) { return D(G.c[uid].id).act.into ? (K.P(G, pi).formR === G.round ? -1 : -2) : 0; },
+      aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.isDragon(G, uid)) return { atk: 1, def: 1, label: '+1/+1' }; },
       onSlay: K.on((G, x) => { const k = x.data.by; if (k && G.c[k].zone === 'board' && G.c[k].side === 'a' && K.isDragon(G, k)) K.buff(G, k, 1, 1, 'Slay'); }) },
   ];
   FAC.D = { cards, sigs, tokens, rulers, key: ['d_recruit', 'd_squire', 'd_herald', 'd_sergeant', 'd_valour', 'd_volley', 'd_shieldknight', 'd_gatewarden', 'd_lancer', 'd_rally'] };
