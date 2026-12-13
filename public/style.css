@@ -1043,3 +1043,9 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .intent.hidden .qmark{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:2px dashed #e2453a;font:700 22px var(--display);color:#ffb0a0;background:#1a0c08}
 .rulechip.dn.night{border-color:#4a5a9c}.rulechip.dn.night b{color:#b9c8ff}
 .dbrule{font-size:13.5px;margin:4px 0;color:var(--ink2)}.dbprobs{margin:4px 0;padding-left:18px;color:var(--bad);font-size:13.5px}
+/* Ruler intro on the main menu: title, lore, playstyle */
+.ruler-pick .rtitle{font-size:13px;color:var(--gold3);font-style:italic;margin-top:-2px}
+.ruler-pick .lore{font-style:italic;color:var(--ink2);opacity:.9}
+.ruler-pick .style{color:var(--ink)}
+/* Sign-in page shown to anyone without an account */
+.gate .acc{max-width:440px}

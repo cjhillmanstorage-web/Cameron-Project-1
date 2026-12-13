@@ -142,6 +142,25 @@
     { id: 'mite', name: 'Mite', type: 'unit', token: true, atk: 1, def: 1, kw: [], tie: '←', enemy: true },
     { id: 'drone', name: 'Drone', type: 'unit', token: true, atk: 1, def: 2, kw: ['Lurk'], tie: '→', enemy: true });
   const CARDS = {};
+  // Each ruler's introduction on the main menu: a line of lore, then a line on how they play.
+  const LORE = {
+    r_minsabre: ['Commander of the Crown\'s Royal Guard, Minsabre has held the palace gates through three sieges and never once given ground.', 'A wall of Guard knights that grows tougher, with cheap Orders each round to move and strike with them.'],
+    r_luthric: ['The late King Luthric was so loved that his memory still sits the throne, and his gentle decrees keep the realm at peace.', 'Patient and clean: heal your units every round, cancel enemy plans, and pass cheap Edicts by keeping your deck free of Forbidden magic.'],
+    r_aldric: ['Heir to the dragon-blooded house of Pyrulia, Aldric feels the ember in his veins burning hotter with every battle.', 'Turn your Drakmetamorphs into Dragons cheaply and early, then let each kill make them bigger.'],
+    r_aridella: ['As head of the Barbitos, the Duchess decides which magic is taught in the Spires and which is burned.', 'A spell-chaining mage: your first spell each round is cheaper, and casting two switches on Spell Power for the rest of the round.'],
+    r_ktessa: ['A Chitterfolk sage who earned her seat in the Spires the hard way, Ktessa teaches her magic knights to fight inside their own barriers.', 'Spells shield your Chitterfolk, which already hit hard, so they don\'t Wither and can stay on the field.'],
+    r_corwin: ['The Barbitos Invigilator hunts outlawed texts across Dragontierra, and he reads every one he confiscates.', 'Each round\'s first spell brings an Apprentice that Studies; borrow Folk and Forbidden spells from any faction.'],
+    r_bramble: ['Steward of the Vale, Lady Bramble knows every mouse, hare and hedgehog by name, and they all answer when she calls.', 'Go wide: fill your lanes with small Folk who hit harder when a friend stands beside them.'],
+    r_hob: ['Old Hob has kept the hedgerows for longer than anyone can remember, and nothing gets through his line that he doesn\'t allow.', 'Defensive: your leftmost unit becomes a tough Guard, and when a friend falls the units beside it are shielded.'],
+    r_wren: ['Herald of the Vale, Wren is always first to the next adventure and always brings friends back from it.', 'Adventure cards double as a spell and a unit: complete them to draw cards and grow; she makes a mouse when your lanes run thin.'],
+    r_ithilwen: ['Queen of the elven forest of Lómen, Ithilwen rules a wood that grows and changes at her word, by Day and by Night.', 'Units with Grow grow twice as fast, and at Night they Lurk, so enemies must hit your other units first. Build a slow-growing forest of giants.'],
+    r_saelith: ['First voice of the Council of Oracles, Saelith has seen how every battle ends and means to change it.', 'Control: Reveal enemy plans, Lock them in place, and draw cards whenever you cancel or Lock an intent.'],
+    r_thorn: ['Thorn rides a great boar at the head of the Wild Hunt, and the forest itself sets traps for anyone they chase.', 'A trickster: cheap traps on enemy spaces, and Ambush units that jump out stronger when they flip face up.'],
+    r_vaelthar: ['The Lich-lord of the West Reaches was buried three times, and three times he rose again.', 'Death is fuel: a fallen unit rises as a Husk, and your Forbidden spells come back cheaper through Flashback.'],
+    r_gristle: ['Eldest of the Coven, Mother Gristle has made more bargains than anyone living, and collected on all of them.', 'Each Forbidden spell also burns the weakest enemy and heals you; you carry Curses in your deck but can run extra rares.'],
+    r_skarrow: ['Skarrow is the Beast of the Isles, a monster the witches let loose, and it only grows wilder as its pack falls.', 'Aggressive: each friendly death feeds your strongest unit, and wounded (Bloodied) units hit harder.'],
+  };
+  for (const r of RULERS) if (LORE[r.id]) [r.lore, r.style] = LORE[r.id];
   for (const d of [...PLAYER, ...TOKENS, ...RULERS, ...ENEMY]) { d.kw = d.kw || []; CARDS[d.id] = d; }
   for (const d of ENEMY) d.enemy = true;
   globalThis.CARDS = CARDS;

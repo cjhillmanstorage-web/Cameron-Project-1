@@ -77,16 +77,20 @@
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
   // ---------- your collection: unlocked cards, rulers and saved decks ----------
-  // Everyone owns every common (3 of each) and the first ruler of each faction. Packs unlock the rest.
-  // A guest's collection lives in this browser; signed in, it lives in your account (and is cached here).
+  // Everyone owns every common (3 of each). A new account starts with 3 random rulers, each from a different faction; packs unlock the rest.
+  // You need an account to play. Your collection lives in your account (and is cached in this browser).
   const LIMS = { C: 3, U: 2, R: 1 };
   const PROF_KEY = 'dragon-tower-profile-1', ACC_KEY = 'dragon-tower-account-1';
-  const BASE_RULERS = FACS.map(f => RULERS.find(r => r.fac === f).id);
-  const blankProf = () => ({ v: 1, coll: {}, rulers: [], decks: [], credited: [] });
+  // Before this change everyone owned the first ruler of each faction: accounts made then keep those rulers.
+  const OLD_BASE = FACS.map(f => RULERS.find(r => r.fac === f).id);
+  const START_RULERS = 3;
+  const startRulers = () => shuffled(FACS).slice(0, START_RULERS).map(f => { const rs = RULERS.filter(r => r.fac === f); return rs[rint(rs.length)].id; });
+  const blankProf = () => ({ v: 2, coll: {}, rulers: [], decks: [], credited: [] });
   const cleanProf = o => {
     const p = blankProf(); if (!o || typeof o !== 'object') return p;
+    if (o.v !== 2) p.rulers.push(...OLD_BASE);
     if (o.coll && typeof o.coll === 'object') for (const [k, n] of Object.entries(o.coll)) { const d = D(k); if (d && !d.token && d.fac && LIMS[d.rar] && Number.isInteger(n) && n > 0) p.coll[k] = Math.min(n, LIMS[d.rar]); }
-    if (Array.isArray(o.rulers)) p.rulers = [...new Set(o.rulers.filter(r => RULERS.some(x => x.id === r)))];
+    if (Array.isArray(o.rulers)) p.rulers = [...new Set([...p.rulers, ...o.rulers.filter(r => RULERS.some(x => x.id === r))])];
     if (Array.isArray(o.decks)) p.decks = o.decks.filter(d => d && typeof d.name === 'string' && FACS.includes(d.faction) && Array.isArray(d.cards)).slice(0, 60)
       .map(d => ({ id: String(d.id || rid8()), name: d.name.slice(0, 40), faction: d.faction, ruler: RULERS.some(r => r.id === d.ruler && r.fac === d.faction) ? d.ruler : RULERS.find(r => r.fac === d.faction).id, cards: d.cards.filter(c => D(c) && !D(c).token).slice(0, 60) }));
     if (Array.isArray(o.credited)) p.credited = o.credited.filter(x => typeof x === 'string').slice(-40);
@@ -94,12 +98,28 @@
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function rid8() { return Math.random().toString(36).slice(2, 10); }
-  const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'in' };
+  const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'up' };
   try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; } } catch (e) { /* storage unavailable */ }
   const profKey = () => (ACC.token ? PROF_KEY + ':' + ACC.name.toLowerCase() : PROF_KEY);
-  let PROF = (() => { try { return cleanProf(JSON.parse(localStorage.getItem(profKey()) || 'null')); } catch (e) { return blankProf(); } })();
+  let PROF = !ACC.token ? blankProf() : (() => { try { return cleanProf(JSON.parse(localStorage.getItem(profKey()) || 'null')); } catch (e) { return blankProf(); } })();
   const ownsCard = id => { const d = D(id); if (!d || d.token || !d.fac) return 0; return d.rar === 'C' ? 3 : PROF.coll[id] || 0; };
-  const ownsRuler = id => BASE_RULERS.includes(id) || PROF.rulers.includes(id);
+  const ownsRuler = id => PROF.rulers.includes(id);
+  const ownedIn = f => RULERS.filter(r => r.fac === f && ownsRuler(r.id));
+  // An account with no rulers (a brand-new one) is dealt its 3 starting rulers.
+  // Seats you play must use a ruler you own: move them onto your rulers, a different one per seat where possible.
+  let fixSent = 0;
+  function fixMine() {
+    if (!ACC.token || !PROF.rulers.length || S.screen !== 'setup') return;
+    const st = S.setup; let k = 0;
+    for (let i = 0; i < 4; i++) {
+      if (!mySeat(i)) continue;
+      const wid = PROF.rulers[k++ % PROF.rulers.length], p = st.players[i], want = RULERS.find(r => r.id === wid);
+      if (ownsRuler(p.ruler)) continue;
+      if (isClient()) { if (i < st.n && Date.now() - fixSent > 3000) { fixSent = Date.now(); doCmd({ k: 'sfac', i, v: want.fac, r: want.id, coll: ownedColl() }); } }
+      else { p.faction = want.fac; p.ruler = want.id; p.deck = null; p.deckId = ''; p.deckName = ''; }
+    }
+  }
+  function ensureStart() { if (!ACC.token || PROF.rulers.length) return false; PROF.rulers = startRulers(); saveProf(); return true; }
   const ownedColl = () => { const o = {}; for (const d of PLAYER_CARDS) { const n = ownsCard(d.id); if (n) o[d.id] = n; } return o; };
   let profT = 0;
   function saveProf() {
@@ -117,35 +137,51 @@
   function setAccount(token, name, data) {
     ACC.token = token; ACC.name = name;
     try { if (token) localStorage.setItem(ACC_KEY, JSON.stringify({ token, name })); else localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ }
-    PROF = token ? cleanProf(data) : (() => { try { return cleanProf(JSON.parse(localStorage.getItem(PROF_KEY) || 'null')); } catch (e) { return blankProf(); } })();
+    PROF = token ? cleanProf(data) : blankProf();
     try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ }
   }
   async function accSubmit(kind) {
     const name = ($('#accname') || {}).value || '', pass = ($('#accpass') || {}).value || '';
     ACC.busy = true; ACC.err = ''; render();
     try {
-      // A new account starts with what you unlocked as a guest on this browser.
-      const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: PROF } : { name: name.trim(), pass });
-      setAccount(j.token, j.name, j.data || (kind === 'up' ? PROF : null)); ACC.open = false; ACC.pv = '';
-      toast(kind === 'up' ? `Account created. Welcome, ${j.name}.` : `Signed in as ${j.name}.`);
+      // A new account starts fresh, with 3 random rulers from different factions.
+      const fresh = kind === 'up' ? Object.assign(blankProf(), { rulers: startRulers() }) : null;
+      const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: fresh } : { name: name.trim(), pass });
+      setAccount(j.token, j.name, j.data || fresh); ensureStart(); fixMine(); ACC.open = false; ACC.pv = '';
+      toast(kind === 'up' ? `Account created. Welcome, ${j.name}. Your rulers: ${PROF.rulers.map(r => RULERS.find(x => x.id === r).name).join(', ')}.` : `Signed in as ${j.name}.`);
     } catch (e) { ACC.err = e.message; }
     ACC.busy = false; render();
   }
   async function accSignOut() {
     try { if (ACC.token) await api('POST', 'logout'); } catch (e) { /* signed out here either way */ }
-    setAccount('', '', null); ACC.open = false; toast('Signed out. Playing as a guest.'); render();
+    setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; toast('Signed out.'); render();
   }
   // On load, refresh the account's collection from the server.
-  if (ACC.token) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } render(); })
+  if (ACC.token) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
     .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
+  // Signed out, the whole app is this page: you need an account to play.
+  function gateView() {
+    const f = ACC.tab !== 'in';
+    return `<main class="setup gate"><section class="hero"><div class="hcopy"><h1>The Dragon Tower</h1>
+      <p>A co-op lane battler for one to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do.</p>
+      <p>You need an account to play. It keeps your unlocked cards, rulers and decks on any device. A new account starts with every common card and <b>3 random rulers</b>, each from a different faction; you find the rest in packs.</p></div></section>
+      <section class="cfg acc"><div class="seg" role="tablist">${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}</div>
+        <p class="muted">${f ? 'No email needed: pick a name and a password.' : 'Sign in to load your cards, rulers and decks.'}</p>
+        <form class="accform" data-a="accform" data-v="${f ? 'up' : 'in'}" onsubmit="return false">
+          <label>Name <input id="accname" autocomplete="username" maxlength="20" required value="${esc(ACC.nv || '')}"></label>
+          <label>Password <input id="accpass" type="password" autocomplete="${f ? 'new-password' : 'current-password'}" maxlength="200" required value="${esc(ACC.pv || '')}"></label>
+          ${ACC.err ? `<p class="bad" role="alert">${esc(ACC.err)}</p>` : ''}
+          <div class="row">${btn('accgo', ACC.busy ? 'Please wait…' : f ? 'Create account' : 'Sign in', `data-v="${f ? 'up' : 'in'}" ${ACC.busy ? 'disabled' : ''}`, 'primary')}</div>
+        </form></section></main>`;
+  }
   function accountView() {
     const f = ACC.tab === 'up';
     const body = ACC.token
       ? `<p>Signed in as <b>${esc(ACC.name)}</b>. Your unlocked cards and decks are saved to this account.</p>
-         <p class="muted">Unlocked: ${plural(Object.keys(PROF.coll).length, 'uncommon or rare card', 'uncommon or rare cards')} and ${plural(PROF.rulers.length, 'extra ruler', 'extra rulers')}. ${plural(PROF.decks.length, 'saved deck', 'saved decks')}.</p>
+         <p class="muted">Unlocked: ${plural(Object.keys(PROF.coll).length, 'uncommon or rare card', 'uncommon or rare cards')} and ${plural(PROF.rulers.length, 'ruler', 'rulers')} of ${RULERS.length}. ${plural(PROF.decks.length, 'saved deck', 'saved decks')}.</p>
          <div class="row">${btn('accout', 'Sign out')}${btn('accclose', 'Close', '', 'primary')}</div>`
       : `<div class="seg" role="tablist">${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}</div>
-         <p class="muted">${f ? 'No email needed: pick a name and a password. Anything you unlocked as a guest on this browser comes with you.' : 'Sign in to load your unlocked cards and decks on any device.'}</p>
+         <p class="muted">${f ? 'No email needed: pick a name and a password. You start with every common card and 3 random rulers, each from a different faction. Packs unlock the rest.' : 'Sign in to load your unlocked cards and decks on any device.'}</p>
          <form class="accform" data-a="accform" data-v="${f ? 'up' : 'in'}" onsubmit="return false">
            <label>Name <input id="accname" autocomplete="username" maxlength="20" required value="${esc(ACC.nv || '')}"></label>
            <label>Password <input id="accpass" type="password" autocomplete="${f ? 'new-password' : 'current-password'}" maxlength="200" required value="${esc(ACC.pv || '')}"></label>
@@ -235,7 +271,7 @@
   function openPacks() {
     const R = S.run;
     S.packs = R.players.map((p, i) => {
-      const own = { ...p.coll }, rulers = new Set([p.ruler, ...BASE_RULERS, ...(mySeat(i) ? PROF.rulers : [])]), out = [];
+      const own = { ...p.coll }, rulers = new Set([p.ruler, ...(mySeat(i) ? PROF.rulers : [])]), out = [];
       const avail = (f, rar) => PLAYER_CARDS.filter(d => d.fac === f && d.rar === rar && (own[d.id] || 0) < PACK_LIM[rar]);
       for (let b = 0; b < R.won; b++) {
         const boss = R.result === 'won' && b === R.won - 1, bslot = rint(2) ? 'own' : 'rand';
@@ -404,6 +440,7 @@
 
   // ---------- setup screen ----------
   function setupView() {
+    fixMine();
     const st = S.setup, saved = isClient() ? null : loadSaved(), dis = isClient() ? 'disabled' : '';
     const canResume = saved && saved.screen && saved.screen !== 'setup' && saved.run;
     const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
@@ -415,11 +452,11 @@
         ${btn('godecks', 'Build decks')}` : p.deckName ? `<span class="muted">Deck: ${esc(p.deckName)}</span>` : '<span class="muted">Starter deck</span>';
       return `<div class="pset" style="--pc:${pc(i)}">
         <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
-        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => { const no = mySeat(i) && !ownedIn(f).length; return `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd || (no ? 'disabled title="Locked: you have no ruler from this faction yet. Rulers are found in packs."' : '')}>${FACTIONS[f].name}${no ? ' 🔒' : ''}</button>`; }).join('')}</div>
         <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
         <div class="row deckrow">${deckSel}</div>
         <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''} ${locked(r) ? 'locked' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd || (locked(r) ? 'disabled' : '')}>${art(r.id, 'rart')}
-          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${esc(sigNote(r))}). ${esc(D(r.sig).text)}</span>${r.deckRule ? `<span class="muted">Deck: ${esc(r.deckRule.text)}</span>` : ''}</button>`).join('')}</div>
+          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><i class="rtitle">${esc(r.title)}</i>${r.lore ? `<span class="lore">${esc(r.lore)}</span><span class="style"><b>Playstyle:</b> ${esc(r.style)}</span>` : ''}<span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${esc(sigNote(r))}). ${esc(D(r.sig).text)}</span>${r.deckRule ? `<span class="muted">Deck: ${esc(r.deckRule.text)}</span>` : ''}</button>`).join('')}</div>
       </div>`;
     }).join('');
     return `<main class="setup">
@@ -447,7 +484,7 @@
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
-    const acct = btn('acc', ACC.token ? `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}` : 'Sign in', `title="${ACC.token ? 'Your account' : 'Sign in or create an account'}"`, 'quiet');
+    const acct = ACC.token ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
     if (!R || S.screen === 'setup' || S.screen === 'wait' || S.screen === 'decks') return `${brand}<span class="grow"></span>${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
@@ -948,7 +985,7 @@
         <ol class="dblist">${rows || '<li class="muted">Click cards on the left to add them.</li>'}</ol>
         <div class="dbfoot">${o.foot || ''}</div></aside></div>`;
   }
-  function openDecks() { if (isClient()) return; S.screen = 'decks'; DB.mode = 'list'; DB.edit = null; render(); }
+  function openDecks() { if (isClient()) return; if (!ownedIn(DB.newFac).length) DB.newFac = (FACS.find(f => ownedIn(f).length) || DB.newFac); S.screen = 'decks'; DB.mode = 'list'; DB.edit = null; render(); }
   function decksView() {
     if (DB.mode === 'edit' && DB.edit) {
       const E2 = DB.edit, rulers = RULERS.filter(r => r.fac === E2.faction);
@@ -966,8 +1003,8 @@
     const nOwned = Object.keys(PROF.coll).length, nAll = PLAYER_CARDS.filter(d => d.fac && (d.rar === 'U' || d.rar === 'R')).length;
     return `<main class="eventpage decks"><section class="hero ev"><h1>Deckbuilder</h1>
       <p>Build decks from the cards you've unlocked, then pick one for a player before you start a run.</p>
-      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${BASE_RULERS.length + PROF.rulers.length} of ${RULERS.length} rulers. ${ACC.token ? `Saved to ${esc(ACC.name)}'s account.` : 'Saved on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device.'}</p></section>
-      <section class="cfg"><div class="row"><h2>New deck</h2><div class="seg" role="group" aria-label="Faction">${FACS.map(f => `<button type="button" class="${DB.newFac === f ? 'on' : ''}" data-a="dbnewfac" data-v="${f}">${esc(FACTIONS[f].name)}</button>`).join('')}</div>${btn('dbnew', 'Build a deck', '', 'primary')}</div>
+      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${PROF.rulers.length} of ${RULERS.length} rulers. Saved to ${esc(ACC.name)}'s account.</p></section>
+      <section class="cfg"><div class="row"><h2>New deck</h2><div class="seg" role="group" aria-label="Faction">${FACS.map(f => `<button type="button" class="${DB.newFac === f ? 'on' : ''}" data-a="dbnewfac" data-v="${f}" ${ownedIn(f).length ? '' : 'disabled title="Locked: you have no ruler from this faction yet. Rulers are found in packs."'}>${esc(FACTIONS[f].name)}${ownedIn(f).length ? '' : ' 🔒'}</button>`).join('')}</div>${btn('dbnew', 'Build a deck', ownedIn(DB.newFac).length ? '' : 'disabled', 'primary')}</div>
         <h2>Your decks</h2><div class="dbitems">${list || '<p class="muted">No decks yet.</p>'}</div>
         <div class="row">${btn('dbback', 'Back to the main menu', '', 'big')}</div></section></main>`;
   }
@@ -977,8 +1014,8 @@
       case 'dbfac': DB.fac = v; return true;
       case 'dbty': DB.ty = v; return true;
       case 'dbnewfac': DB.newFac = v; return true;
-      case 'dbnew': DB.edit = { id: '', faction: DB.newFac, ruler: BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac), cards: starterDeck(DB.newFac, BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac)) }; DB.name = `${FACTIONS[DB.newFac].name} deck`; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true;
-      case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === d.faction), cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
+      case 'dbnew': { const r0 = ownedIn(DB.newFac)[0]; if (!r0) return true; DB.edit = { id: '', faction: DB.newFac, ruler: r0.id, cards: starterDeck(DB.newFac, r0.id) }; } DB.name = `${FACTIONS[DB.newFac].name} deck`; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true;
+      case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : (ownedIn(d.faction)[0] || {}).id || d.ruler, cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
       case 'dbdelask': DB.confirm = v; return true;
       case 'dbdel': PROF.decks = PROF.decks.filter(x => x.id !== v); DB.confirm = ''; saveProf(); toast('Deck deleted.'); return true;
       case 'dbback': S.screen = 'setup'; DB.mode = 'list'; return true;
@@ -1042,7 +1079,7 @@
     const R = S.run; if (!R || !S.packs) return 0; let n = 0;
     S.packs.forEach((cards, i) => {
       const key = (R.id || 'run') + ':' + i; if (!mySeat(i) || PROF.credited.includes(key)) return;
-      for (const x of cards) { if (!x || x.none) continue; if (x.rar === 'X') { if (!PROF.rulers.includes(x.id) && !BASE_RULERS.includes(x.id)) PROF.rulers.push(x.id); } else PROF.coll[x.id] = Math.min(LIMS[D(x.id).rar] || 1, (PROF.coll[x.id] || 0) + 1); n++; }
+      for (const x of cards) { if (!x || x.none) continue; if (x.rar === 'X') { if (!PROF.rulers.includes(x.id)) PROF.rulers.push(x.id); } else PROF.coll[x.id] = Math.min(LIMS[D(x.id).rar] || 1, (PROF.coll[x.id] || 0) + 1); n++; }
       PROF.credited.push(key); PROF.credited = PROF.credited.slice(-40);
     });
     if (n) saveProf();
@@ -1313,8 +1350,9 @@
     const focusA = document.activeElement && document.activeElement.dataset ? [document.activeElement.dataset.a, document.activeElement.dataset.uid, document.activeElement.dataset.i, document.activeElement.dataset.v] : null;
     const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     const top = $('#topin'); if (top) top.innerHTML = topBar();
-    let html = onlineBar();
-    if (S.screen === 'wait') html += waitView();
+    let html = ACC.token ? onlineBar() : '';
+    if (!ACC.token) html += gateView();
+    else if (S.screen === 'wait') html += waitView();
     else if (S.screen === 'setup') html += setupView();
     else if (S.screen === 'battle') html += battleView();
     else if (S.screen === 'event') html += eventView();
@@ -1322,7 +1360,7 @@
     else if (S.screen === 'decks') html += decksView();
     if (UI.pile && S.screen === 'battle' && S.G) html += pileView();
     if (UI.help) html += helpView();
-    if (ACC.open) html += accountView();
+    if (ACC.open && ACC.token) html += accountView();
     MO.prev = moSnap();
     app.innerHTML = html;
     for (const s in keep) { const el = $(s); if (el) { el.scrollLeft = keep[s][0]; el.scrollTop = keep[s][1]; } }
@@ -1506,7 +1544,7 @@
     if (a.startsWith('db') && dbClick(a, t)) { render(); return; }
     switch (a) {
       case 'sn': doCmd({ k: 'sn', v: +t.dataset.v }); break;
-      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? ownedColl() : undefined }); break;
+      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, r: (ownedIn(t.dataset.v)[0] || {}).id, coll: isClient() ? ownedColl() : undefined }); break;
       case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? ownedColl() : undefined }); break;
       case 'godecks': openDecks(); break;
       case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
@@ -1833,7 +1871,7 @@
       case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
       case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
       case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
-      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; p.deck = null; p.deckId = ''; p.deckName = ''; takeColl(p, c, from); break; }
+      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; const r0 = RULERS.find(r => r.id === c.r && r.fac === c.v); p.ruler = (r0 || RULERS.find(r => r.fac === c.v)).id; p.deck = null; p.deckId = ''; p.deckName = ''; takeColl(p, c, from); break; }
       case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; takeColl(st.players[c.i], c, from); break; }
       case 'sdeck': { if (S.screen !== 'setup' || !may(c.i, from)) return; const p = st.players[c.i]; takeColl(p, c, from);
         if (!c.id || !Array.isArray(c.cards)) { p.deck = null; p.deckId = ''; p.deckName = ''; break; }
