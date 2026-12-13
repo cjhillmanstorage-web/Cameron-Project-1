@@ -165,5 +165,31 @@
     edge: 'Enters the empty space furthest along its tie arrow.',
     allyHighAtk: '',
   };
-  Object.assign(globalThis, { CARDS, RULERS, ENCOUNTERS, FACTIONS, PLACE, STARTERS, PLAYER_CARDS: COLLECT, SIG_CARDS: PLAYER.filter(d => d.rar === 'S') });
+  // ---------- deck rules: a ruler can bend deckbuilding, for this run only ----------
+  const DECK = {
+    rule: rid => (RULERS.find(r => r.id === rid) || {}).deckRule || {},
+    size: rid => DECK.rule(rid).size || 30,
+    // Copies of a card a deck may hold under this ruler.
+    lim: (rid, d) => { const rule = DECK.rule(rid); return (rule.lim && rule.lim(d)) || LIM[d.rar] || 1; },
+    // Copies you may put in: what you own, plus any extra copies the ruler grants beyond the normal limit.
+    allowed: (rid, d, owned) => Math.min(DECK.lim(rid, d), owned + Math.max(0, DECK.lim(rid, d) - (LIM[d.rar] || 1))),
+    // Can a card from outside the ruler's faction go in?
+    outside: (rid, d) => { const r = RULERS.find(x => x.id === rid), rule = DECK.rule(rid); return !!(r && d.fac !== r.fac && rule.extra && rule.extra(d)); },
+    problems(rid, ids) {
+      const r = RULERS.find(x => x.id === rid); if (!r) return ['Choose a ruler.'];
+      const rule = DECK.rule(rid), min = DECK.size(rid), out = [], n = {};
+      if (ids.length < min) out.push(`Add ${min - ids.length} more card${min - ids.length === 1 ? '' : 's'} (at least ${min}).`);
+      if (ids.length > 60) out.push('At most 60 cards.');
+      let extra = 0;
+      for (const id of ids) { const d = CARDS[id]; if (!d) continue; n[id] = (n[id] || 0) + 1; if (d.fac !== r.fac) extra++; }
+      for (const id of Object.keys(n)) { const d = CARDS[id];
+        if (n[id] > DECK.lim(rid, d)) out.push(`At most ${DECK.lim(rid, d)} ${d.name}.`);
+        if (d.fac !== r.fac && !DECK.outside(rid, d)) out.push(`${d.name} is from another faction, and ${r.name}'s rule doesn't allow it.`);
+        if (rule.forbid && rule.forbid(d)) out.push(`${r.name}'s deck can't contain ${d.name}.`); }
+      if (extra > (rule.extraMax || 0)) out.push(`At most ${rule.extraMax || 0} cards from other factions.`);
+      for (const q of rule.req || []) { const have = ids.filter(id => CARDS[id] && q.test(CARDS[id])).length; if (have < q.n) out.push(`Needs ${q.text} (has ${have}).`); }
+      return out;
+    },
+  };
+  Object.assign(globalThis, { CARDS, RULERS, ENCOUNTERS, FACTIONS, PLACE, STARTERS, DECK, PLAYER_CARDS: COLLECT, SIG_CARDS: PLAYER.filter(d => d.rar === 'S') });
 })();

@@ -923,7 +923,7 @@
   };
   E.reveal = G => {
     const carry = G.intents.filter(I => I.locked && !I.done).map(I => ({ ...I, locked: false, carried: true }));
-    G.intents = carry; const taken = new Set(carry.filter(I => I.side === 'e' && I.lane != null).map(I => I.lane)), takenEn = new Set();
+    const nCarry = carry.length; G.intents = carry; const taken = new Set(carry.filter(I => I.side === 'e' && I.lane != null).map(I => I.lane)), takenEn = new Set();
     const enc = ENCOUNTERS.find(e => e.id === G.enc);
     for (const pi of G.seats) {
       const fk = E.foeFor(G, pi), f = G.foes[fk];
@@ -947,9 +947,9 @@
         G.c[uid].zone = 'intent'; G.intents.push(I);
         log(G, `${E.who(G, fk)} reveals ${d.name} (${d.speed}) for ${G.players[pi].name}.`);
       }
-      if (enc.hide && G.intents.length > first + 1) for (let k = 0; k < enc.hide; k++) { const I = G.intents[G.intents.length - 1 - k]; if (I && G.intents.indexOf(I) >= first) { I.hidden = true; } }
+      if (enc.hide && G.intents.length > first) for (let k = 0; k < enc.hide; k++) { const I = G.intents[G.intents.length - 1 - k]; if (I && G.intents.indexOf(I) >= first) { I.hidden = true; } }
     }
-    if (carry.length) log(G, `${carry.length} Locked intent${carry.length > 1 ? 's are' : ' is'} revealed again.`);
+    if (nCarry) log(G, `${nCarry} Locked intent${nCarry > 1 ? 's are' : ' is'} revealed again.`);
   };
   E.enemyAtkTarget = (G, uid) => {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid);

@@ -29,10 +29,43 @@
     Purity: 'Applies if you haven\'t cast a Forbidden spell this battle.',
     Company: 'Counts the friendly units in the lanes right beside this one.',
     Risen: 'Brought back from the Graveyard. It\'s removed from the battle when it leaves the Board.',
+    Order: 'An ability you use in your Main Phase, once per round. A unit can\'t use its Order in the round it enters unless it has Charge. Cooldown N: after use, it\'s ready again N rounds later.',
+    Cooldown: 'After this Order is used, it can\'t be used again for that many rounds.',
+    Inspire: 'The unit gets +1/+1 for this battle and counts as Inspired.',
+    Inspired: 'Has been Inspired at least once this battle.',
+    Edict: 'A Sanctioned decree that stays in play as a passive. You can have 2 Edicts; a new one replaces your oldest.',
+    Slay: 'Triggers when this unit destroys an enemy unit by attacking it.',
+    Combo: 'Applies if you played another card earlier this round.',
+    'Spell Power': 'Your spells that deal damage deal that much more.',
+    Study: 'Whenever you cast a spell, gain 1 Insight.',
+    Insight: 'A resource that some cards spend (up to 10).',
+    Discover: 'Choose 1 of 3 random cards. It\'s added to your hand for this battle only.',
+    Adventure: 'Play it as a spell for its Adventure cost first. The card then waits on its Adventure, and you can play it as a unit later this battle.',
+    Monarch: 'One player holds the crown. The Monarch draws an extra card in each Recoup Phase. The crown passes on when an enemy hits the Monarch\'s life.',
+    Night: 'It becomes Night at the end of a round in which no spell was cast, and Day after a round with 2 or more.',
+    Day: 'It becomes Day at the end of a round in which 2 or more spells were cast, and Night after a round with none.',
+    Dayform: 'What this unit has while it\'s Day.',
+    Nightform: 'What this unit has while it\'s Night.',
+    Lock: 'A Locked unit loses its abilities and keywords until the end of the next round. A Locked intent doesn\'t resolve this round and returns next round.',
+    Reveal: 'Turn a hidden enemy intent face up. If none is hidden, look at the top card of the foe\'s deck.',
+    Ambush: 'Played face down. It flips when an enemy enters or attacks its lane, and its Ambush text resolves. Face down, the enemy treats its space as empty.',
+    Shift: 'Push an enemy unit one lane into an empty space: onto your trap if it can, otherwise right, then left.',
+    Devour: 'On play: destroy the weakest friendly unit beside this (tokens first). This gets its Atk and Def.',
+    'Last Words': 'Triggers when this unit is destroyed.',
+    Bloodied: 'Applies while the unit is damaged.',
+    Flashback: 'You can cast it from your Graveyard for its Flashback cost. Then it\'s removed from the battle.',
+    Overload: 'Next round you have that much less mana.',
+    Curse: 'A bad card shuffled into your deck. Cleanse removes Curses from your hand.',
+    Cleanse: 'Remove the Curses from your hand.',
+    Vanguard: 'Applies while this is your leftmost unit.',
+    Bonded: 'Applies while a friendly unit of the same tribe is beside this.',
+    Flank: 'Applies while this is in an end lane.',
+    Opposed: 'Applies while an enemy unit is opposite this.',
+    Signature: 'Your ruler\'s own spell. Its copies wait in your Ruler Zone, and some can be played only once per round.',
   };
   const SCHOOL = { Sanctioned: 'Magic the Barbitos allow: the Crown and the Spires teach it openly.', Folk: 'Old magic of the countryside and the forests, outside the Barbitos\' rules.', Forbidden: 'Magic the Barbitos outlaw: necromancy, hexes and blood rites. Purity cards care whether you\'ve cast any.' };
   const kwName = k => (k === 'CantAttack' ? 'Can\'t attack' : k);
-  const kwHelp = k => KW[k] || (/^Mobile (\d+)$/.test(k) ? `Can move up to ${k.split(' ')[1]} lanes left or right.` : '');
+  const kwHelp = k => KW[k] || (/^Mobile (\d+)$/.test(k) ? `Can move up to ${k.split(' ')[1]} lanes left or right.` : /^Spell Power (\d+)$/.test(k) ? `Your spells that deal damage deal ${k.split(' ')[2]} more.` : /^Overload (\d+)$/.test(k) ? `When you play it, you have ${k.split(' ')[1]} less mana next round.` : '');
   const ST = { stun: ['Stunned', () => 'Skips its next chance to Mobilise.'], shield: ['Shielded', n => `Prevents the next ${n} damage dealt to it. Lasts until used up or the round ends.`],
     emp: ['Empowered', n => `+${n} Atk this round.`], weak: ['Weakened', n => `−${n} Atk this round.`], exp: ['Exposed', n => `Takes ${n} extra damage from each attack this round.`] };
 
@@ -152,7 +185,7 @@
   const pLabel = pi => (online() ? `P${pi + 1} · ${seatWho(pi)}` : `P${pi + 1}`);
 
   // ---------- run setup ----------
-  const starterDeck = f => STARTERS[f].slice();
+  const starterDeck = (f, rid) => (STARTERS[rid] || STARTERS[f]).slice();
   const starterColl = f => Object.fromEntries(PLAYER_CARDS.filter(d => d.fac === f && d.rar === 'C').map(d => [d.id, 3]));
   const rint = n => Math.floor(Math.random() * n);
   const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -167,9 +200,9 @@
     const players = st.players.slice(0, n).map((p, i) => {
       // This page's seats play from this page's collection; a follower's seat from the collection its page sent.
       const coll = mySeat(i) ? ownedColl() : p.coll && Object.keys(p.coll).length ? { ...p.coll } : starterColl(p.faction);
-      let deck = Array.isArray(p.deck) && p.deck.length >= 30 ? p.deck.slice() : starterDeck(p.faction);
-      const cnt = {}; deck = deck.filter(id => (cnt[id] = (cnt[id] || 0) + 1) <= Math.min(coll[id] || 0, LIMS[D(id).rar] || 1));
-      if (deck.length < 30) deck = starterDeck(p.faction);
+      let deck = Array.isArray(p.deck) && p.deck.length ? p.deck.slice() : starterDeck(p.faction, p.ruler);
+      const cnt = {}; deck = deck.filter(id => (cnt[id] = (cnt[id] || 0) + 1) <= DECK.allowed(p.ruler, D(id), coll[id] || 0));
+      if (DECK.problems(p.ruler, deck).length) deck = starterDeck(p.faction, p.ruler);
       return { name: 'P' + (i + 1), faction: p.faction, ruler: p.ruler, deck, coll, gained: [] };
     });
     let plan;
@@ -299,13 +332,15 @@
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const art = (id, cls = 'art') => window.ART ? `<span class="${cls}" aria-hidden="true">${ART(id)}</span>` : '';
 
+  const sigNote = r => `${D(r.sig).cost} mana, ${r.sigN > 1 ? r.sigN + ' copies' : '1 copy'}${r.sigOnce ? ', play only once per round' : ''}`;
   function cardLines(d) {
     const L = [];
-    if (d.type === 'ruler') { L.push('Passive: ' + d.passive); L.push('Signature card: ' + D(d.sig).name + '. ' + D(d.sig).text); return L; }
+    if (d.type === 'ruler') { L.push('Passive: ' + d.passive); L.push(`Signature: ${D(d.sig).name} (${sigNote(d)}). ${D(d.sig).text}`); if (d.deckRule) L.push('Deck: ' + d.deckRule.text); return L; }
     if (d.enemy && d.type === 'unit' && d.place) L.push(PLACE[d.place]);
     if (d.text) L.push(d.text);
     if (d.costText) L.push(d.costText);
-    for (const h of ['onPlay', 'act', 'onAttack', 'breach', 'onEnter', 'onCast', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura']) if (d[h] && d[h].text) L.push(d[h].text);
+    if (d.adv) L.push(d.adv.text);
+    for (const h of ['onPlay', 'ambush', 'act', 'slay', 'onAttack', 'breach', 'onEnter', 'onCast', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura']) if (d[h] && d[h].text) L.push(d[h].text);
     if (d.upkeep) L.push(d.upkeep.text);
     if (d.aiText) L.push(d.aiText);
     if (d.noBurn) L.push('Can\'t be burned.');
@@ -375,8 +410,8 @@
     const pl = st.players.slice(0, st.n).map((p, i) => {
       const rulers = RULERS.filter(r => r.fac === p.faction), dd = mySeat(i) ? '' : 'disabled';
       const locked = r => mySeat(i) && !ownsRuler(r.id);
-      const decks = mySeat(i) ? PROF.decks.filter(d => d.faction === p.faction && d.cards.length >= 30) : [];
-      const deckSel = mySeat(i) ? `<label class="sel">Deck <select data-a="sdeck" data-i="${i}">${[`<option value="">Starter deck (30 cards)</option>`, ...decks.map(d => `<option value="${esc(d.id)}" ${p.deckId === d.id ? 'selected' : ''}>${esc(d.name)} (${d.cards.length} cards)</option>`)].join('')}</select></label>
+      const decks = mySeat(i) ? PROF.decks.filter(d => d.faction === p.faction && !DECK.problems(p.ruler, d.cards).length) : [];
+      const deckSel = mySeat(i) ? `<label class="sel">Deck <select data-a="sdeck" data-i="${i}">${[`<option value="">Starter deck (${DECK.size(p.ruler)} cards)</option>`, ...decks.map(d => `<option value="${esc(d.id)}" ${p.deckId === d.id ? 'selected' : ''}>${esc(d.name)} (${d.cards.length} cards)</option>`)].join('')}</select></label>
         ${btn('godecks', 'Build decks')}` : p.deckName ? `<span class="muted">Deck: ${esc(p.deckName)}</span>` : '<span class="muted">Starter deck</span>';
       return `<div class="pset" style="--pc:${pc(i)}">
         <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
@@ -384,7 +419,7 @@
         <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
         <div class="row deckrow">${deckSel}</div>
         <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''} ${locked(r) ? 'locked' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd || (locked(r) ? 'disabled' : '')}>${art(r.id, 'rart')}
-          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
+          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${esc(sigNote(r))}). ${esc(D(r.sig).text)}</span>${r.deckRule ? `<span class="muted">Deck: ${esc(r.deckRule.text)}</span>` : ''}</button>`).join('')}</div>
       </div>`;
     }).join('');
     return `<main class="setup">
@@ -461,7 +496,8 @@
     const steps = PHASES.map(([k, n]) => `<li class="${ph === k ? 'now' : ''}">${n}</li>`).join('');
     const medal = `<div class="medal ph"><div class="mring" aria-label="Round ${G.round}"><small>Round</small><b>${G.round}</b></div><span class="pl">${esc(phaseLabel(G))}</span><ol class="steps">${steps}</ol></div>`;
     const cdn = isClient() ? (S.M && S.M.cd) || 0 : UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0;
-    const right = `${cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : ''}
+    const dn = `<span class="rulechip dn ${G.night ? 'night' : 'day'}" data-h="x:night" tabindex="0"><b>${G.night ? 'Night' : 'Day'}</b></span>`;
+    const right = `${dn}${cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : ''}
       ${enc.rule ? `<span class="rulechip" data-h="x:rule" tabindex="0"><b>Special rule</b>${G.phased ? '<i>Phase 2</i>' : ''}</span>` : ''}`;
     return `${crest}${medal}<div class="hudr">${right}</div>`;
   }
@@ -497,7 +533,9 @@
   function intentCard(G, I, i) {
     const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
     const front = q && q.type === 'intent' && q.idx === i;
-    const line = I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
+    if (I.hidden && !I.done) return `<div class="intent hidden ${d.speed}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}"><span class="ic"><span class="qmark">?</span></span>
+      <span class="ib"><span class="ih"><b>Hidden intent</b>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span><span class="why">Reveal turns it face up.</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
+    const line = I.locked ? 'Locked: it won\'t resolve this round.' : I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
     return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}">
       <span class="ic">${art(d.id, 'ia')}<span class="tcost" title="Threat cost">${d.tc || 1}</span></span>
       <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
@@ -545,6 +583,10 @@
     if (st.emp) tags.push(`<i class="good">+${st.emp} Atk</i>`);
     if (st.weak) tags.push(`<i class="bad">−${st.weak} Atk</i>`);
     if (st.exp) tags.push(`<i class="bad">Exposed ${st.exp}</i>`);
+    if (c.hidden) tags.push('<i class="sh">Face down: Ambush</i>');
+    if (E.locked(G, uid)) tags.push('<i class="bad">Locked</i>');
+    if (c.insp) tags.push(`<i class="good">Inspired${c.insp > 1 ? ' ×' + c.insp : ''}</i>`);
+    if (side === 'a' && d.act && d.act.order) { const cl = E.cdLeft(G, uid); tags.push(cl ? `<i class="cd">Order: ${cl} round${cl > 1 ? 's' : ''}</i>` : c.actUsed ? '<i class="cd">Order used</i>' : '<i class="ord">Order ready</i>'); }
     if (side === 'a' && fresh) tags.push('<i class="new">New: acts next round</i>');
     const falls = pv && (pv.lost.includes(uid) || pv.killed.includes(uid));
     const atkMod = s.atk - (d.atk || 0), defMod = s.def - (d.def || 0);
@@ -568,6 +610,7 @@
     const ghost = {}, eghost = {}, tgBy = {};
     G.intents.forEach((I, i) => {
       if (I.done) return; const d = D(G.c[I.uid].id);
+      if (I.hidden || I.locked) return;
       if (d.type === 'unit' && I.lane != null) ghost[I.lane] = i;
       if (d.type === 'enchant') eghost[I.side + I.lane] = { d, i };
       if (I.tgt && I.tgt.k === 'unit') tgBy[I.tgt.uid] = (tgBy[I.tgt.uid] ? tgBy[I.tgt.uid] + ', ' : '') + d.name;
@@ -639,8 +682,8 @@
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
     const fire = main && me && !P.burnedRound && P.hand.length > 0;
-    const sig = P.rz[0];
-    const order = [...(sig ? [sig] : []), ...handOrder(P)], n = order.length;
+    const sig = P.rz[0] || null, extra = [...P.adv, ...P.grave.filter(u => E.zoneOf(G, P.i, u) === 'grave')];
+    const order = [...(sig ? [sig] : []), ...extra, ...handOrder(P)], n = order.length;
     // Fan: each card turns a little around a point below the hand, like cards held in a hand.
     const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0;
     const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.2).toFixed(1)}px;--z:${i + 1}`); }).join('');
@@ -654,13 +697,32 @@
           <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
           </div>
           <span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
+          ${pstat(G, P)}
           <div class="ppass">${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
         </div>
-        <div class="hwrap"><div class="abar">${actionBar(G)}</div>
+        <div class="hwrap">${discoverHTML(G, P, me)}<div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
         </div>
         <div class="ppiles">${pile('deck', 'Deck', P.deck)}${pile('grave', 'Graveyard', P.grave)}</div>
     </section>`;
+  }
+  // Insight, the crown, Overload and Edicts: shown only when they matter.
+  function pstat(G, P) {
+    const chips = [];
+    if (P.insight) chips.push(`<i class="ins" data-h="x:insight" tabindex="0" title="Insight">Insight <b>${P.insight}</b></i>`);
+    if (G.monarch === P.i) chips.push('<i class="crown" data-h="x:monarch" tabindex="0">Monarch</i>');
+    if (P.overload) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overload ${P.overload} next round</i>`);
+    else if (P.ovNow) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overloaded: −${P.ovNow} mana</i>`);
+    for (const u of P.edicts) chips.push(`<i class="edict" data-h="e:${u}" tabindex="0">${esc(E.cname(G, u))}</i>`);
+    if (P.edicts.length) chips.push(`<i class="muted">${P.edicts.length}/${E.edictMax(G, P.i)} Edicts</i>`);
+    if (P.peek) chips.push(`<i class="muted">Foe's next card: ${esc(D(P.peek).name)}</i>`);
+    return chips.length ? `<span class="pstat">${chips.join('')}</span>` : '';
+  }
+  // A pending Discover: pick one of the cards to add it to your hand.
+  function discoverHTML(G, P, me) {
+    const ch = P.disc && P.disc[0]; if (!ch) return '';
+    return `<div class="discover" role="group" aria-label="Discover"><b>${esc(ch.why || 'Discover')}: choose one${ch.cmod ? ` (it costs ${-ch.cmod} less this round)` : ''}.</b>
+      <div class="dopts">${ch.ids.map((id, k) => `<button type="button" class="card" data-a="disc" data-k="${k}" data-h="d:${id}" ${me ? '' : 'disabled'}>${cardFace(D(id), { short: true })}</button>`).join('')}</div>${P.disc.length > 1 ? `<span class="muted">${P.disc.length - 1} more to choose after this.</span>` : ''}</div>`;
   }
   function canUndo() {
     if (isClient()) return !!(S.M && S.M.undo >= 0 && mySeat(S.M.undo));
@@ -670,9 +732,10 @@
   function handCard(G, P, uid, isSig, fan = '') {
     const c = G.c[uid], d = D(c.id);
     const can = E.canPlay(G, P.i, uid) && mySeat(P.i), mc = E.minCost(G, P.i, uid);
-    const tag = isSig ? 'Ruler Zone' : c.burned ? 'Burned' : '';
+    const z = E.zoneOf(G, P.i, uid), rd = D(P.ruler);
+    const tag = isSig ? `Ruler Zone${P.rz.length > 1 ? ' ×' + P.rz.length : ''}${rd.sigOnce ? (P.sigR === G.round ? ' · used this round' : ' · once a round') : ''}` : z === 'adv' ? 'Adventure: play the unit' : z === 'grave' ? 'Flashback' : c.burned ? 'Burned' : c.disc ? 'Discovered' : '';
     const on = UI.sel && UI.sel.uid === uid;
-    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}"${fan ? ` style="${fan}"` : ''}>${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
+    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${z === 'adv' || z === 'grave' ? 'xzone' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}"${fan ? ` style="${fan}"` : ''}>${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
   }
   function actionBar(G) {
     const s = UI.sel, P = G.players[UI.pi];
@@ -729,7 +792,8 @@
     if (!G) return '';
     if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a);
     if (k === 'c' && G.c[a]) return handTip(G, a, !!(tip.el && tip.el.closest && tip.el.closest('.pp .hand')));
-    if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board')) return enchTip(G, a, big);
+    if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board' || G.c[a].zone === 'edict')) return enchTip(G, a, big);
+    if (k === 'i' && G.intents[+a] && G.intents[+a].hidden && !G.intents[+a].done) return '<p class="tl"><b>Hidden intent</b></p><p>A boss keeps some of its plans secret. Reveal turns it face up; Lómen\'s Oracles are the counter.</p>';
     if (k === 'i' && G.intents[+a]) {
       const I = G.intents[+a], d = D(G.c[I.uid].id), now = E.intentNow(G, I);
       const head = [Object.keys(G.foes).length > 1 ? esc(E.who(G, I.foe)) : '', G.players.length > 1 ? 'for ' + esc(G.players[I.for].name) : '', I.done ? 'resolved' : ''].filter(Boolean).join(', ');
@@ -740,6 +804,7 @@
       return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p>${d ? big(d) : ''}`;
     }
     if (k === 'r' && G.players[+a]) return big(D(G.players[+a].ruler));
+    if (k === 'x' && { insight: 1, monarch: 1, overload: 1, night: 1 }[a]) return `<p class="tl"><b>${{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload', night: G.night ? 'Night' : 'Day' }[a]}</b></p><p>${esc(KW[{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload', night: G.night ? 'Night' : 'Day' }[a]])}</p>`;
     if (k === 'x' && a === 'rule') { const enc = ENCOUNTERS.find(e => e.id === G.enc); return enc && enc.rule ? `<p class="tl"><b>Special rule</b></p><p>${esc(enc.rule)}</p>${G.phased ? '<p class="why now">Phase 2 has begun.</p>' : ''}` : ''; }
     if (k === 'f' && G.foes[a]) {
       const f = G.foes[a];
@@ -839,7 +904,7 @@
     const go = online()
       ? `${mySeat(pi) ? btn('eready', ready[pi] ? 'Not done yet' : 'Done with this deck', `data-i="${pi}" data-v="${ready[pi] ? 0 : 1}" ${valid.length ? 'disabled' : ''}`, ready[pi] ? 'on' : 'primary big') : ''}<span class="muted">The run continues when every player is done.</span>`
       : btn('edone', 'Continue the run', R.players.every(q => !deckProblems(q).length) ? '' : 'disabled', 'primary big');
-    return `${tabs}${builder({ pool: p.coll, faction: p.faction, deck: p.deck, add: 'dplus', rem: 'dminus', dis: !mySeat(pi), gained: p.gained,
+    return `${tabs}${builder({ pool: p.coll, faction: p.faction, ruler: p.ruler, deck: p.deck, add: 'dplus', rem: 'dminus', dis: !mySeat(pi), gained: p.gained,
       head: `<h3>${esc(online() ? pLabel(pi) : p.name)}'s deck</h3><p class="muted">Cards you gained this run are marked New. Your ruler can't change during a run.</p>`,
       foot: `${valid.length ? `<span class="bad">${esc(valid.join(' '))}</span>` : ''}${go}` })}`;
   }
@@ -856,10 +921,10 @@
       .sort((a, b) => (a.cost - b.cost) || a.name.localeCompare(b.name));
     const full = o.deck.length >= 60;
     const tiles = pool.map(d => {
-      const own = o.pool[d.id] || 0, lim = Math.min(own, LIMS[d.rar]), n = counts[d.id] || 0, can = !o.dis && own && n < lim && !full;
+      const own = d.rar === 'C' && d.fac === o.faction ? Math.max(o.pool[d.id] || 0, 3) : o.pool[d.id] || 0, inOk = d.fac === o.faction || DECK.outside(o.ruler, d), lim = DECK.allowed(o.ruler, d, own), n = counts[d.id] || 0, can = !o.dis && own && inOk && n < lim && !full;
       return `<div class="dbcard ${own ? '' : 'locked'} ${n ? 'in' : ''} ${can ? '' : 'maxed'}">
         <button type="button" class="card mini" data-a="${o.add}" data-v="${d.id}" data-h="d:${d.id}" ${can ? '' : 'aria-disabled="true"'} aria-label="Add ${esc(d.name)}">${cardFace(d, { short: true })}${gained.has(d.id) ? '<span class="dbnew">New</span>' : ''}</button>
-        <span class="dbn">${own ? `${n} / ${lim}` : 'Locked'}</span></div>`;
+        <span class="dbn">${!own ? 'Locked' : !inOk ? 'Not allowed' : `${n} / ${lim}`}</span></div>`;
     }).join('') || '<p class="muted">No cards match.</p>';
     const facTabs = [['own', FACTIONS[o.faction].name], ['all', 'All factions'], ...FACS.filter(f => f !== o.faction).map(f => [f, FACTIONS[f].name])];
     const filters = `<div class="dbfilters">
@@ -872,11 +937,12 @@
       <span class="dbc">${d.cost}</span><b>${esc(d.name)}</b>${gained.has(id) ? '<i class="dbnew">New</i>' : ''}<span class="dbx">×${counts[id]}</span></button></li>`; }).join('');
     const curve = [0, 1, 2, 3, 4, 5, 6].map(c => o.deck.filter(id => c === 6 ? D(id).cost >= 6 : D(id).cost === c).length), cmax = Math.max(4, ...curve);
     const types = ['unit', 'spell', 'enchant'].map(t => `${o.deck.filter(id => D(id).type === t).length} ${t}${t === 'unit' ? 's' : t === 'spell' ? 's' : 's'}`).join(' · ');
-    const ok = o.deck.length >= 30 && o.deck.length <= 60;
+    const probs = DECK.problems(o.ruler, o.deck), ok = !probs.length, R0 = RULERS.find(x => x.id === o.ruler);
     return `<div class="dbwrap">
       <section class="dbpool">${filters}<div class="dbgrid">${tiles}</div></section>
       <aside class="dbdeck">${o.head || ''}
-        <div class="dbcount ${ok ? 'good' : 'bad'}"><b>${o.deck.length}</b> cards <span class="muted">(30–60; up to 3 of a common, 2 of an uncommon, 1 of a rare)</span></div>
+        <div class="dbcount ${ok ? 'good' : 'bad'}"><b>${o.deck.length}</b> cards <span class="muted">(${DECK.size(o.ruler)}–60; up to 3 of a common, 2 of an uncommon, 1 of a rare)</span></div>
+        ${R0 && R0.deckRule ? `<p class="dbrule"><b>${esc(R0.name)}:</b> ${esc(R0.deckRule.text)}</p>` : ''}${probs.length ? `<ul class="dbprobs">${probs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         <div class="dbcurve" aria-label="Mana curve">${curve.map((n, c) => `<span style="--h:${(n / cmax) * 100}%"><i>${n || ''}</i><b>${c === 6 ? '6+' : c}</b></span>`).join('')}</div>
         <p class="muted dbtypes">${types}</p>
         <ol class="dblist">${rows || '<li class="muted">Click cards on the left to add them.</li>'}</ol>
@@ -886,13 +952,13 @@
   function decksView() {
     if (DB.mode === 'edit' && DB.edit) {
       const E2 = DB.edit, rulers = RULERS.filter(r => r.fac === E2.faction);
-      const probs = []; if (E2.cards.length < 30) probs.push(`Add ${30 - E2.cards.length} more card${30 - E2.cards.length === 1 ? '' : 's'}.`); if (E2.cards.length > 60) probs.push('At most 60 cards.');
+      const probs = DECK.problems(E2.ruler, E2.cards);
       const head = `<label class="dbname">Deck name <input id="dbname" maxlength="40" value="${esc(DB.name)}"></label>
         <div class="dbruler"><span>Ruler</span><div class="seg small">${rulers.map(r => `<button type="button" class="${E2.ruler === r.id ? 'on' : ''}" data-a="dbruler" data-v="${r.id}" ${ownsRuler(r.id) ? '' : 'disabled title="Locked: found in packs"'}>${esc(r.name)}${ownsRuler(r.id) ? '' : ' 🔒'}</button>`).join('')}</div></div>`;
       const foot = `${probs.length ? `<span class="bad">${esc(probs.join(' '))}</span>` : ''}${btn('dbsave', 'Save deck', probs.length ? 'disabled' : '', 'primary')}${btn('dbstarter', 'Start from the starter deck')}${btn('dbclear', 'Clear')}${btn('dbcancel', 'Cancel')}`;
       return `<main class="eventpage decks"><section class="hero ev"><h1>${E2.id ? 'Edit deck' : 'New deck'} · ${esc(FACTIONS[E2.faction].name)}</h1>
         <p class="muted">Click a card to add it; click a card in the deck list to take one out. Hover any card to read it, or hold Alt for a closer look. Greyed cards are still locked: open packs at the end of runs to unlock them.</p></section>
-        <section class="cfg">${builder({ pool: ownedColl(), faction: E2.faction, deck: E2.cards, add: 'dbadd', rem: 'dbrem', locked: true, head, foot })}</section></main>`;
+        <section class="cfg">${builder({ pool: ownedColl(), faction: E2.faction, ruler: E2.ruler, deck: E2.cards, add: 'dbadd', rem: 'dbrem', locked: true, head, foot })}</section></main>`;
     }
     const list = PROF.decks.map(d => { const r = RULERS.find(x => x.id === d.ruler); return `<div class="dbitem" style="--fc:var(--f${d.faction})">${art(d.ruler, 'rart')}
       <div><b>${esc(d.name)}</b><span class="muted">${esc(FACTIONS[d.faction].name)} · ${esc(r ? r.name : '')} · ${d.cards.length} cards${d.cards.length < 30 ? ' (unfinished)' : ''}</span></div>
@@ -911,7 +977,7 @@
       case 'dbfac': DB.fac = v; return true;
       case 'dbty': DB.ty = v; return true;
       case 'dbnewfac': DB.newFac = v; return true;
-      case 'dbnew': DB.edit = { id: '', faction: DB.newFac, ruler: BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac), cards: starterDeck(DB.newFac) }; DB.name = `${FACTIONS[DB.newFac].name} deck`; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true;
+      case 'dbnew': DB.edit = { id: '', faction: DB.newFac, ruler: BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac), cards: starterDeck(DB.newFac, BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac)) }; DB.name = `${FACTIONS[DB.newFac].name} deck`; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true;
       case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === d.faction), cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
       case 'dbdelask': DB.confirm = v; return true;
       case 'dbdel': PROF.decks = PROF.decks.filter(x => x.id !== v); DB.confirm = ''; saveProf(); toast('Deck deleted.'); return true;
@@ -919,11 +985,11 @@
       case 'dbcancel': DB.mode = 'list'; DB.edit = null; return true;
       case 'dbruler': if (E2 && ownsRuler(v) && RULERS.some(r => r.id === v && r.fac === E2.faction)) E2.ruler = v; return true;
       case 'dbclear': if (E2) E2.cards = []; return true;
-      case 'dbstarter': if (E2) E2.cards = starterDeck(E2.faction); return true;
-      case 'dbadd': { if (!E2) return true; const d = D(v), n = E2.cards.filter(x => x === v).length; if (!d || n >= Math.min(ownsCard(v), LIMS[d.rar] || 1) || E2.cards.length >= 60) return true; E2.cards.push(v); return true; }
+      case 'dbstarter': if (E2) E2.cards = starterDeck(E2.faction, E2.ruler); return true;
+      case 'dbadd': { if (!E2) return true; const d = D(v), n = E2.cards.filter(x => x === v).length; if (!d || n >= DECK.allowed(E2.ruler, d, ownsCard(v)) || E2.cards.length >= 60 || (d.fac !== E2.faction && !DECK.outside(E2.ruler, d))) return true; E2.cards.push(v); return true; }
       case 'dbrem': { if (!E2) return true; const k = E2.cards.lastIndexOf(v); if (k >= 0) E2.cards.splice(k, 1); return true; }
       case 'dbsave': {
-        if (!E2 || E2.cards.length < 30 || E2.cards.length > 60) return true;
+        if (!E2 || DECK.problems(E2.ruler, E2.cards).length) return true;
         const name = (DB.name || '').trim().slice(0, 40) || `${FACTIONS[E2.faction].name} deck`;
         if (E2.id) { const d = PROF.decks.find(x => x.id === E2.id); if (d) Object.assign(d, { name, ruler: E2.ruler, cards: E2.cards.slice() }); }
         else PROF.decks.push({ id: rid8(), name, faction: E2.faction, ruler: E2.ruler, cards: E2.cards.slice() });
@@ -933,8 +999,7 @@
     return false;
   }
   function deckProblems(p) {
-    const o = []; if (p.deck.length < 30) o.push(`${p.name}'s deck needs at least 30 cards.`); if (p.deck.length > 60) o.push(`${p.name}'s deck can have at most 60 cards.`);
-    return o;
+    return DECK.problems(p.ruler, p.deck).map(x => `${p.name}: ${x}`);
   }
   function applyEvent() {
     const R = S.run, V = S.evt, ev = EVENTS.find(e => e.id === V.id), n = R.players.length;
@@ -1478,6 +1543,7 @@
         UI.sel = UI.sel && UI.sel.uid === uid ? null : { k: 'card', uid, pi: UI.pi };
         break;
       }
+      case 'disc': { if (!G || !mySeat(UI.pi)) return; doCmd({ k: 'disc', pi: UI.pi, k2: +t.dataset.k }); break; }
       case 'manaburn': { const s = UI.sel; if (!s || s.k !== 'card' || !E.canBurn(G, s.pi, s.uid)) return; doCmd({ k: 'burn', pi: s.pi, uid: s.uid }); UI.sel = null; break; }
       case 'abil': { if (!UI.sel) break; const T = E.abilTargets(G, UI.pi, UI.sel.uid); if (T.length === 1 && T[0].k === 'none') { doCmd({ k: 'abil', pi: UI.pi, uid: UI.sel.uid, t: T[0] }); UI.sel = null; } else UI.sel = { k: 'abil', uid: UI.sel.uid, pi: UI.pi }; break; }
       case 'reveal': revealNext(+t.dataset.i); break;
@@ -1771,7 +1837,7 @@
       case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; takeColl(st.players[c.i], c, from); break; }
       case 'sdeck': { if (S.screen !== 'setup' || !may(c.i, from)) return; const p = st.players[c.i]; takeColl(p, c, from);
         if (!c.id || !Array.isArray(c.cards)) { p.deck = null; p.deckId = ''; p.deckName = ''; break; }
-        const cards = c.cards.filter(x => typeof x === 'string' && D(x) && !D(x).token && D(x).fac).slice(0, 60); if (cards.length < 30) return;
+        const cards = c.cards.filter(x => typeof x === 'string' && D(x) && !D(x).token && D(x).fac).slice(0, 60); if (cards.length < 25) return;
         p.deck = cards; p.deckId = String(c.id).slice(0, 16); p.deckName = nm(c.name) || 'Custom deck';
         const r = RULERS.find(x => x.id === c.ruler); if (r && r.fac === p.faction) p.ruler = r.id;
         break; }
@@ -1785,6 +1851,7 @@
         else act(() => E.mobilise(G, pi, u, ch.act === 'move' ? { act: 'move', lane: ch.lane } : { act: 'atk', tgt: tgtOf(ch.tgt) }), pi);
         return;
       }
+      case 'disc': { if (!G || !may(c.pi, from) || !G.players[c.pi] || !G.players[c.pi].disc.length) return; act(() => E.choose(G, c.pi, 0, +c.k2), c.pi); return; }
       case 'pass': if (!G || G.phase !== 'main' || !may(c.pi, from) || !G.players[c.pi]) return; E.setPass(G, c.pi, !!c.v); if (!c.v) UI.cd = null; changed(); schedule(50); break;
       case 'mull': { if (!G || G.phase !== 'mull' || !may(c.pi, from) || !G.players[c.pi] || G.players[c.pi].mull) return; const P = G.players[c.pi];
         E.mulligan(G, c.pi, Array.isArray(c.uids) ? [...new Set(c.uids)].filter(u => P.hand.includes(u)) : []); changed(); if (G.phase !== 'mull') schedule(300); break; }
@@ -1801,7 +1868,7 @@
       case 'dplus': case 'dminus': {
         if (S.screen !== 'event' || !V || V.stage !== 'deck' || !may(c.i, from)) return;
         const p = R.players[c.i]; if (!ownK(p.coll, c.v)) return;
-        const n = p.deck.filter(x => x === c.v).length, lim = Math.min(p.coll[c.v], LIM[D(c.v).rar] || 1);
+        const n = p.deck.filter(x => x === c.v).length, dv = D(c.v), lim = dv.fac === p.faction || DECK.outside(p.ruler, dv) ? DECK.allowed(p.ruler, dv, p.coll[c.v]) : 0;
         if (c.k === 'dplus') { if (n >= lim || p.deck.length >= 60) return; p.deck.push(c.v); } else { if (!n) return; p.deck.splice(p.deck.lastIndexOf(c.v), 1); }
         if (V.ready) delete V.ready[c.i];
         break; }
@@ -1817,7 +1884,7 @@
   function fixSel() {
     const s = UI.sel, G = S.G; if (!s) return;
     if (!G || G.phase !== 'main' || !ownK(G.c, s.uid)) { UI.sel = null; return; }
-    if (s.k === 'card') { const P = G.players[s.pi]; if (!P || !(P.hand.includes(s.uid) || P.rz.includes(s.uid))) UI.sel = null; }
+    if (s.k === 'card') { const P = G.players[s.pi]; if (!P || !E.zoneOf(G, s.pi, s.uid)) UI.sel = null; }
     else { const c = G.c[s.uid]; if (c.zone !== 'board' || c.side !== 'a') UI.sel = null; }
   }
 
