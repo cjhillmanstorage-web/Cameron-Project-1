@@ -443,11 +443,12 @@
 
   const cache = {};
   // Pixel-art pictures, built by scripts/pixart into art/<id>.png. A card without one keeps the drawn SVG below.
-  const PIX = new Set(window.PIXART || []), keep = {};
+  const PIX = new Set(window.PIXART || []), keep = {}, VER = {};
+  (window.PIXART || []).forEach((id, i) => { VER[id] = (window.PIXV || [])[i]; });
   window.ART = function (id) {
     if (cache[id]) return cache[id];
     const d = CARDS[id] || {}, px = PIX.has(id) ? id : PIX.has(d.art) ? d.art : null;
-    if (px) { const src = 'art/' + px + '.png'; (keep[px] = new Image()).src = src; return (cache[id] = `<img class="px" src="${src}" alt="" draggable="false">`); }
+    if (px) { const src = 'art/' + px + '.png' + (VER[px] ? '?v=' + VER[px] : ''); (keep[px] = new Image()).src = src; return (cache[id] = `<img class="px" src="${src}" alt="" draggable="false">`); }
     const spec = A[id] || A[d.art] || [d.enemy ? 'EB' : PAL[d.fac] ? d.fac : 'D', KIND_BG[d.type] || 'hills', [['disc', 100, 62, 0.8]]];
     const [pk, bg, parts] = spec, p = PAL[pk], r = rng(hash(id));
     const body = parts.map(([k, x, y, s, rot, o]) => { const b = F[k](p, o || {}); return g(x, y, s, rot, o && o.flip ? `<g transform="scale(-1 1)">${b}</g>` : b); }).join('');
