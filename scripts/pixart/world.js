@@ -45,6 +45,46 @@
   const water = (c, y, col, hi) => { R(c, -10, y, 120, 30, LG(c, 0, y, 0, 60, sh(col, .15), col, sh(col, -.35))); for (let i = 0; i < 26; i++) { const x = rnd() * 100, yy = y + 1 + rnd() * (60 - y); R(c, x, yy, rr(2, 6), .35, rgba(hi, .5)); } };
   Object.assign(PX, { sky, stars, moon, sun, cloud, ridge, hillsSmooth, pines, roundTrees, grass, flowers, ground, flag, crenel, towerS, arch, pillar, flagstones, brick, fog, candle, tomb, deadTree, lantern, banner, books, shelf, window_, mushroom, rock, reeds, water });
 
+
+  // ---------- foreground framing ----------
+  // Dark shapes close to the viewer at the edges of the picture, so the subject sits inside a frame
+  // and the scene gains depth. Drawn in picture space (0..100 x 0..60), lit faintly from the key side.
+  const FAM = { meadow: 'leaf', village: 'leaf', hedge: 'leaf', river: 'leaf', autumn: 'leaf', glade: 'leaf', deepwood: 'leaf', grove: 'leaf', fen: 'reed', swamp: 'reed',
+    graveyard: 'dead', coven: 'dead', badlands: 'rock', battlefield: 'dead', isles: 'rock', hive: 'rock', roost: 'rock',
+    castle: 'stone', ramparts: 'stone', spires: 'stone', tower: 'stone',
+    hall: 'room', temple: 'room', library: 'room', lecture: 'room', inn: 'room', burrow: 'room', crypt: 'room', hexcrypt: 'room', foundry: 'room', arcane: 'room' };
+  const tuft = (c, x, y, h, col, n = 7, lean = 0) => { for (let i = 0; i < n; i++) { const xx = x + rr(-3, 3), hh = h * rr(.5, 1), b = rr(-1.6, 1.6) + lean; c.fillStyle = PX.reg(col); c.beginPath(); c.moveTo(xx - .7, y + 2); c.quadraticCurveTo(xx + b * .3, y - hh * .5, xx + b, y - hh); c.quadraticCurveTo(xx + b * .2 + .3, y - hh * .4, xx + .7, y + 2); c.fill(); } };
+  const leafy = (c, x, y, r, col, n = 9) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.3, d = r * Math.sqrt(rnd()); E(c, x + Math.cos(a) * d, y + Math.sin(a) * d * .7, rr(1.4, 2.6), rr(.9, 1.5), col, rr(-.8, .8)); } };
+  PX.fore = function (fam, lx, shc, key) {
+    const d0 = shc, d1 = mix(shc, key, .12), d2 = mix(shc, key, .26), side = lx < 50 ? 1 : -1; // put the overhang on the side away from the light
+    const X = x => side > 0 ? x : 100 - x;
+    return c => {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      const trunk = (x, w, col, col2) => P(c, `M${X(x - w)} 62 C${X(x - w * .7)} 40 ${X(x - w * .4)} 20 ${X(x - w * .8)} -2 L${X(x + w * .5)} -2 C${X(x + w * .2)} 20 ${X(x + w * .5)} 40 ${X(x + w * 1.2)} 62 Z`, LG(c, X(x - w), 0, X(x + w), 0, col, col2));
+      const canopy = (x0, x1, y0, y1, n, lit) => { for (let i = 0; i < n; i++) { const x = rr(x0, x1), y = rr(y0, y1) + (x - x0) * .12, rx = rr(1.6, 3.2), ry = rx * rr(.55, .8); E(c, X(x), y, rx, ry, d0, rr(-.6, .6)); if (lit && rnd() < .5) E(c, X(x) - side * rx * .3, y - ry * .35, rx * .55, ry * .4, d2); } };
+      if (fam === 'leaf') {
+        trunk(2.6, 2.6, d0, d1); line(c, [[X(3), 10], [X(12), 4], [X(20), 3]], d0, 1.2);
+        canopy(-3, 24, -4, 5, 34, true);
+        tuft(c, X(3), 60, 12, d0, 12, side * .5); tuft(c, X(12), 60, 6, d1, 6); tuft(c, 100 - X(3), 60, 8, d0, 9, -side * .6);
+      } else if (fam === 'reed') {
+        for (const x of [1, 4, 7, 97, 94]) PX.reeds(c, X(x), 61, 3, x < 50 ? d0 : d1);
+        tuft(c, X(5), 60, 6, d0, 8); tuft(c, 100 - X(3), 60, 5, d0, 6);
+      } else if (fam === 'dead') {
+        trunk(2.2, 2.2, d0, d1); line(c, [[X(3), 14], [X(10), 8], [X(16), 7], [X(22), 2]], d0, 1.1); line(c, [[X(10), 8], [X(12), 2]], d0, .7); line(c, [[X(16), 7], [X(19), 10.6]], d0, .6); line(c, [[X(4), 24], [X(9), 21]], d0, .8);
+        tuft(c, X(4), 60, 8, d0, 9, side * .5); tuft(c, 100 - X(4), 60, 6, d0, 7); PX.rock(c, X(12), 61.5, 8, 3.4, d1);
+      } else if (fam === 'rock') {
+        PX.rock(c, X(4), 62, 14, 8, d0); PX.rock(c, X(13), 62, 8, 4, d1); PX.rock(c, 100 - X(3), 62, 9, 5, d0);
+      } else if (fam === 'stone') {
+        const x0 = side > 0 ? -1 : 85; R(c, x0, 52, 16, 10, LG(c, 0, 52, 0, 60, d1, d0)); R(c, x0, 51, 16, 1.2, d2); R(c, x0 + (side > 0 ? 9 : 0), 47, 7, 5, d0); R(c, x0 + (side > 0 ? 9 : 0), 46.2, 7, 1, d2);
+        PX.rock(c, 100 - X(3), 62, 8, 3.4, d0);
+      } else if (fam === 'room') {
+        const x0 = side > 0 ? 100 - 5 : 0; R(c, x0, -2, 5, 64, LG(c, x0, 0, x0 + 5, 0, side > 0 ? d1 : d0, side > 0 ? d0 : d1));
+        R(c, side > 0 ? 100 - 7 : 0, -2, 7, 3, d0); R(c, side > 0 ? 100 - 7 : 0, 57, 7, 4, d0);
+        P(c, `M${side > 0 ? 0 : 100} 60 L${side > 0 ? 0 : 100} 56 Q${side > 0 ? 6 : 94} 55 ${side > 0 ? 11 : 89} 60 Z`, d0);
+      }
+    };
+  };
+
   // ---------- biomes ----------
   // tod: day | dusk | night. Each returns { far, mid, lt:[x,y,col,a,r], sh: shadow colour, fxBack, fxFront }
   const BIO = {};
@@ -474,8 +514,11 @@
   PX.scene = function (id, spec) {
     const bio = typeof spec.bg === 'object' ? spec.bg : BIO[spec.bg](spec.v || {}), lt = spec.lt || bio.lt, shc = spec.shc || bio.sh || '#100810';
     const s0 = PX.hash(id);
+    const fam = spec.frame === false ? null : spec.frame || (typeof spec.bg === 'string' ? FAM[spec.bg] : bio.fam);
     return {
       seed: s0 % 100000, focus: spec.focus || [50, 30], tidy: spec.tidy, aura: spec.aura, rim: spec.rim, vig: spec.vig,
+      cine: spec.cine !== false, key: spec.key || lt, shc, cast: spec.cast, castA: spec.castA, keyK: spec.keyK, haze: spec.haze, edge: spec.edge, hz: spec.hz,
+      fore: fam ? PX.fore(fam, (spec.key || lt)[0], shc, (spec.key || lt)[2]) : null,
       far(c) { bio.far(c); if (spec.far) spec.far(c); },
       mid(c) { bio.mid(c); const shs = spec.shadows || (spec.ch || []).map(f => f.sh).filter(Boolean); for (const [x, y, rx] of shs) if (rx) E(c, x, y, rx, rx * .22, rgba(shc, .45)); for (const f of spec.back || []) f(c); },
       char(c) {

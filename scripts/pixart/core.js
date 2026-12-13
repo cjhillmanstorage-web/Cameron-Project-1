@@ -120,6 +120,69 @@ function rimLight(cv, Rm) {
 // Darken the edges of the background so the eye goes to the middle.
 function vignette(b, col, a, w, h) { b.save(); b.fillStyle = RG(b, w / 2, h * .45, w * .62, rgba(col, 0), rgba(col, 0), rgba(col, a)); b.fillRect(0, 0, w, h); b.restore(); }
 
+
+// ---------- cinematic pass: one key light shapes the figures, grounds them and grades the scene ----------
+// S.key = [x, y, col, a]: where the light comes from (scene units); S.shc: the colour shadows fall to.
+// Figures in the character layer, found as 8-connected blobs.
+function figures(ch, w, h) {
+  const a = ch.getContext('2d').getImageData(0, 0, w, h).data, lab = new Int32Array(w * h).fill(-1), list = [];
+  for (let s = 0; s < w * h; s++) {
+    if (lab[s] >= 0 || a[s * 4 + 3] < 110) continue;
+    const st = [s], f = { n: 0, x0: w, x1: 0, y0: h, y1: 0, sx: 0, px: [] }; lab[s] = list.length;
+    while (st.length) { const p = st.pop(), x = p % w, y = (p / w) | 0; f.n++; f.sx += x; f.px.push(p); if (x < f.x0) f.x0 = x; if (x > f.x1) f.x1 = x; if (y < f.y0) f.y0 = y; if (y > f.y1) f.y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (lab[q] < 0 && a[q * 4 + 3] >= 110) { lab[q] = list.length; st.push(q); } } }
+    f.cx = f.sx / f.n; list.push(f);
+  }
+  return { lab, list, a };
+}
+// Scene units to pixels for the key light (the layers are drawn around the scene's focus).
+const keyPx = (S, w, h) => { const [fx, fy] = S.focus || [50, 30]; return [(S.key[0] - fx + 50) * w / 100, (S.key[1] - fy + 30) * h / 60]; };
+// A soft shadow of each standing figure, laid on the ground and thrown away from the light.
+function castShadows(S, b, F, w, h) {
+  const [lx, ly] = keyPx(S, w, h), t = cvs(w, h), tc = t.getContext('2d'), sc = hex(S.shc || '#100810');
+  const id = tc.createImageData(w, h), d = id.data;
+  for (const f of F.list) {
+    if (f.n < 24 || f.y1 < h * .78 || f.y1 - f.y0 < 6) continue; // skip sparks and anything in the air
+    const k = ly > f.y0 + (f.y1 - f.y0) * .4 ? .5 : .3, sk = Math.max(-1.2, Math.min(1.2, (f.cx - lx) / 28));
+    for (const p of f.px) { const x = p % w, y = (p / w) | 0, up = f.y1 - y, X = Math.round(x + up * sk * k * 1.6), Y = Math.round(f.y1 + up * k * .55);
+      if (X < 0 || X >= w || Y >= h) continue; const q = (Y * w + X) * 4; d[q] = sc[0]; d[q + 1] = sc[1]; d[q + 2] = sc[2]; d[q + 3] = 255; }
+  }
+  tc.putImageData(id, 0, 0);
+  b.save(); b.globalAlpha = S.castA || .5; b.filter = 'blur(.6px)'; b.drawImage(t, 0, 0); b.restore();
+}
+// Light the figures as forms: the edges that face the key light catch it, the far edges and the feet fall into shadow.
+function formLight(S, ch, F, w, h) {
+  const [lx, ly] = keyPx(S, w, h), x = ch.getContext('2d'), id = x.getImageData(0, 0, w, h), p = id.data, A = F.a, K = hex(S.key[2]), D = hex(S.shc || '#100810');
+  const op = (i, j) => i >= 0 && j >= 0 && i < w && j < h && A[(j * w + i) * 4 + 3] >= 110;
+  const mixTo = (q, C, t) => { for (let n = 0; n < 3; n++) p[q + n] += (C[n] - p[q + n]) * t; };
+  const kl = S.keyK === undefined ? .5 : S.keyK;
+  for (const f of F.list) {
+    const cy = (f.y0 + f.y1) / 2; let dx = lx - f.cx, dy = ly - cy; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
+    const r1x = Math.round(dx * 1.4), r1y = Math.round(dy * 1.4), r2x = Math.round(dx * 2.6), r2y = Math.round(dy * 2.6), hgt = Math.max(1, f.y1 - f.y0);
+    for (const q0 of f.px) { const i = q0 % w, j = (q0 / w) | 0, q = q0 * 4;
+      if (!op(i + r1x, j + r1y)) mixTo(q, K, .42 * kl * 2);          // the lit edge
+      else if (!op(i + r2x, j + r2y)) mixTo(q, K, .16 * kl * 2);     // the light wrapping round it
+      if (!op(i - r1x, j - r1y) || !op(i - r2x, j - r2y)) mixTo(q, D, .32); // the shadow side
+      const t = (j - f.y0) / hgt; if (t > .62 && f.y1 > h * .7) mixTo(q, D, (t - .62) * .55); // feet sit in the ground's shade
+      if ((i - f.cx) * dx < -1) mixTo(q, D, .1);
+    }
+  }
+  x.putImageData(id, 0, 0);
+}
+// Atmospheric depth and a value plan: far things fade toward the light's haze, edges and floor fall off.
+function grade0(S, far, w, h) {
+  const fc = far.getContext('2d'), hz = S.hz || .72;
+  fc.save(); fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-atop'; fc.fillStyle = LG(fc, 0, h * (hz - .32), 0, h * hz, rgba(S.key[2], 0), rgba(S.key[2], S.haze === undefined ? .2 : S.haze)); fc.fillRect(0, 0, w, h * hz); fc.restore();
+}
+function grade(S, _, b, w, h) {
+  const [lx, ly] = keyPx(S, w, h);
+  b.save(); b.setTransform(1, 0, 0, 1, 0, 0);
+  const ex = (lx + w / 2) / 2, ey = Math.min(h * .5, Math.max(h * .2, (ly + h * .45) / 2));
+  b.fillStyle = RG(b, ex, ey, w * .7, rgba(S.shc, 0), rgba(S.shc, 0), rgba(S.shc, S.edge === undefined ? .5 : S.edge)); b.fillRect(0, 0, w, h);
+  b.fillStyle = LG(b, 0, h * .8, 0, h, rgba(S.shc, 0), rgba(S.shc, .38)); b.fillRect(0, h * .8, w, h * .2);
+  b.restore();
+}
+
 // A scene: { focus:[x,y], far(c), mid(c), char(c), fxBack:[], fxFront:[], pal?:[], ink?, seed?, aura?, rim?, vig? }
 const W0 = 100, H0 = 60, DITHER = 22;
 function layer(S, fn, w, h) {
@@ -132,19 +195,23 @@ PX.render = function (S) {
   const w = W0, h = H0;
   let pal = S.pal;
   if (!pal) { // dry run: collect every colour the scene draws with, and the glows its characters ask for
-    USED = new Set(); if (S.aura) for (const k of [-.3, 0, .35, .7]) reg(shade(S.aura.col, k)); if (S.rim) reg(S.rim.col); layer(S, 'far', w, h); layer(S, 'mid', w, h); PX.collect = []; layer(S, 'char', w, h); S.fxFront = [...(S.fxFront || []), ...PX.collect]; PX.collect = null;
+    USED = new Set(); if (S.aura) for (const k of [-.3, 0, .35, .7]) reg(shade(S.aura.col, k)); if (S.rim) reg(S.rim.col); layer(S, 'far', w, h); layer(S, 'mid', w, h); const pre = new Set(USED); PX.collect = []; layer(S, 'char', w, h);
+    if (S.cine) { for (const c of [...USED]) if (!pre.has(c)) { reg(mix(c, S.key[2], .38)); reg(mix(c, S.shc, .34)); reg(mix(c, S.shc, .55)); } reg(S.shc); reg(S.key[2]); if (S.fore) layer(S, 'fore', w, h); } S.fxFront = [...(S.fxFront || []), ...PX.collect]; PX.collect = null;
     fxLayer(S, S.fxBack, w, h); fxLayer(S, S.fxFront, w, h);
-    pal = tidy([...USED], S.tidy || 10);
+    let tol = S.tidy || 10; pal = tidy([...USED], tol); while (pal.length > 200) pal = tidy([...USED], tol += 3);
   }
   const ink = S.ink || pal.reduce((a, b) => (hex(a).reduce((x, y) => x + y) < hex(b).reduce((x, y) => x + y) ? a : b));
   if (!pal.includes(ink)) pal = [...pal, ink];
   const far = layer(S, 'far', w, h), mid = layer(S, 'mid', w, h), ch = layer(S, 'char', w, h);
+  const F = S.cine ? figures(ch, w, h) : null; if (S.cine) grade0(S, far, w, h);
   const bg = cvs(w, h), b = bg.getContext('2d'); b.fillStyle = ink; b.fillRect(0, 0, w, h); b.drawImage(far, 0, 0); b.drawImage(mid, 0, 0); b.drawImage(fxLayer(S, S.fxBack, w, h), 0, 0);
+  if (S.cine) { if (S.cast !== false) castShadows(S, b, F, w, h); grade(S, null, b, w, h); formLight(S, ch, F, w, h); }
   if (S.vig) vignette(b, ink, S.vig, w, h);
   if (S.aura) aura(b, ch, S.aura, w, h);
   if (S.rim) rimLight(ch, S.rim);
-  quant(bg, pal, DITHER); quant(ch, pal, DITHER * .45, true); outline(ch, ink);
+  const dz = S.cine ? DITHER * .75 : DITHER; quant(bg, pal, dz); quant(ch, pal, dz * .45, true); outline(ch, ink);
   const before = cvs(w, h), bc = before.getContext('2d'); bc.drawImage(bg, 0, 0); bc.drawImage(ch, 0, 0);
+  if (S.cine && S.fore) { const fo = layer(S, 'fore', w, h); quant(fo, pal, DITHER * .45, true); outline(fo, ink); bc.drawImage(fo, 0, 0); }
   const comp = cvs(w, h), cc = comp.getContext('2d'); cc.drawImage(before, 0, 0);
   const fx = fxLayer(S, S.fxFront, w, h); cc.drawImage(fx, 0, 0); quant(comp, pal, DITHER);
   const fd = fx.getContext('2d').getImageData(0, 0, w, h).data, sd = cc.getImageData(0, 0, w, h).data, bd = bc.getImageData(0, 0, w, h);
