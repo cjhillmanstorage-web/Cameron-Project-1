@@ -863,3 +863,14 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .mana.orb.fire.canburn .flames{animation-duration:1.3s;filter:drop-shadow(0 0 10px rgba(255,150,40,.85))}
 .mana.orb.fire.noburn .flames{opacity:.35}
 @media(max-width:560px){.pp .pright{grid-template-areas:"grave pass" "grave mini";grid-template-columns:auto auto}.pp .pright .pmini{flex-direction:row}.pp .pright .pmini .b{width:44px;min-height:28px;font-size:12px}.pdock{gap:6px 4px}}
+
+/* wide screens: the hand is only as wide as its cards, with the deck, mana and graveyard against it */
+@media(min-width:900px){
+  .pdock{display:flex;align-items:flex-end;gap:0}
+  .pdock>.pleft{flex:1 1 0;min-width:max-content;align-items:stretch}
+  .pdock>.pleft .prow2{justify-content:space-between}
+  .pdock>.hwrap{flex:0 1 auto;max-width:100%}
+  .pdock>.pmana{flex:none;width:auto;min-width:calc(var(--d,84px) + 22px)}
+  .pdock>.pright{flex:1 1 0;min-width:max-content;justify-content:start}
+  .pp .hand.fan:not(.scroll) .card:hover~.card{translate:14px 0}.pp .hand.fan:not(.scroll) .card:has(~.card:hover){translate:-14px 0}
+}

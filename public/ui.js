@@ -1057,15 +1057,36 @@
     if (h !== UI.sph || !UI.sph) { UI.sph = h; b.style.setProperty('--sph', h + 'px'); }
   }
   // Fan the hand: cards overlap just enough to fit, and only scroll when they would get too thin to pick.
+  // The hand takes only the width its cards need, so the deck (left) and the mana and graveyard (right)
+  // sit right against it. Each side keeps room for the fan's tilt, a hovered card's growth and its
+  // neighbours stepping aside, so no card ever covers them.
   function fitHand() {
     const h = $('.pp .hand.fan'); if (!h) return;
-    const cs = h.querySelectorAll('.card'), n = cs.length; if (!n) return;
-    const cw = cs[0].offsetWidth, W = h.clientWidth - 24 - 40; // room for neighbours to step aside
+    const wrap = h.closest('.hwrap'), dock = h.closest('.pdock');
+    const cs = h.querySelectorAll('.card'), n = cs.length;
+    const side = matchMedia('(min-width: 900px)').matches && dock;
+    if (!n) { if (wrap) wrap.style.width = ''; return; }
+    const cw = cs[0].offsetWidth, chh = cs[0].offsetHeight;
+    const ext = el => { let l = Infinity, r = -Infinity; for (const c of el.children) { const b = c.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } } return r > l ? r - l : 0; };
+    let W = h.clientWidth - 24 - 40;
+    let avail = 0, A = 20;
+    if (side) {
+      const gap = parseFloat(getComputedStyle(dock).columnGap) || 0;
+      const L = $('.pp .pleft'), M = $('.pp .pmana'), R = $('.pp .pright');
+      avail = dock.clientWidth - ext(L.firstElementChild || L) - M.offsetWidth - ext(R) - gap * 3;
+      const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0, rE = ((n - 1) / 2 * step) * Math.PI / 180;
+      // how far the end card's tilt carries its edge outward at the height of the piles beside it
+      const hang = parseFloat(getComputedStyle(h.closest('.pp')).getPropertyValue('--hang')) || 0;
+      const tilt = (cw / 2) * Math.cos(rE) + (0.4 * chh + hang + 140) * Math.sin(rE) - cw / 2;
+      A = Math.ceil(Math.max(0.06 * cw, Math.max(0, tilt) + 14) + 4); // 14: neighbours of a hovered card step aside
+      W = avail - 24 - 2 * A;
+    }
     let ov = n > 1 ? Math.min(-14, (W - n * cw) / (n - 1)) : 0, scroll = false;
     if (cw + ov < 36) { scroll = true; ov = 6; }
     h.classList.toggle('scroll', scroll);
     for (const c of cs) { const t = c.querySelector('.tx'); if (t) c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
     h.style.setProperty('--ov', Math.floor(ov) + 'px');
+    if (wrap) wrap.style.width = side && !scroll ? Math.floor(Math.min(avail, Math.max(Math.min(440, avail), n * cw + (n - 1) * Math.floor(ov) + 24 + 2 * A))) + 'px' : '';
   }
   // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
   // still gets its moment before the Main Phase banner replaces it; enemy steps get a smaller ribbon.
