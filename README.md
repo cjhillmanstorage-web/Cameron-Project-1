@@ -1,6 +1,6 @@
-# Co-op card game on Cloudflare: setup tutorial
+# The Dragon Tower on Cloudflare: setup tutorial
 
-This repository holds the card game demo as a website hosted on Cloudflare's free plan. It runs the same game as the claude.ai version, with the same table list, seats and invite links. The difference is who can join: **anyone you send the link to can play, with no account and no sharing settings.**
+This repository holds The Dragon Tower, a co-op card game set in Dragontierra, as a website hosted on Cloudflare's free plan. It runs the same game as the claude.ai version, with the same table list, seats and invite links. The difference is who can join: **anyone you send the link to can play, with no account and no sharing settings.**
 
 **Cloudflare deploys it for you.** The Worker `cameron-project-1` is connected to this repository through Cloudflare's GitHub integration (Workers Builds). Every change to the default branch is built and put online automatically. The address looks like `https://cameron-project-1.<your-name>.workers.dev`.
 
@@ -110,3 +110,14 @@ A small group of friends fits comfortably in Cloudflare's **free plan**. The ser
 - **`public/room.js`** connects the page to the lobby. It reconnects by itself after a dropped connection, keeping the same identity, so nobody loses their seat.
 - **The host's page runs the game.** It sends every change to the other players, and their moves come back to the host to check and apply. That's the same design as the claude.ai version.
 - **`wrangler.jsonc`** tells Cloudflare all of this: the files to serve, the lobby, and the free-plan storage type.
+
+## 4. Playtesting the cards
+
+`scripts/sim.js` plays the real rules engine and cards with a simple bot and reports win rates per ruler and per encounter, plus how much each card helps when played. It needs Node.js 22 and nothing else.
+
+```bash
+node scripts/sim.js --games 40 --cards
+```
+
+Options: `--deck random` gives each player a random legal deck from their faction's whole pool instead of the starter deck, `--players 2` plays with more players, `--ruler r_aldric,r_wren` limits it to some rulers, and `--mode battle` plays single battles against every encounter instead of full runs.
+

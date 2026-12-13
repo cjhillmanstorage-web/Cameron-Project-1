@@ -3,22 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Co-op card game demo</title>
-<meta name="description" content="A playable rules demo of a co-op lane-based card game for one to four players, hot-seat on one screen or online with each player on their own screen. You drag cards onto the board to play them or onto your mana to burn them, drag units to move and attack across a row of lanes, and watch foes reveal intents that explain their choices and ramp up their Threat, with a live threat preview, a sticky Queue bar and hover cards that define every keyword and aura. Framed cards with geometric art on a dark, candlelit tabletop; a deck-building, roguelike-run prototype for playtesting.">
+<title>The Dragon Tower</title>
+<meta name="description" content="The Dragon Tower: a co-op lane-based card game set in Dragontierra for one to four players, hot-seat on one screen or online with each player on their own screen. You drag cards onto the board to play them or onto your mana to burn them, drag units to move and attack across a row of lanes, and watch foes reveal intents that explain their choices and ramp up their Threat, with a live threat preview, a sticky Queue bar and hover cards that define every keyword and aura. Framed cards with geometric art on a dark, candlelit tabletop; a deck-building, roguelike-run prototype for playtesting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Barlow+Semi+Condensed:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top" id="top"><div id="topin" class="topin"><span class="brand">Co-op card game <small>rules demo</small></span></div></header>
+<header class="top" id="top"><div id="topin" class="topin"><span class="brand">The Dragon Tower</span></div></header>
 <div id="app"><p style="padding:24px;color:#a3927a">Loading…</p></div>
 <div id="fx"></div>
 <div id="tip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <template id="helptext">
   <h2>How to play</h2>
-  <p>This build follows rulebook draft 13. Names, numbers and art can still change during playtesting.</p>
+  <p>The Dragon Tower is a playtest build. Names, numbers and art can still change.</p>
+  <h3>The five factions of Dragontierra</h3>
+  <ul>
+    <li><b>Drakengarde:</b> the Crown's Royal Guard hold the line with Guard and Retaliate, while the dragon-blooded <b>Transform</b> into dragons by paying an ability cost. Sanctioned decrees often get stronger with <b>Purity</b>.</li>
+    <li><b>Archaviosa:</b> Barbitos mages power up whenever you cast a spell, so chain several spells in a round. Chitterfolk magic knights hit hard but <b>Wither</b>: they take 1 damage at the end of each round unless they're Shielded.</li>
+    <li><b>Idavale:</b> small, brave beastfolk who go wide. <b>Company</b> cards grow stronger for each friendly unit beside them, and <b>Underdog</b> units hit harder against bigger foes.</li>
+    <li><b>Lómen:</b> oracles <b>cancel</b> revealed enemy intents, sending them to the bottom of the foe's deck. Units with <b>Grow</b> get bigger every round, and traps sit on enemy spaces.</li>
+    <li><b>The West Reaches:</b> death is a resource. <b>Undying</b> units leave Husks, spells raise the dead from your Graveyard, and Forbidden magic pays off at a price.</li>
+  </ul>
+  <p>Each faction has three rulers that change how it plays. Spells belong to a school: Sanctioned, Folk or Forbidden.</p>
   <h3>Playing</h3>
   <ul>
     <li><b>Play a card:</b> drag it from your hand onto a highlighted space or unit. A card with no target can be dropped anywhere on the board. Spells that pick a unit, and your units, aim with an arrow: red attacks, blue moves.</li>
@@ -56,14 +65,14 @@
   <p>A unit threatens its own lane and the two beside it. It must attack a unit there if it can; with no blockers it hits an empty lane, and the damage comes off the other side's life. Each side shares one life total. The players lose if theirs is 0 or less whenever nothing is resolving, even if enemy life is too.</p>
   <h3>Enemies and Threat</h3>
   <p>Each foe has a Threat, and each enemy card a threat cost (the red number). Each round, a foe reveals cards for its player until the next card's cost won't fit in its Threat, always at least one. Escalate cards raise their foe's Threat by 1, so enemies ramp up as your mana does. A boss keeps a separate Threat for each player. Every intent says what it will do and why it chose its target or space.</p>
-  <h3>Demo numbers and rules calls</h3>
+  <h3>Numbers and rules calls</h3>
   <ul>
     <li>Players' life: 30 for each player, carried over between battles. Enemy life for each player: Scrapper band 14, Hexers 18, Swarm 15, Warband 17, Iron Colossus 18.</li>
     <li>Drawing from an empty deck shuffles the Graveyard back in, then loses 2, 4, 6… life each time. Foes use the same curve on enemy life.</li>
     <li>Guard beats Sneak: a Sneak unit facing a Guard blocker must attack it, because "can't" wins (1.4.2). Nimble ignores Guard.</li>
     <li>An enchant that goes on an enemy space must go in your own lanes.</li>
-    <li>Packs at the end of a run use the plan's proposed chances: a ruler 1 in 35 and a rare 1 in 20 for each card. One of the boss's two cards, chosen at random, is always rare or better. Duplicate protection never gives more copies than a deck can hold.</li>
-    <li>Not in the demo: timers, player accounts (seats are matched by name) and a lasting collection.</li>
+    <li>Packs at the end of a run use the plan's proposed chances: a ruler 1 in 35 and a rare 1 in 20 for each card. One of the boss's two cards, chosen at random, is always rare or better. Duplicate protection never gives more copies than a deck can hold. The left column holds cards from a random other faction, the right column your own; reveal them one at a time.</li>
+    <li>Not in this build yet: timers, player accounts (seats are matched by name) and a lasting collection.</li>
   </ul>
 </template>
 <script src="cards.js"></script>

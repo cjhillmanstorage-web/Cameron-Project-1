@@ -1,4 +1,4 @@
-// Demo interface. Throwaway prototype code.
+// The Dragon Tower: interface.
 'use strict';
 {
   const $ = s => document.querySelector(s);
@@ -21,14 +21,24 @@
     Ethereal: 'Removed from the battle when it resolves (a spell) or is destroyed (a unit), instead of going to the Graveyard.',
     Escalate: 'When this resolves, its foe\'s Threat goes up by 1, so the foe reveals more cards each round.',
     CantAttack: 'This unit can\'t attack.',
+    Grow: 'At the end of each round, this gets +1/+1 for the rest of the battle.',
+    Wither: 'At the end of each round, this takes 1 damage unless it\'s Shielded.',
+    Underdog: 'Deals 1 extra damage when it attacks a unit with higher Atk.',
+    Undying: 'When this is destroyed, summon a 1/1 Husk into its space.',
+    Transform: 'An ability: pay its cost to turn this unit into a stronger form. It keeps its damage and changes, and turns back when it leaves the Board.',
+    Purity: 'Applies if you haven\'t cast a Forbidden spell this battle.',
+    Company: 'Counts the friendly units in the lanes right beside this one.',
+    Risen: 'Brought back from the Graveyard. It\'s removed from the battle when it leaves the Board.',
   };
+  const SCHOOL = { Sanctioned: 'Magic the Barbitos allow: the Crown and the Spires teach it openly.', Folk: 'Old magic of the countryside and the forests, outside the Barbitos\' rules.', Forbidden: 'Magic the Barbitos outlaw: necromancy, hexes and blood rites. Purity cards care whether you\'ve cast any.' };
   const kwName = k => (k === 'CantAttack' ? 'Can\'t attack' : k);
   const kwHelp = k => KW[k] || (/^Mobile (\d+)$/.test(k) ? `Can move up to ${k.split(' ')[1]} lanes left or right.` : '');
   const ST = { stun: ['Stunned', () => 'Skips its next chance to Mobilise.'], shield: ['Shielded', n => `Prevents the next ${n} damage dealt to it. Lasts until used up or the round ends.`],
     emp: ['Empowered', n => `+${n} Atk this round.`], weak: ['Weakened', n => `−${n} Atk this round.`], exp: ['Exposed', n => `Takes ${n} extra damage from each attack this round.`] };
 
   // ---------- app state ----------
-  const defaultsP = i => ({ faction: i % 2 ? 'R' : 'W', ruler: i % 2 ? 'raidlord' : 'steward' });
+  const FACS = ['D', 'A', 'I', 'L', 'W'];
+  const defaultsP = i => { const f = FACS[i % FACS.length]; return { faction: f, ruler: RULERS.find(r => r.fac === f).id }; };
   let S = { screen: 'setup', setup: { n: 1, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
   const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
@@ -63,13 +73,13 @@
   const pLabel = pi => (online() ? `P${pi + 1} · ${seatWho(pi)}` : `P${pi + 1}`);
 
   // ---------- run setup ----------
-  const starterDeck = f => PLAYER_CARDS.filter(d => d.fac === f && d.rar === 'C').flatMap(d => [d.id, d.id, d.id]);
+  const starterDeck = f => STARTERS[f].slice();
   const starterColl = f => Object.fromEntries(PLAYER_CARDS.filter(d => d.fac === f && d.rar === 'C').map(d => [d.id, 3]));
   const rint = n => Math.floor(Math.random() * n);
   const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const EVENTS = [
     { id: 'camp', name: 'Quiet camp', mode: 'each', text: 'A sheltered spot to rest. Each player chooses one option for themselves.',
-      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon cards from your faction. It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random neutral card. It joins your collection.' }] },
+      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon cards from your faction. It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random uncommon card from another faction. It joins your collection.' }] },
     { id: 'shrine', name: 'Old shrine', mode: 'vote', text: 'The party votes on one blessing. A tie is broken at random.',
       opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
@@ -99,7 +109,7 @@
     if (R.over) { if (R.mode === 'run') openPacks(); else { S.screen = 'setup'; S.run = null; S.G = null; render(); save(); } return; }
     startStop();
   }
-  // Packs (rulebook 13.3): 2 cards per battle won, 1 from your faction and 1 from a random faction (neutral counts as one).
+  // Packs (rulebook 13.3): 2 cards per battle won, 1 from your faction and 1 from a random faction (any of the other four).
   // Proposed rates: ruler 1 in 35, rare 1 in 20. One of the boss's two cards, chosen at random, is rare or better.
   // Duplicate protection: never a card you already own as many copies of as a deck can hold, or a ruler you own.
   const PACK_LIM = { U: 2, R: 1 };
@@ -111,13 +121,13 @@
       for (let b = 0; b < R.won; b++) {
         const boss = R.result === 'won' && b === R.won - 1, bslot = rint(2) ? 'own' : 'rand';
         for (const slot of ['own', 'rand']) {
-          const f = slot === 'own' ? p.faction : ['W', 'R', 'N'][rint(3)], sure = boss && slot === bslot;
+          const others = FACS.filter(x => x !== p.faction), f = slot === 'own' ? p.faction : others[rint(others.length)], sure = boss && slot === bslot;
           if (Math.random() < 1 / 35) {
-            const rf = f === 'N' ? ['W', 'R'][rint(2)] : f, rs = RULERS.filter(r => r.fac === rf && !rulers.has(r.id));
+            const rs = RULERS.filter(r => r.fac === f && !rulers.has(r.id));
             if (rs.length) { const r = rs[rint(rs.length)]; rulers.add(r.id); out.push({ id: r.id, rar: 'X', slot, boss: sure }); continue; }
           }
           let rar = sure || Math.random() < 1 / 20 ? 'R' : 'U', pool = avail(f, rar), moved = false;
-          const other = rar === 'R' ? 'U' : 'R', elsewhere = shuffled(['W', 'R', 'N'].filter(x => x !== f));
+          const other = rar === 'R' ? 'U' : 'R', elsewhere = shuffled((slot === 'own' ? others : others.filter(x => x !== f)));
           // Fallbacks (plan S8): the other rarity, then another faction. The boss's guaranteed card looks for a rare elsewhere first.
           const tries = sure ? [...elsewhere.map(g => [g, rar]), [f, other], ...elsewhere.map(g => [g, other])] : [[f, other], ...elsewhere.map(g => [g, rar]), ...elsewhere.map(g => [g, other])];
           for (const [g, r] of tries) { if (pool.length) break; pool = avail(g, r); rar = r; moved = true; }
@@ -128,6 +138,7 @@
       }
       return out;
     });
+    UI.rev = {}; UI.revJust = null;
     S.screen = 'pack'; S.G = null; render(); save();
   }
 
@@ -136,9 +147,9 @@
   function save() {
     if (isClient()) return;
     clearTimeout(saveT);
-    saveT = setTimeout(() => { try { localStorage.setItem('coop-demo-save-1', JSON.stringify(S)); } catch (e) { /* ignore */ } }, 400);
+    saveT = setTimeout(() => { try { localStorage.setItem('dragon-tower-save-1', JSON.stringify(S)); } catch (e) { /* ignore */ } }, 400);
   }
-  const loadSaved = () => { try { const s = localStorage.getItem('coop-demo-save-1'); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+  const loadSaved = () => { try { const s = localStorage.getItem('dragon-tower-save-1'); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
 
   // ---------- game loop ----------
   let timer = 0, cdTimer = 0;
@@ -192,8 +203,8 @@
   const typeLine = d => {
     if (d.type === 'ruler') return `Ruler · Ultra · ${FACTIONS[d.fac].name}`;
     if (d.enemy) return `${cap(d.type)} · Enemy`;
-    if (d.token) return `${cap(d.type)} · Token`;
-    return `${cap(d.type)} · ${RARN[d.rar] || ''}${d.fac ? ' · ' + FACTIONS[d.fac].name : ''}`;
+    if (d.token || d.form) return `${cap(d.type)}${d.tribe ? ' · ' + d.tribe : ''} · ${d.form ? 'Transformed' : 'Token'}`;
+    return `${cap(d.type)}${d.tribe ? ' · ' + d.tribe : ''}${d.school ? ' · ' + d.school : ''} · ${RARN[d.rar] || ''}${d.fac ? ' · ' + FACTIONS[d.fac].name : ''}`;
   };
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const art = (id, cls = 'art') => window.ART ? `<span class="${cls}" aria-hidden="true">${ART(id)}</span>` : '';
@@ -203,7 +214,8 @@
     if (d.type === 'ruler') { L.push('Passive: ' + d.passive); L.push('Signature card: ' + D(d.sig).name + '. ' + D(d.sig).text); return L; }
     if (d.enemy && d.type === 'unit' && d.place) L.push(PLACE[d.place]);
     if (d.text) L.push(d.text);
-    for (const h of ['onPlay', 'act', 'onAttack', 'breach', 'onEnter', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura']) if (d[h] && d[h].text) L.push(d[h].text);
+    if (d.costText) L.push(d.costText);
+    for (const h of ['onPlay', 'act', 'onAttack', 'breach', 'onEnter', 'onCast', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura']) if (d[h] && d[h].text) L.push(d[h].text);
     if (d.upkeep) L.push(d.upkeep.text);
     if (d.aiText) L.push(d.aiText);
     if (d.noBurn) L.push('Can\'t be burned.');
@@ -216,9 +228,10 @@
     const cost = o.cost != null ? o.cost : d.cost;
     const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
     // Rarity shows as the gem, so the line stays short enough for one row.
-    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : cap(d.type) + (d.rar === 'S' ? ' · Signature' : d.fac && FACTIONS[d.fac] ? ' · ' + FACTIONS[d.fac].name : '');
+    const sub = d.tribe || d.school || '';
+    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : cap(d.type) + (d.rar === 'S' ? ' · Signature' : sub ? ' · ' + sub : d.fac && FACTIONS[d.fac] ? ' · ' + FACTIONS[d.fac].name : '');
     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
-    const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'W'})`;
+    const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'D'})`;
     // A frame in the card's colour, a cost gem on the corner, the picture, then a name banner across its foot.
     const spd = d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : '';
     const gem = RARN[d.rar] && !d.enemy ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
@@ -239,6 +252,9 @@
     const tx = d.type === 'ruler' ? '' : cardLines(d).join(' ');
     for (const k of Object.keys(KW)) if (k !== 'CantAttack' && new RegExp('\\b' + k + '\\b', 'i').test(tx)) add(k, KW[k], k.toLowerCase());
     if (/can't attack/i.test(tx)) add('Can\'t attack', KW.CantAttack, 'can\'t attack');
+    if (d.school) add(d.school, SCHOOL[d.school], 'school');
+    for (const sc of Object.keys(SCHOOL)) if (sc !== d.school && new RegExp('\\b' + sc + '\\b').test(tx)) add(sc, SCHOOL[sc], 'school:' + sc);
+    if (/\bRisen\b/.test(tx)) add('Risen', KW.Risen, 'risen');
     const mob = tx.match(/\bMobile (\d+)/); if (mob) add('Mobile ' + mob[1], kwHelp('Mobile ' + mob[1]), 'mobile ' + mob[1].toLowerCase());
     if (/\bstun(ned|s)?\b/i.test(tx)) add('Stunned', ST.stun[1](), 'st:stun');
     for (const [k, re] of [['shield', /\bShielded (\d+)/i], ['emp', /\bEmpowered (\d+)/i], ['weak', /\bWeakened (\d+)/i], ['exp', /\bExposed (\d+)/i]]) {
@@ -270,7 +286,7 @@
       const rulers = RULERS.filter(r => r.fac === p.faction), dd = mySeat(i) ? '' : 'disabled';
       return `<div class="pset" style="--pc:${pc(i)}">
         <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
-        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${['W', 'R'].map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
         <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
         <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd}>${art(r.id, 'rart')}
           <b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
@@ -278,9 +294,9 @@
     }).join('');
     return `<main class="setup">
       ${online() ? '' : tablesBanner()}<section class="hero">
-        <div class="hcopy"><h1>Hold the lanes together</h1>
-        <p>A co-op lane battler for one to four players. Hold the line against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
-        <p class="muted">Playtest build of rulebook draft 13: names, numbers and art can still change.</p></div>
+        <div class="hcopy"><h1>The Dragon Tower</h1>
+        <p>A co-op lane battler for one to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
+        <p class="muted">Playtest build: names, numbers and art can still change.</p></div>
         <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
@@ -300,7 +316,7 @@
   // ---------- battle screen ----------
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
   function topBar() {
-    const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>Co-op card game</span>';
+    const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     if (!R || S.screen === 'setup' || S.screen === 'wait') return `${brand}<span class="grow"></span>${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
@@ -380,8 +396,8 @@
   function intentCard(G, I, i) {
     const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
     const front = q && q.type === 'intent' && q.idx === i;
-    const line = I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
-    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" tabindex="0" style="--pc:${pc(I.for)}">
+    const line = I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
+    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" tabindex="0" style="--pc:${pc(I.for)}">
       <div class="ih"><span class="tcost" title="Threat cost">${d.tc || 1}</span><b>${esc(d.name)}</b><span class="mini">${d.type === 'unit' ? `${d.atk}/${d.def}` : cap(d.type)}</span>${d.kw.length ? `<span class="ikws">${d.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}<span class="grow"></span>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>
       <p class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</p></div>`;
   }
@@ -553,7 +569,7 @@
     if (s.k === 'unit') {
       const c = G.c[s.uid], d = D(c.id), o = E.mobOptions(G, s.uid);
       const why = c.zone !== 'board' ? '' : c.st.stun ? 'It\'s Stunned.' : c.entered === G.round && !E.stats(G, s.uid).kw.includes('Charge') ? 'It entered this round, so it can\'t act yet.' : c.mob >= E.maxMob(G, s.uid) ? 'It has already Mobilised this round.' : '';
-      const ab = d.act && E.canActivate(G, UI.pi, s.uid) ? btn('abil', esc(d.act.text), '', 'warm') : '';
+      const ab = d.act && E.canActivate(G, UI.pi, s.uid) ? btn('abil', esc(d.act.text) + ` (${E.actCost(G, UI.pi, s.uid)} mana)`, '', 'warm') : '';
       return `<b>${esc(d.name)}</b> <span class="muted">${o.atk.length || o.mv.length ? `${o.atk.length ? 'Red: attack.' : ''} ${o.mv.length ? 'Blue: move.' : ''}` : why || 'No legal moves or attacks.'}</span> ${ab} ${btn('cancel', 'Cancel')}`;
     }
     if (s.k === 'abil') return `<b>${esc(D(G.c[s.uid].id).name)}</b> <span class="muted">Choose a target for its ability.</span> ${btn('cancel', 'Cancel')}`;
@@ -705,7 +721,7 @@
         const c = V.choice[i];
         if (c === 'rest') { const b = R.life; R.life = Math.min(R.max, R.life + 6); res.push(`${p.name} rests: life +${R.life - b}.`); }
         if (c === 'train') { gain(p, V.picked[i]); res.push(`${p.name} gains ${D(V.picked[i]).name}.`); }
-        if (c === 'scrounge') { const pool = PLAYER_CARDS.filter(d => d.fac === 'N'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} finds ${d.name}.`); }
+        if (c === 'scrounge') { const pool = PLAYER_CARDS.filter(d => d.fac !== p.faction && d.rar === 'U'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} finds ${d.name}.`); }
       });
     } else {
       const tally = {}; Object.values(V.choice).forEach(v => (tally[v] = (tally[v] || 0) + 1));
@@ -719,19 +735,61 @@
   }
 
   // ---------- pack screen ----------
+  // Cards come out face down: random-faction cards in the left column, your own faction's on the right.
+  // Reveal them one by one; rares and rulers get a bigger show. Reveal state is local to this page.
+  const packOrder = cards => { const L = [], Rt = []; cards.forEach((x, k) => (x.slot === 'own' ? Rt : L).push(k)); const o = []; for (let i = 0; i < Math.max(L.length, Rt.length); i++) { if (L[i] != null) o.push(L[i]); if (Rt[i] != null) o.push(Rt[i]); } return o; };
+  function revealNext(i, all) {
+    const cards = S.packs && S.packs[i]; if (!cards) return;
+    const order = packOrder(cards), R = (UI.rev = UI.rev || {});
+    const n = R[i] || 0; if (n >= order.length) return;
+    R[i] = all ? order.length : n + 1;
+    UI.revJust = all ? null : i + ':' + order[n];
+    const x = cards[order[n]];
+    clearTimeout(UI.revT); UI.revT = setTimeout(() => { UI.revJust = null; }, 2600);
+    if (!all && x && x.rar === 'X') { const f = document.createElement('div'); f.className = 'pkflashfx'; document.body.appendChild(f); setTimeout(() => f.remove(), 2600); }
+  }
   function packView() {
-    const R = S.run;
+    const R = S.run, rev = UI.rev || {};
     const ps = R.players.map((p, i) => {
-      const cards = S.packs[i];
-      const face = x => x.none ? `<div class="card"><b>Nothing left</b><span class="muted">Duplicate protection: every card this slot could give is already at its limit.</span></div>`
-        : `<div class="card r-${x.rar}" data-h="d:${x.id}" tabindex="0">${cardFace(D(x.id), { tag: (x.slot === 'own' ? 'Your faction' : 'Random faction') + (x.boss ? ' · boss guarantee' : '') + (x.moved ? ' · moved by duplicate protection' : '') })}<span class="rar r-${x.rar}">${RARN[x.rar]}</span></div>`;
-      return `<div class="pset" style="--pc:${pc(i)}"><h3>${esc(online() ? pLabel(i) : p.name)}'s pack · ${cards.length} cards</h3>
-        ${cards.length ? `<div class="offer">${cards.map(face).join('')}</div>` : '<p class="muted">No battles won, so the pack is empty.</p>'}</div>`;
+      const cards = S.packs[i], order = packOrder(cards), shown = new Set(order.slice(0, rev[i] || 0)), next = order[rev[i] || 0];
+      const face = k => {
+        const x = cards[k], key = i + ':' + k, open = shown.has(k), just = UI.revJust === key;
+        const back = `<span class="pkback r-${x.rar || 'U'}"><i class="pksig" aria-hidden="true"></i><b>The Dragon Tower</b></span>`;
+        const front = x.none ? `<div class="card none"><b>Nothing left</b><span class="muted">Duplicate protection: every card this slot could give is already at its limit.</span></div>`
+          : `<div class="card r-${x.rar}" data-h="d:${x.id}" tabindex="0">${cardFace(D(x.id), { tag: (x.boss ? 'Boss guarantee' : '') + (x.moved ? (x.boss ? ' · ' : '') + 'moved by duplicate protection' : '') })}<span class="rar r-${x.rar}">${RARN[x.rar]}</span></div>`;
+        const fx = just && (x.rar === 'R' || x.rar === 'X') ? `<span class="pkbeam" aria-hidden="true"></span>${x.rar === 'X' ? '<span class="pkrays" aria-hidden="true"></span>' : ''}<span class="pksparks" aria-hidden="true">${Array.from({ length: x.rar === 'X' ? 16 : 9 }, (_, j) => `<i style="--a:${(j * (360 / (x.rar === 'X' ? 16 : 9))).toFixed(0)}deg;--d:${(60 + (j * 37) % 70)}px"></i>`).join('')}</span>` : '';
+        const label = just && (x.rar === 'R' || x.rar === 'X') ? `<span class="pkcall r-${x.rar}">${x.rar === 'X' ? 'Ultra · Ruler!' : 'Rare!'}</span>` : '';
+        return `<div class="pk r-${x.rar || 'U'} ${open ? 'open' : ''} ${just ? 'just' : ''} ${!open && k === next ? 'nextup' : ''}">${fx}<div class="pkin">${back}<div class="pkfront">${open ? front : ''}</div></div>${label}
+          ${!open && k === next && mySeat(i) ? `<button type="button" class="pkhit" data-a="reveal" data-i="${i}" aria-label="Reveal the next card"></button>` : ''}</div>`;
+      };
+      const col = (slot, title) => `<div class="pkcol ${slot}"><h4>${title}</h4><div class="pkcards">${cards.map((x, k) => (x.slot === slot ? face(k) : '')).join('')}</div></div>`;
+      const left = order.length - (rev[i] || 0);
+      return `<div class="pset pkset" style="--pc:${pc(i)}"><h3>${esc(online() ? pLabel(i) : p.name)}'s pack · ${cards.length} cards</h3>
+        ${cards.length ? `<div class="pkgrid">${col('rand', 'Random faction')}${col('own', `${esc(FACTIONS[p.faction].name)}`)}</div>
+        <div class="row">${left ? btn('reveal', `Reveal next (${left} left)`, `data-i="${i}"`, 'primary') + btn('revealall', 'Reveal all', `data-i="${i}"`) : '<span class="muted">All cards revealed.</span>'}</div>` : '<p class="muted">No battles won, so the pack is empty.</p>'}</div>`;
     }).join('');
-    return `<main class="eventpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'Run complete' : 'Run over'}</h1>
-      <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: half from their own faction, half from a random faction (neutral counts as one). Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
-      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. The demo's pools are tiny, so it often moves cards to another faction. Nothing is saved to a collection.</p></section>
+    return `<main class="eventpage packpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'The tower is climbed' : 'The climb ends here'}</h1>
+      <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: on the left, cards from a random other faction; on the right, cards from their own. Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
+      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Nothing is saved to a collection yet.</p></section>
       <section class="cfg"><div class="psets">${ps}</div><div class="row">${isClient() ? btn('n-leave', 'Leave table', '', 'primary big') + '<span class="muted">Or stay: the host can start another game at this table.</span>' : btn('quit', isHost() ? 'Back to the table' : 'Back to the menu', '', 'primary big')}</div></section></main>`;
+  }
+  // ---------- climbing the tower between encounters ----------
+  function climb(R) {
+    const old = document.querySelector('.climb'); if (old) old.remove();
+    const st = R.plan[R.stop], what = { battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[st.k] || '';
+    const el = document.createElement('div'); el.className = 'climb'; el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="climbsc" aria-hidden="true"><div class="cwall"></div><div class="cstairs">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
+      <div class="cwin"></div><div class="climber"><i class="ch"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i><i class="ct2"></i></div></div>
+      <p class="ctext"><b>Up the Dragon Tower</b><span>Next: ${esc(what)} · stop ${R.stop + 1} of ${R.plan.length}</span></p>`;
+    document.body.appendChild(el);
+    const done = () => el.remove();
+    el.addEventListener('click', done);
+    setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 2300);
+  }
+  function climbCheck() {
+    const R = S.run, on = R && R.mode === 'run' && !R.over && (S.screen === 'battle' || S.screen === 'event');
+    if (on && UI.climbStop != null && R.stop > UI.climbStop) climb(R);
+    UI.climbStop = R ? R.stop : null;
   }
   // ---------- render ----------
   let lastEvs = [];
@@ -755,7 +813,7 @@
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
-    holdBoard(); fitHand(); banner();
+    holdBoard(); fitHand(); banner(); climbCheck();
     if (S.screen === 'battle' && S.G) { drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs); fxEvents(evs); }
     if (isHost()) { if (ON.link) ON.link.dirty(); advertise(); }
     if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
@@ -923,7 +981,9 @@
         break;
       }
       case 'manaburn': { const s = UI.sel; if (!s || s.k !== 'card' || !E.canBurn(G, s.pi, s.uid)) return; doCmd({ k: 'burn', pi: s.pi, uid: s.uid }); UI.sel = null; break; }
-      case 'abil': if (UI.sel) UI.sel = { k: 'abil', uid: UI.sel.uid, pi: UI.pi }; break;
+      case 'abil': { if (!UI.sel) break; const T = E.abilTargets(G, UI.pi, UI.sel.uid); if (T.length === 1 && T[0].k === 'none') { doCmd({ k: 'abil', pi: UI.pi, uid: UI.sel.uid, t: T[0] }); UI.sel = null; } else UI.sel = { k: 'abil', uid: UI.sel.uid, pi: UI.pi }; break; }
+      case 'reveal': revealNext(+t.dataset.i); break;
+      case 'revealall': revealNext(+t.dataset.i, true); break;
       case 'cancel': UI.sel = null; break;
       case 'pass': { if (!G || !mySeat(UI.pi)) return; const v = !G.players[UI.pi].passed; doCmd({ k: 'pass', pi: UI.pi, v }); UI.sel = null;
         if (v && G.players.length > 1) { const nx = G.seats.find(pi => pi !== UI.pi && !G.players[pi].passed && mySeat(pi)); if (nx != null) UI.pi = nx; }
@@ -1174,7 +1234,7 @@
       case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
       case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
       case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
-      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !['W', 'R'].includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; break; }
+      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; break; }
       case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; break; }
       case 'seat': takeSeat(from, c.i); break;
       case 'play': case 'burn': case 'abil': case 'mob': {

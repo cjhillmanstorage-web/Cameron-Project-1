@@ -2,12 +2,13 @@
   "name": "coop-card-game",
   "version": "1.0.0",
   "private": true,
-  "description": "Co-op card game demo with online play, hosted on Cloudflare Workers.",
+  "description": "The Dragon Tower: a co-op card game with online play, hosted on Cloudflare Workers.",
   "scripts": {
     "setup-and-deploy": "bash scripts/deploy.sh",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "check": "node scripts/check.js",
+    "playtest": "node scripts/sim.js --games 40",
     "login": "wrangler login",
     "logs": "wrangler tail"
   },

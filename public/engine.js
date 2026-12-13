@@ -38,7 +38,8 @@
     G.life = cfg.life; G.lifeMax = cfg.lifeMax;
     cfg.players.forEach((pc, i) => {
       const P = { i, name: pc.name, faction: pc.faction, ruler: pc.ruler, seat: G.seats.indexOf(i), deck: [], hand: [], grave: [], removed: [], rz: [],
-        mana: 0, max: 0, burnedRound: false, passed: false, mull: false, deckOuts: 0, unitsRound: 0, sigUsed: false };
+        mana: 0, max: 0, burnedRound: false, passed: false, mull: false, deckOuts: 0, unitsRound: 0, sigUsed: false,
+        n: { spells: 0, spellsR: 0, forb: 0, forbR: 0, deaths: 0, deathsR: 0, cancels: 0, cancelsR: 0, forms: 0 } };
       G.players.push(P);
       for (const id of pc.deck) { const u = E.mk(G, id, i); G.c[u].zone = 'deck'; P.deck.push(u); }
       E.shuffle(G, P.deck);
@@ -107,11 +108,14 @@
   // ---------- zones ----------
   const zoneOwner = (G, uid) => { const o = G.c[uid].owner; return E.isP(o) ? G.players[o] : G.foes[o]; };
   E.toGrave = (G, uid) => {
-    const c = G.c[uid], d = D(c.id);
+    const c = G.c[uid]; let d = D(c.id);
+    if (c.base) d = D(c.base);
     if (c.zone === 'board') (c.side === 'a' ? G.ally : G.enemy)[c.lane] = null;
     if (c.zone === 'ench') { const arr = c.side === 'a' ? G.aen : G.een; if (arr[c.lane] === uid) arr[c.lane] = null; }
+    if (c.base) { c.id = c.base; delete c.base; }
     if (c.token) { c.zone = 'gone'; return; }
     const O = zoneOwner(G, uid);
+    if (c.risen) { delete c.risen; c.zone = 'removed'; if (O.removed) O.removed.push(uid); return; }
     if (d.kw.includes('Ethereal')) { c.zone = 'removed'; if (O.removed) O.removed.push(uid); return; }
     c.zone = E.isP(c.owner) ? 'grave' : 'fgrave'; O.grave.push(uid);
   };
@@ -137,9 +141,52 @@
   };
   E.destroy = (G, uid, why) => {
     const c = G.c[uid]; if (c.zone !== 'board') return;
-    ev(G, { k: 'die', uid, side: c.side, lane: c.lane, name: D(c.id).name });
-    log(G, `${D(c.id).name} (${E.ln(c.lane)}) is destroyed${why ? ' ' + why : ''}.`, c.side === 'a' ? 'bad' : 'good');
+    const d = D(c.id), side = c.side, lane = c.lane, who = E.ctl(G, uid), undying = E.stats(G, uid).kw.includes('Undying'), id = c.id;
+    ev(G, { k: 'die', uid, side, lane, name: d.name });
+    log(G, `${d.name} (${E.ln(lane)}) is destroyed${why ? ' ' + why : ''}.`, side === 'a' ? 'bad' : 'good');
     E.toGrave(G, uid);
+    const data = { uid, side, lane, id, who, token: !!c.token, undying };
+    if (side === 'a' && E.isP(who)) { const P = G.players[who]; P.n.deaths++; P.n.deathsR++; }
+    if (d.onDeath) trig(G, who, uid, id, 'onDeath', data, `${d.name}: when destroyed`);
+    if (undying) sysTrig(G, who, uid, 'undying', data, `${d.name}: Undying`);
+    for (const u of permanents(G)) { const pd = D(G.c[u].id); if (pd.onDie) trig(G, G.c[u].zone === 'board' ? E.ctl(G, u) : G.c[u].owner, u, pd.id, 'onDie', data, `${pd.name}: a unit was destroyed`); }
+    for (const P of G.players) { const rd = D(P.ruler); if (rd.onDie) trig(G, P.i, P.rz[0] || uid, rd.id, 'onDie', data, `${rd.name}: passive`); }
+  };
+  // Turn a unit into another card (Transform). It keeps its damage, statuses and changes; it goes back to its own card when it leaves the Board.
+  E.transform = (G, uid, into) => {
+    const c = G.c[uid]; if (c.zone !== 'board') return;
+    const from = D(c.id).name; if (!c.base) c.base = c.id; c.id = into;
+    if (c.side === 'a' && E.isP(c.owner)) G.players[E.ctl(G, uid)].n.forms++;
+    ev(G, { k: 'transform', uid }); log(G, `${from} transforms into ${D(into).name}!`, 'good');
+  };
+  // Bring a unit card from a player's Graveyard back onto the Board. Risen units leave the battle when they leave the Board.
+  E.raise = (G, pi, uid, lane) => {
+    const P = G.players[pi], i = P.grave.indexOf(uid); if (i < 0) return null;
+    const allowed = E.lanesOf(G, pi), l = lane != null && !G.ally[lane] && allowed.includes(lane) ? lane : nearestEmpty(G, G.ally, allowed, lane == null ? -1 : lane, '←');
+    if (l == null) { log(G, `No empty space for ${E.cname(G, uid)} to rise into.`); return null; }
+    P.grave.splice(i, 1); E.enter(G, uid, 'a', l); G.c[uid].risen = true;
+    log(G, `${E.cname(G, uid)} rises from the Graveyard into ${E.ln(l)}.`, 'good');
+    return uid;
+  };
+  E.graveUnits = (G, pi) => G.players[pi].grave.filter(u => D(G.c[u].id).type === 'unit');
+  E.toHand = (G, pi, uid) => {
+    const P = G.players[pi], c = G.c[uid];
+    for (const k of ['grave', 'deck']) { const i = P[k].indexOf(uid); if (i >= 0) P[k].splice(i, 1); }
+    if (c.zone === 'board') { (c.side === 'a' ? G.ally : G.enemy)[c.lane] = null; if (c.base) { c.id = c.base; delete c.base; } if (c.token || c.risen) { c.zone = 'gone'; return; } }
+    if (P.hand.length >= 8) { c.zone = 'grave'; P.grave.push(uid); return; }
+    c.zone = 'hand'; P.hand.push(uid); ev(G, { k: 'tohand', uid });
+  };
+  // Cancel a revealed enemy intent for player pi: it goes to the bottom of its foe's deck. how: 'high' or 'low' threat cost; spellsOnly.
+  E.cancelIntent = (G, pi, how, spellsOnly) => {
+    const its = G.intents.filter(I => !I.done && I.for === pi && (!spellsOnly || D(G.c[I.uid].id).type !== 'unit'));
+    if (!its.length) { log(G, 'There is no revealed intent to cancel.'); return null; }
+    const tc = I => D(G.c[I.uid].id).tc || 1;
+    its.sort((a, b) => (how === 'low' ? tc(a) - tc(b) : tc(b) - tc(a)) || (a.speed === b.speed ? 0 : a.speed === 'fast' ? -1 : 1));
+    const I = its[0], f = G.foes[I.foe];
+    I.done = true; I.cancelled = true; G.c[I.uid].zone = 'fdeck'; f.deck.push(I.uid);
+    G.players[pi].n.cancels++; G.players[pi].n.cancelsR++;
+    ev(G, { k: 'cancel', uid: I.uid }); log(G, `${E.cname(G, I.uid)} is cancelled and goes to the bottom of ${f.name}'s deck.`, 'good');
+    return I;
   };
   E.moveUnit = (G, uid, lane) => {
     const c = G.c[uid], arr = c.side === 'a' ? G.ally : G.enemy;
@@ -283,6 +330,8 @@
   E.cost = (G, pi, uid, tgt) => {
     const d = D(G.c[uid].id); let c = d.cost || 0;
     const rd = D(G.players[pi].ruler); if (rd.costMod) c += rd.costMod(G, pi, uid) || 0;
+    if (d.costMod) c += d.costMod(G, pi, uid) || 0;
+    for (const arr of [G.ally, G.aen]) for (const u of arr) if (u && E.ctl(G, u) === pi) { const ud = D(G.c[u].id); if (ud.costAura) c += ud.costAura(G, pi, uid, u) || 0; }
     if (d.type === 'enchant' && tgt && tgt.k === 'espace') { const ex = (tgt.side === 'a' ? G.aen : G.een)[tgt.lane]; if (ex) c += D(G.c[ex].id).tax || 0; }
     return Math.max(0, c);
   };
@@ -300,6 +349,12 @@
     if (from === 'hand') P.hand.splice(P.hand.indexOf(uid), 1); else { P.rz.splice(P.rz.indexOf(uid), 1); P.sigUsed = true; }
     G.c[uid].zone = 'queue';
     if (d.type === 'unit') P.unitsRound++;
+    if (d.type === 'spell') {
+      P.n.spells++; P.n.spellsR++; if (d.school === 'Forbidden') { P.n.forb++; P.n.forbR++; }
+      const data = { id: d.id, school: d.school || '', uid };
+      for (const u of permanents(G)) { if (u === uid) continue; const pd = D(G.c[u].id); if (pd.onCast && (G.c[u].zone === 'board' ? E.ctl(G, u) : G.c[u].owner) === pi) trig(G, pi, u, pd.id, 'onCast', data, `${pd.name}: you cast a spell`); }
+      const rd = D(P.ruler); if (rd.onCast) trig(G, pi, P.rz[0] || uid, rd.id, 'onCast', data, `${rd.name}: passive`);
+    }
     const where = t.k === 'space' || t.k === 'espace' ? ` into ${t.side === 'e' ? 'the enemy space of ' : ''}${E.ln(t.lane)}` : t.k === 'unit' ? ` on ${E.cname(G, t.uid)}` : '';
     pushAct(G, { type: 'play', who: pi, uid, tgt: t, cost, from, desc: `${P.name} plays ${d.name}${where}` });
     log(G, `${P.name} plays ${d.name}${where} (${cost} mana).`, 'p' + P.seat);
@@ -393,7 +448,9 @@
       return;
     }
     const rem = Math.max(0, E.stats(G, tgt.uid).rem);
-    const dealt = E.dmgUnit(G, tgt.uid, s.atk, uid, true);
+    let atk = s.atk;
+    if (s.kw.includes('Underdog') && E.stats(G, tgt.uid).atk > s.atk) { atk += 1; log(G, `Underdog: ${D(c.id).name} strikes above its weight (+1).`); }
+    const dealt = E.dmgUnit(G, tgt.uid, atk, uid, true);
     log(G, `${D(c.id).name} attacks ${E.cname(G, tgt.uid)} for ${dealt}.`, c.side === 'a' ? 'good' : 'bad');
     if (s.kw.includes('Overrun') && dealt > rem) { const n = E.dmgLife(G, other, dealt - rem, uid); if (n) { log(G, `Overrun: ${n} goes through to ${other === 'a' ? 'the players\'' : 'enemy'} life.`, other === 'a' ? 'bad' : 'good'); breach(G, uid, n); } }
     if (dealt > 0 && has(G, tgt.uid, 'Retaliate')) sysTrig(G, E.ctl(G, tgt.uid), tgt.uid, 'retaliate', { to: uid, atk: E.stats(G, tgt.uid).atk }, `${E.cname(G, tgt.uid)}: Retaliate`);
@@ -402,13 +459,15 @@
 
   // ---------- activated abilities ----------
   E.abilTargets = (G, pi, uid) => targetList(G, pi, D(G.c[uid].id).act.tgt);
-  E.canActivate = (G, pi, uid) => { const c = G.c[uid], d = D(c.id); return G.phase === 'main' && d.act && c.zone === 'board' && c.side === 'a' && E.ctl(G, uid) === pi && !c.actUsed && G.players[pi].mana >= d.act.cost && E.abilTargets(G, pi, uid).length > 0; };
+  E.actCost = (G, pi, uid) => { const d = D(G.c[uid].id), rd = D(G.players[pi].ruler); return Math.max(0, d.act.cost + (rd.actMod ? rd.actMod(G, pi, uid) || 0 : 0)); };
+  E.canActivate = (G, pi, uid) => { const c = G.c[uid], d = D(c.id); return G.phase === 'main' && d.act && c.zone === 'board' && c.side === 'a' && E.ctl(G, uid) === pi && !c.actUsed && G.players[pi].mana >= E.actCost(G, pi, uid) && E.abilTargets(G, pi, uid).length > 0; };
   E.activate = (G, pi, uid, tgt) => {
     if (!E.canActivate(G, pi, uid)) return false;
     const c = G.c[uid], d = D(c.id), P = G.players[pi];
     const t = E.abilTargets(G, pi, uid).find(x => sameT(x, tgt)); if (!t) return false;
-    c.actUsed = true; P.mana -= d.act.cost; P.passed = false;
-    pushAct(G, { type: 'abil', who: pi, uid, tgt: t, cost: d.act.cost, desc: `${d.name}: ability${t.k === 'unit' ? ' on ' + E.cname(G, t.uid) : ''}` });
+    const cost = E.actCost(G, pi, uid);
+    c.actUsed = true; P.mana -= cost; P.passed = false;
+    pushAct(G, { type: 'abil', who: pi, uid, tgt: t, cost, desc: `${d.name}: ability${t.k === 'unit' ? ' on ' + E.cname(G, t.uid) : ''}` });
     log(G, `${P.name} activates ${d.name}.`, 'p' + P.seat);
     E.check(G); E.flush(G);
     return true;
@@ -492,6 +551,18 @@
       const src = G.c[it.src]; const atk = src.zone === 'board' ? E.stats(G, it.src).atk : it.data.atk;
       const n = E.dmgUnit(G, it.data.to, atk, it.src);
       log(G, `${D(src.id).name} retaliates: ${n} damage to ${E.cname(G, it.data.to)}.`);
+    },
+    undying(G, it) { if (it.data.side === 'a') E.summon(G, 'a', it.data.who, 'husk', it.data.lane, '←'); },
+    grow(G, it) {
+      const c = G.c[it.src]; if (!c || c.zone !== 'board') return;
+      let n = 1; if (c.side === 'a') { const rd = D(G.players[E.ctl(G, it.src)].ruler); n += rd.growBonus || 0; }
+      E.mod(G, it.src, { atk: n, def: n, until: 'battle', label: `Grow +${n}/+${n}` }, 'Grow'); ev(G, { k: 'grow', uid: it.src });
+      log(G, `${E.cname(G, it.src)} grows: +${n}/+${n}.`);
+    },
+    wither(G, it) {
+      const c = G.c[it.src]; if (!c || c.zone !== 'board') return;
+      if (c.st.shield) { log(G, `${E.cname(G, it.src)} is Shielded, so the Affliction doesn't wither it this round.`); return; }
+      c.dmg += 1; ev(G, { k: 'dmg', uid: it.src, n: 1 }); log(G, `Wither: ${E.cname(G, it.src)} takes 1 damage from the Affliction.`);
     },
     fail(G, it) { log(G, `${E.cname(G, it.src)} Fails: it's destroyed.`, 'bad'); if (G.c[it.src].zone === 'board') E.destroy(G, it.src, '(Fail)'); },
     bossEnd(G) {
@@ -652,6 +723,9 @@
   // ---------- round structure ----------
   const permanents = G => [...G.ally, ...G.enemy, ...G.aen, ...G.een].filter(Boolean).sort((a, b) => G.c[a].t - G.c[b].t);
   const phaseTriggers = (G, hook) => {
+    if (hook === 'endRound') for (const u of permanents(G)) { const c = G.c[u]; if (c.zone !== 'board') continue; const kw = E.stats(G, u).kw, who = c.side === 'a' ? E.ctl(G, u) : c.owner;
+      if (kw.includes('Grow')) sysTrig(G, who, u, 'grow', {}, `${D(c.id).name}: Grow`);
+      if (kw.includes('Wither')) sysTrig(G, who, u, 'wither', {}, `${D(c.id).name}: Wither`); }
     for (const u of permanents(G)) { const d = D(G.c[u].id); if (d[hook]) trig(G, G.c[u].zone === 'board' ? E.ctl(G, u) : G.c[u].owner, u, d.id, hook, { lane: G.c[u].lane }, `${d.name}: ${hook === 'startRound' ? 'start of round' : hook === 'endRound' ? 'end of round' : 'end of Main Phase'}`); }
     for (const P of G.players) { const rd = D(P.ruler); if (rd[hook]) { const rz = P.rz[0] || Object.keys(G.c).find(k => G.c[k].owner === P.i); trig(G, P.i, rz, rd.id, hook, {}, `${rd.name}: passive`); } }
   };
@@ -659,7 +733,7 @@
     G.round++; G.phase = 'recoup'; G.stage = ''; G.acted = {};
     log(G, `Round ${G.round}`, 'round');
     E.reveal(G);
-    for (const P of G.players) { P.mana = P.max; P.burnedRound = false; P.passed = false; P.unitsRound = 0; }
+    for (const P of G.players) { P.mana = P.max; P.burnedRound = false; P.passed = false; P.unitsRound = 0; P.n.spellsR = 0; P.n.forbR = 0; P.n.deathsR = 0; P.n.cancelsR = 0; }
     for (const u of permanents(G)) { const c = G.c[u]; if (c.zone === 'board') Object.assign(c, { mob: 0, atks: 0, extraMob: 0, actUsed: false, lastMove: false }); }
     for (const u of E.units(G, 'a')) {
       const d = D(G.c[u].id); if (!d.upkeep) continue;
