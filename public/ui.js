@@ -439,6 +439,8 @@
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), side = c.side;
     const ctl = E.ctl(G, uid);
     const canAct = side === 'a' && G.phase === 'main' && E.canMob(G, uid) && mySeat(ctl);
+    // Floats while it still has a Mobilise to use, until the last one it used has resolved.
+    const ready = side === 'a' && ((G.phase === 'main' && E.canMob(G, uid)) || G.queue.some(it => it.type === 'mob' && it.uid === uid));
     const left = side === 'a' ? Math.max(0, E.maxMob(G, uid) - c.mob) : 0;
     const fresh = c.entered === G.round && !s.kw.includes('Charge');
     const st = c.st || {};
@@ -451,7 +453,7 @@
     if (side === 'a' && fresh) tags.push('<i class="new">New: acts next round</i>');
     const falls = pv && (pv.lost.includes(uid) || pv.killed.includes(uid));
     const atkMod = s.atk - (d.atk || 0), defMod = s.def - (d.def || 0);
-    const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
+    const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', ready ? 'ready' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
       Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''].join(' ');
     return `<div class="${cls}" data-uid="${uid}" data-h="u:${uid}" style="--pc:${side === 'a' ? pc(ctl) : 'var(--enemy)'}">
       ${art(d.id, 'uart')}<span class="un">${esc(d.name)}</span>
@@ -794,13 +796,13 @@
     const old = document.querySelector('.climb'); if (old) old.remove();
     const st = R.plan[R.stop], what = { battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[st.k] || '';
     const el = document.createElement('div'); el.className = 'climb'; el.setAttribute('role', 'status');
-    el.innerHTML = `<div class="climbsc" aria-hidden="true"><div class="cwall"></div><div class="cstairs">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
+    el.innerHTML = `<div class="climbsc" aria-hidden="true"><div class="cwall"></div><div class="cstairs">${Array.from({ length: 11 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
       <div class="cwin"></div><div class="climber"><i class="ch"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i><i class="ct2"></i></div></div>
       <p class="ctext"><b>Up the Dragon Tower</b><span>Next: ${esc(what)} · stop ${R.stop + 1} of ${R.plan.length}</span></p>`;
     document.body.appendChild(el);
     const done = () => el.remove();
     el.addEventListener('click', done);
-    setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 2300);
+    setTimeout(done, matchMedia('(prefers-reduced-motion: reduce)').matches ? 900 : 2600);
   }
   function climbCheck() {
     const R = S.run, on = R && R.mode === 'run' && !R.over && (S.screen === 'battle' || S.screen === 'event');
@@ -874,7 +876,7 @@
   }
   const backHTML = '<div class="cback"><i></i></div>';
   // A copy for the effects layer: no data attributes (so nothing mistakes it for the real thing) and no motion classes.
-  const MOCLS = new Set(['h-wait', 'q-in', 'u-enter', 'i-deal', 'lunge-a', 'lunge-e', 'hitfx', 'healfx', 'strike', 'now', 'sel', 'aiming', 'dragging', 'qsrc', 'qtgt', 'tg']);
+  const MOCLS = new Set(['ready', 'h-wait', 'q-in', 'u-enter', 'i-deal', 'lunge', 'lunge-a', 'lunge-e', 'hitfx', 'healfx', 'strike', 'now', 'sel', 'aiming', 'dragging', 'qsrc', 'qtgt', 'tg']);
   const moClean = html => html.replace(/ (data-[a-z]+|id|tabindex|role|aria-[a-z]+)="[^"]*"/g, '').replace(/ class="([^"]*)"/g, (m, c) => ` class="${c.split(/\s+/).filter(x => !MOCLS.has(x)).join(' ')}"`).replace(/animation-delay:[^;"]*;?/g, '');
   function moTween(key, sel, from, to, dur) {
     if (from === to) return; const t0 = performance.now(); MO.tw[key] = t0;
@@ -904,8 +906,20 @@
       moGhost(old.html, old.r, 'qgone', T.res + 200);
       for (const r of tgts.slice(0, 4)) { moFly('<i class="spark"></i>', { x: old.r.x + 8, y: old.r.y + old.r.h / 2 - 9, w: 18, h: 18 }, { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }, { dur: T.res, cls: 'sparkf' + (foe ? ' foe' : ''), arc: -60 }); moRing(r, foe ? 'foe' : '', T.res - 40); }
       if (tgts.length) resWait = T.res - 60;
-      // attackers lunge at their target
-      for (const e of evs) if (e.k === 'atk') { const a = document.querySelector(`.board .u[data-uid="${e.uid}"]`); if (a) moLive(`.board .u[data-uid="${e.uid}"]`, e.side === 'e' ? 'lunge-e' : 'lunge-a', 420 * K + 100); }
+    }
+    // 1b. Attackers lunge forward at their target; the hit lands as they make contact.
+    for (const e of evs) {
+      if (e.k !== 'atk') continue;
+      const sel = `.board .u[data-uid="${e.uid}"]`, a = rectOf(document.querySelector(sel)); if (!a) continue;
+      const other = e.side === 'e' ? 'a' : 'e', tc = e.tgt && e.tgt.k === 'unit' ? G.c[e.tgt.uid] : null;
+      const tEl = e.tgt ? (tc ? document.querySelector(`.board .u[data-uid="${e.tgt.uid}"]`) || document.querySelector(`.board [data-sp="${tc.side}-${tc.lane}"]`) : document.querySelector(`.board [data-sp="${other}-${e.tgt.lane}"]`)) : null;
+      const b = rectOf(tEl);
+      let dx = 0, dy = e.side === 'e' ? 1 : -1;
+      if (b) { dx = b.x + b.w / 2 - (a.x + a.w / 2); dy = b.y + b.h / 2 - (a.y + a.h / 2); }
+      const len = Math.hypot(dx, dy) || 1, reach = Math.min(70, Math.max(30, len * 0.5)), lx = (dx / len) * reach, ly = (dy / len) * reach;
+      const dur = 560 * K, wait = Math.max(0, resWait - 0.42 * dur);
+      moLive(sel, 'lunge', dur + 40, wait, el => { el.style.setProperty('--lx', lx.toFixed(1) + 'px'); el.style.setProperty('--ly', ly.toFixed(1) + 'px'); });
+      resWait = Math.max(resWait, wait + 0.42 * dur);
     }
     // 2. Units: new ones drop in, moved ones slide, gone ones crumble.
     const unitsNow = {};
@@ -1121,7 +1135,6 @@
       else if (e.k === 'die') spawn(document.querySelector(`[data-sp="${e.side}-${e.lane}"]`), 'Destroyed', 'dmg');
       else if (e.k === 'fizzle') spawn(document.querySelector(`[data-uid="${e.uid}"]`) || $('.abar'), 'Fizzled', 'sh');
       else if (e.k === 'status') spawn(document.querySelector(`[data-uid="${e.uid}"]`), { stun: 'Stunned', shield: 'Shield +' + e.n, emp: '+' + e.n + ' Atk', exp: 'Exposed', weak: '−' + e.n + ' Atk' }[e.s] || e.s, e.s === 'stun' || e.s === 'exp' ? 'dmg' : 'heal');
-      else if (e.k === 'atk') { const el = document.querySelector(`[data-uid="${e.uid}"]`); if (el) el.classList.add('strike'); }
       else if (e.k === 'phase') spawn($('.lifebox.enemy'), 'Phase 2', 'dmg');
       else if (e.k === 'threat') spawn(document.querySelector(`[data-h="f:${e.foe}"]`), 'Threat ' + e.n, 'dmg');
     }
