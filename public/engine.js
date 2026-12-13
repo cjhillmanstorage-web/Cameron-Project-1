@@ -27,7 +27,7 @@
   E.newBattle = cfg => {
     const n = cfg.players.length;
     const G = { v: 1, seed: (cfg.seed >>> 0) || 1, nid: 1, clock: 1, round: 0, phase: 'mull', stage: '', c: {}, players: [], foes: {},
-      queue: [], pend: [], log: [], ev: [], intents: [], gauras: [], acted: {}, enc: cfg.enc, sim: false, eDeckOuts: 0, chain: 0, phased: false, night: false, monarch: null, monarchDraw: 1, hits: {} };
+      queue: [], pend: [], log: [], ev: [], intents: [], gauras: [], acted: {}, enc: cfg.enc, sim: false, eDeckOuts: 0, chain: 0, phased: false, monarch: null, monarchDraw: 1, hits: {} };
     const enc = ENCOUNTERS.find(e => e.id === cfg.enc);
     G.seats = E.shuffle(G, [...Array(n).keys()]); // seat s holds player G.seats[s]
     G.N = n === 1 ? 7 : 7 * n - 1;
@@ -239,7 +239,11 @@
     const its = G.intents.filter(I => !I.done && !I.hidden && I.for === pi && (!spellsOnly || D(G.c[I.uid].id).type !== 'unit') && tc(I) <= maxTc);
     if (!its.length) { log(G, 'There is no revealed intent to cancel.'); return null; }
     its.sort((a, b) => (how === 'low' ? tc(a) - tc(b) : tc(b) - tc(a)) || (a.speed === b.speed ? 0 : a.speed === 'fast' ? -1 : 1));
-    const I = its[0], f = G.foes[I.foe];
+    return E.cancelI(G, pi, its[0]);
+  };
+  E.cancelI = (G, pi, I) => {
+    if (!I) { log(G, 'The chosen intent is gone, so nothing is cancelled.'); return null; }
+    const f = G.foes[I.foe];
     I.done = true; I.cancelled = true; G.c[I.uid].zone = 'fdeck'; f.deck.push(I.uid);
     G.players[pi].n.cancels++; G.players[pi].n.cancelsR++;
     ev(G, { k: 'cancel', uid: I.uid }); log(G, `${E.cname(G, I.uid)} is cancelled and goes to the bottom of ${f.name}'s deck.`, 'good');
@@ -324,6 +328,19 @@
   const discOf = (G, pi, kind) => G.players[pi].cdisc.filter(x => x.kind === kind && x.left > 0).reduce((a, x) => a + x.n, 0);
   const useDisc = (G, pi, kind) => { for (const x of G.players[pi].cdisc) if (x.kind === kind && x.left > 0) x.left--; };
   // Shift an enemy unit one lane into an empty space: onto your enchant if it can, otherwise right (→), then left (←). dir forces a side.
+  // Empty spaces a unit could be Shifted to: beside it, or up to n spaces away along its side's row.
+  E.shiftOpts = (G, uid, n = 1) => {
+    const c = G.c[uid]; if (!c || c.zone !== 'board') return [];
+    const arr = c.side === 'a' ? G.ally : G.enemy, o = [];
+    for (const dir of [-1, 1]) for (let k = 1; k <= n; k++) { const l = c.lane + dir * k; if (l < 0 || l >= G.N || arr[l]) break; o.push(l); }
+    return o.sort((a, b) => a - b);
+  };
+  E.shiftTo = (G, uid, to) => {
+    const c = G.c[uid]; if (!c || c.zone !== 'board') return false;
+    const n = Math.abs(to - c.lane) || 1;
+    if (!E.shiftOpts(G, uid, n).includes(to)) return E.shift(G, uid, Math.sign(to - c.lane));
+    E.moveUnit(G, uid, to, { shift: true }); return true;
+  };
   E.shift = (G, uid, dir, pi) => {
     const c = G.c[uid]; if (!c || c.zone !== 'board') return false;
     const arr = c.side === 'a' ? G.ally : G.enemy, en = c.side === 'a' ? G.aen : G.een;
@@ -349,7 +366,13 @@
     const tc = I => D(G.c[I.uid].id).tc || 1;
     const its = G.intents.filter(I => !I.done && !I.locked && I.for === pi && tc(I) <= maxTc).sort((a, b) => (low ? tc(a) - tc(b) : tc(b) - tc(a)) || (a.speed === b.speed ? 0 : a.speed === 'fast' ? -1 : 1));
     if (!its.length) { log(G, 'There is no revealed intent to Lock.'); return null; }
-    const I = its[0]; I.locked = true; I.hidden = false;
+    return E.lockI(G, pi, its[0]);
+  };
+  // The intent a player chose (a target {k:'intent', idx}), or null if it has resolved or gone since.
+  E.chosenIntent = (G, t) => { const I = t && t.k === 'intent' ? G.intents[t.idx] : null; return I && !I.done && !I.locked ? I : null; };
+  E.lockI = (G, pi, I) => {
+    if (!I) { log(G, 'The chosen intent is gone, so nothing is Locked.'); return null; }
+    I.locked = true; I.hidden = false;
     ev(G, { k: 'cancel', uid: I.uid }); log(G, `${E.cname(G, I.uid)} is Locked: it won't resolve this round.`, 'good');
     G.players[pi].n.cancels++; G.players[pi].n.cancelsR++;
     E.fire(G, pi, 'onCancel', { uid: I.uid }, 'an intent was Locked');
@@ -388,11 +411,8 @@
     E.fire(G, pi, 'onCrown', {}, 'you became the Monarch');
     return true;
   };
-  E.setNight = (G, night) => {
-    if (!!G.night === !!night) return;
-    G.night = !!night; ev(G, { k: 'night', v: G.night }); log(G, night ? 'Night falls.' : 'Day breaks.', 'round');
-    for (const P of G.players) E.fire(G, P.i, night ? 'onNight' : 'onDay', {}, night ? 'night fell' : 'day broke');
-  };
+  // Rooted: a unit that has been on the board since an earlier round (or was made Rooted).
+  E.rooted = (G, uid) => { const c = G.c[uid]; return !!(c && c.zone === 'board' && (c.entered < G.round || c.rooted)); };
   E.overload = (G, pi, n) => { if (E.isP(pi) && n > 0) { G.players[pi].overload += n; log(G, `Overload ${n}: ${G.players[pi].name} will have ${n} less mana next round.`); } };
   E.addCurse = (G, pi, id) => {
     const P = G.players[pi], u = E.mk(G, id, pi); Object.assign(G.c[u], { zone: 'deck', token: true });
@@ -495,6 +515,8 @@
       case 'friendlyUnit': return E.units(G, 'a').filter(ok).map(u => ({ k: 'unit', uid: u }));
       case 'anyUnit': return [...E.units(G, 'a'), ...E.units(G, 'e')].filter(ok).map(u => ({ k: 'unit', uid: u }));
       case 'mySpace': return E.lanesOf(G, pi).filter(l => !G.ally[l]).map(l => ({ k: 'space', side: 'a', lane: l }));
+      // A revealed enemy intent that hasn't resolved, for any player. f gets the intent instead of a unit.
+      case 'intent': return G.intents.map((I, idx) => ({ I, idx })).filter(o => !o.I.done && !o.I.hidden && !o.I.locked && (!f || f(G, o.I))).map(o => ({ k: 'intent', idx: o.idx }));
       default: return [{ k: 'none' }];
     }
   };
@@ -521,11 +543,18 @@
     if (z === 'adv') return d.type === 'unit' ? spaceTargets(G, pi) : [];
     if (d.type === 'unit') { const o = spaceTargets(G, pi); if (d.adv && z === 'hand') o.push(...targetList(G, pi, d.adv.tgt, d.adv.tf ? (G2, u) => d.adv.tf(G2, pi, u) : null).map(t => ({ ...t, adv: 1 }))); return o; }
     if (d.edict) return [{ k: 'none' }];
-    if (d.type === 'enchant') { const sp = d.space || 'ally', o = [];
-      for (const l of E.lanesOf(G, pi)) { if (d.where && !d.where(G, pi, l)) continue; if (sp === 'ally' || sp === 'any') o.push({ k: 'espace', side: 'a', lane: l }); if (sp === 'enemy' || sp === 'any') o.push({ k: 'espace', side: 'e', lane: l }); }
+    if (d.type === 'enchant') { const sp = d.space || 'ally', o = [], near = E.nearLanes(G, pi);
+      // Friendly spaces: any ally's. Enemy spaces: in or next to your lanes.
+      for (let l = 0; l < G.N; l++) { if (d.where && !d.where(G, pi, l)) continue; if (sp === 'ally' || sp === 'any') o.push({ k: 'espace', side: 'a', lane: l }); if ((sp === 'enemy' || sp === 'any') && near.includes(l)) o.push({ k: 'espace', side: 'e', lane: l }); }
       return o; }
-    return targetList(G, pi, d.tgt, d.tf ? (G2, u) => d.tf(G2, pi, u) : null);
+    let T = targetList(G, pi, d.tgt, d.tf ? (G2, u) => d.tf(G2, pi, u) : null);
+    // Two different units: every pair (or one, if only one can be chosen).
+    if (d.two && T.length > 1) T = T.flatMap(a => T.filter(b => b.uid !== a.uid).map(b => ({ ...a, uid2: b.uid })));
+    // Shift with a chosen destination: one target per empty space it could move to.
+    if (d.shiftTo) T = T.flatMap(t => E.shiftOpts(G, t.uid, d.shiftTo).map(to => ({ ...t, to })));
+    return T;
   };
+  E.nearLanes = (G, pi) => { const ls = E.lanesOf(G, pi); return [...new Set(ls.flatMap(l => [l - 1, l, l + 1]))].filter(l => l >= 0 && l < G.N).sort((a, b) => a - b); };
   E.cost = (G, pi, uid, tgt) => {
     const cd = G.c[uid], d = D(cd.id), P = G.players[pi], z = E.zoneOf(G, pi, uid);
     if (tgt && tgt.adv) { const c = d.adv.cost - discOf(G, pi, 'adv') + E.passSum(G, pi, 'advMod', uid); return Math.max(0, c); }
@@ -543,7 +572,7 @@
     return Math.max(0, c);
   };
   E.minCost = (G, pi, uid) => { const t = E.playTargets(G, pi, uid); return t.length ? Math.min(...t.map(x => E.cost(G, pi, uid, x))) : Infinity; };
-  const sameT = (a, b) => a && b && a.k === b.k && !!a.adv === !!b.adv && (a.k === 'unit' ? a.uid === b.uid : a.k === 'none' ? true : a.lane === b.lane && (a.side || '') === (b.side || ''));
+  const sameT = (a, b) => a && b && a.k === b.k && !!a.adv === !!b.adv && (a.k === 'unit' ? a.uid === b.uid && (a.uid2 || '') === (b.uid2 || '') && (a.to == null ? -1 : a.to) === (b.to == null ? -1 : b.to) : a.k === 'intent' ? a.idx === b.idx : a.k === 'none' ? true : a.lane === b.lane && (a.side || '') === (b.side || ''));
   const inPlayZone = (G, pi, uid) => !!E.zoneOf(G, pi, uid);
   E.canPlay = (G, pi, uid) => G.phase === 'main' && inPlayZone(G, pi, uid) && E.minCost(G, pi, uid) <= G.players[pi].mana;
   E.play = (G, pi, uid, tgt) => {
@@ -551,7 +580,7 @@
     if (G.phase !== 'main' || !inPlayZone(G, pi, uid)) return false;
     const t = E.playTargets(G, pi, uid).find(x => sameT(x, tgt)); if (!t) return false;
     const cost = E.cost(G, pi, uid, t); if (cost > P.mana) return false;
-    const from = E.zoneOf(G, pi, uid), asSpell = d.type === 'spell' || !!t.adv, combo = P.playsR > 0;
+    const from = E.zoneOf(G, pi, uid), asSpell = d.type === 'spell' || !!t.adv, combo = P.n.spellsR > 0;
     if (d.insDisc && !t.adv) P.insight -= 2 * Math.min(3, Math.floor(P.insight / 2));
     P.mana -= cost; P.passed = false; P.playsR++;
     if (from === 'hand') P.hand.splice(P.hand.indexOf(uid), 1);
@@ -804,7 +833,7 @@
         let lane = I.lane; const allowed = E.lanesOf(G, I.for);
         if (lane == null || G.enemy[lane]) { const nl = nearestEmpty(G, G.enemy, allowed, lane == null ? (d.tie === '→' ? G.N : -1) : lane, d.tie); if (lane != null && nl != null) log(G, `${d.name}'s space was filled, so it enters the nearest empty space (${E.ln(nl)}).`); lane = nl; }
         if (lane == null) { log(G, `${d.name} has no empty space in front of ${G.players[I.for].name}, so it goes to its foe's Graveyard.`); c.zone = 'x'; E.toGrave(G, I.uid); return; }
-        c.for = I.for; E.enter(G, I.uid, 'e', lane);
+        c.for = I.for; E.enter(G, I.uid, 'e', lane); ev(G, { k: 'ires', idx: it.idx, lane });
         log(G, `${E.who(G, I.foe)} plays ${d.name} into ${E.ln(lane)}.`, 'bad');
         return;
       }
@@ -814,7 +843,7 @@
         const u = G.c[tgt.uid];
         if (!u || u.zone !== 'board' || u.side !== 'a' || !E.lanesOf(G, I.for).includes(u.lane)) { tgt = E.enemyPick(G, d.pick, I.for, d.tie, true); log(G, `${d.name}'s target is gone, so it chooses again.`); }
       }
-      log(G, `${E.who(G, I.foe)} plays ${d.name}${tgt && tgt.k === 'unit' ? ' on ' + E.cname(G, tgt.uid) : ''}.`, 'bad');
+      log(G, `${E.who(G, I.foe)} plays ${d.name}${tgt && tgt.k === 'unit' ? ' on ' + E.cname(G, tgt.uid) : ''}.`, 'bad'); ev(G, { k: 'ires', idx: it.idx, tgt: tgt && tgt.k === 'unit' ? tgt.uid : null });
       d.fn(G, { who: I.foe, src: I.uid, for: I.for, tgt, tie: d.tie });
       c.zone = 'x'; E.toGrave(G, I.uid);
   };
@@ -1065,8 +1094,6 @@
       if (G.endPre !== G.round) {
         G.endPre = G.round;
         for (const P of G.players) for (const u of P.hand) { const cd = D(G.c[u].id); if (cd.debt) { log(G, `${cd.name}: ${P.name} still holds it, so the players lose ${cd.debt} life.`, 'bad'); E.loseLife(G, cd.debt); } }
-        const spells = G.players.reduce((a, P) => a + P.n.spellsR, 0);
-        if (spells === 0) E.setNight(G, true); else if (spells >= 2) E.setNight(G, false);
         E.flush(G); if (G.queue.length) { E.check(G); return true; }
       }
       for (const u of E.units(G, 'a').concat(E.units(G, 'e'))) { const c = G.c[u]; if (c.lock && c.lock <= G.round) delete c.lock; c.mods = c.mods.filter(m => m.until !== 'round'); for (const k of ['emp', 'weak', 'exp', 'shield']) { delete c.st[k]; delete c.st[k + 'T']; } }
@@ -1084,6 +1111,8 @@
   E.preview = G => {
     if (G.phase !== 'main') return null;
     const S = JSON.parse(JSON.stringify(G)); S.sim = true; S.ev = [];
+    // What the players can't see doesn't go into the forecast: hidden intents are left out.
+    for (const I of S.intents) if (I.hidden && !I.done) { I.done = true; I.skip = true; }
     const life0 = S.life, el0 = S.elife;
     const before = new Set([...S.ally, ...S.enemy].filter(Boolean));
     for (let n = 0; n < 4000; n++) {

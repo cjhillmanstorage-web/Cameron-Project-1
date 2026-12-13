@@ -155,7 +155,7 @@
       deckRule: { text: 'The Hedgerow Accord: your deck may include up to 4 units with Guard from Drakengarde.', extra: d => d.fac === 'D' && d.type === 'unit' && (d.kw || []).includes('Guard'), extraMax: 4 },
       aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.leftmost(G, pi) === uid) return { atk: 1, def: 2, kw: ['Guard'], label: 'Leftmost: +1/+2, Guard' }; },
       onDie: K.on((G, x) => { if (x.data.side === 'a' && x.data.who === x.who) K.shield(G, K.besideLane(G, x.data.lane), 2); }) },
-    { id: 'r_wren', fac: 'I', type: 'ruler', name: 'Wren Quickfeather', title: 'Herald of the Vale', sig: 's_rally', sigN: 2, sigOnce: true,
+    { id: 'r_wren', cond: (G, pi) => G.ally.filter(u => u && E.ctl(G, u) === pi).length <= 1, fac: 'I', type: 'ruler', name: 'Wren Quickfeather', title: 'Herald of the Vale', sig: 's_rally', sigN: 2, sigOnce: true,
       passive: 'At the start of each round, if you control 1 or fewer units, summon a 1/1 Field Mouse into the leftmost empty space in your lanes (←). Whenever you complete an Adventure, draw a card and that unit gets +1/+1.',
       deckRule: { text: 'Your deck must contain at least 8 Adventure cards, and may contain 3 copies of each uncommon Adventure card.', req: [{ text: 'at least 8 Adventure cards', n: 8, test: d => !!d.adv }], lim: d => (d.rar === 'U' && d.adv ? 3 : null) },
       startRound: K.on((G, x) => { if (K.myUnits(G, x.who).length <= 1) E.summon(G, 'a', x.who, 't_fieldmouse', null, '←'); }),

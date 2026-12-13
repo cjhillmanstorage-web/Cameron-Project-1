@@ -2,6 +2,7 @@
 // Guard, Orders, Inspire, Edicts, Transform into Dragons, Slay, Purity.
 'use strict';
 (function () {
+  const tc2 = (G, pi, I) => (globalThis.CARDS[G.c[I.uid].id].tc || 1) <= 2;
   const K = CK, { U, S, N, Ed, Tk, F } = K.mkFac('D'), D = K.D;
   const knight = (G, u) => K.tribe(G, u, 'Knight'), soldier = (G, u) => K.tribe(G, u, 'Soldier');
   const guard = (G, u) => E.baseKw(G, u).includes('Guard');
@@ -101,8 +102,8 @@
       (G, x) => { for (const l of [0, G.N - 1]) if (!G.ally[l] && E.lanesOf(G, x.who).includes(l)) E.summon(G, 'a', x.who, 't_guard', l, '→'); }),
     S('d_due', 'U', 2, 'Dragon\'s Due', 'Sanctioned', 'friendlyUnit', 'A friendly Dragon gets +2/+2. If it destroys a unit this round, draw a card.',
       (G, x) => { K.buff(G, x.tgt.uid, 2, 2, 'Dragon\'s Due'); G.c[x.tgt.uid].dueDraw = G.round; }, { tf: (G, pi, u) => K.isDragon(G, u) }),
-    S('d_decree', 'U', 2, 'Royal Decree', 'Sanctioned', 'none', 'Cancel an enemy intent with threat cost 2 or less. Purity: Inspire your unit with the highest Atk.',
-      (G, x) => { E.cancelIntent(G, x.who, 'high', false, 2); if (K.pure(G, x.who)) { const u = K.strongest(G, K.myUnits(G, x.who)); if (u) E.inspire(G, u); } }),
+    S('d_decree', 'U', 2, 'Royal Decree', 'Sanctioned', 'intent', 'Cancel an enemy intent with threat cost 2 or less. Purity: Inspire your unit with the highest Atk.',
+      (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); if (K.pure(G, x.who)) { const u = K.strongest(G, K.myUnits(G, x.who)); if (u) E.inspire(G, u); } }, { tf: tc2 }),
     S('d_wyrmfire', 'U', 3, 'Wyrmfire Breath', 'Sanctioned', 'enemyUnit', 'Deal 3 damage to an enemy unit and 1 damage to each enemy unit beside it. If you control a Dragon, deal 2 to those instead.',
       (G, x) => { const side = K.beside(G, x.tgt.uid), n = K.myUnits(G, x.who).some(u => K.isDragon(G, u)) ? 2 : 1; K.zap(G, x, x.tgt.uid, 3); for (const u of side) K.zap(G, x, u, n); }),
     S('d_crowncharge', 'U', 3, 'Charge of the Crown', 'Sanctioned', 'none', 'Inspired friendly units get Empowered 2 and Charge this round.',
@@ -144,8 +145,8 @@
   const sigs = [
     S('s_rescue', 'S', 2, 'Rescue Mission', 'Sanctioned', 'friendlyUnit', 'Summon a 1/3 Royal Guard with Guard into each empty space beside a friendly unit. That unit gets Shielded 2.',
       (G, x) => { const l = G.c[x.tgt.uid].lane; for (const a of E.adj(G, l)) if (!G.ally[a] && E.lanesOf(G, x.who).includes(a)) E.summon(G, 'a', x.who, 't_guard', a, '→'); K.shield(G, x.tgt.uid, 2); }),
-    S('s_peace', 'S', 0, 'The Gentle King\'s Peace', 'Sanctioned', 'none', 'Cancel an enemy intent with threat cost 2 or less. Purity: your life gains 2.',
-      (G, x) => { E.cancelIntent(G, x.who, 'high', false, 2); if (K.pure(G, x.who)) E.gainLife(G, 2); }),
+    S('s_peace', 'S', 0, 'The Gentle King\'s Peace', 'Sanctioned', 'intent', 'Cancel an enemy intent with threat cost 2 or less. Purity: your life gains 2.',
+      (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); if (K.pure(G, x.who)) E.gainLife(G, 2); }, { tf: tc2 }),
     S('s_wings', 'S', 1, 'Wings of the Dragonlord', 'Sanctioned', 'friendlyUnit', 'A friendly Drakmetamorph Transforms. If it\'s already a Dragon, it gets +1 Atk and Charge this round instead.',
       (G, x) => { const u = x.tgt.uid; if (drak(G, u)) formNow(G, u); else { K.emp(G, u, 1); K.give(G, u, 'Charge', 'Wings of the Dragonlord', 'round'); } }, { tf: (G, pi, u) => drak(G, u) || K.isDragon(G, u) }),
   ];
@@ -169,7 +170,7 @@
       passive: 'Your units with Guard get +1/+1. The first Order you use each round costs 1 less.',
       deckRule: { text: 'Your deck may contain 4 copies of each common Soldier and Knight.', lim: d => (d.rar === 'C' && (isK(d, 'Soldier') || isK(d, 'Knight')) ? 4 : null) },
       firstOrder: 1, aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && guard(G, uid)) return { atk: 1, def: 1, label: '+1/+1' }; } },
-    { id: 'r_luthric', fac: 'D', type: 'ruler', name: 'King Luthric II', title: 'the Gentle, remembered', sig: 's_peace', sigN: 2, sigOnce: true,
+    { id: 'r_luthric', cond: (G, pi) => !G.players[pi].n.forb, fac: 'D', type: 'ruler', name: 'King Luthric II', title: 'the Gentle, remembered', sig: 's_peace', sigN: 2, sigOnce: true,
       passive: 'At the end of each round, remove 2 damage from each friendly unit. Purity: your Edicts cost 1 less.',
       deckRule: { text: 'Your deck can\'t contain Forbidden cards. It may include up to 4 Folk spells from Idavale.', forbid: d => d.school === 'Forbidden', extra: d => d.fac === 'I' && d.type === 'spell' && d.school === 'Folk', extraMax: 4 },
       costMod(G, pi, uid) { return D(G.c[uid].id).edict && K.pure(G, pi) ? -1 : 0; },

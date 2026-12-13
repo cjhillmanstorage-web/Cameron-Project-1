@@ -162,6 +162,8 @@
   };
   for (const r of RULERS) if (LORE[r.id]) [r.lore, r.style] = LORE[r.id];
   for (const d of [...PLAYER, ...TOKENS, ...RULERS, ...ENEMY]) { d.kw = d.kw || []; CARDS[d.id] = d; }
+  // Where enchants can go: a friendly space anywhere (any ally's), an enemy space in or next to your lanes.
+  for (const d of PLAYER) if (d.type === 'enchant' && !d.edict && d.text) d.text = d.text.replace(/^Enchant an enemy space:/, 'Enchant an enemy space in or next to your lanes:').replace(/^Enchant a friendly space:/, 'Enchant a friendly space (yours or an ally\'s):');
   for (const d of ENEMY) d.enemy = true;
   globalThis.CARDS = CARDS;
   for (const r of RULERS) STARTERS[r.id] = build(r);
@@ -194,6 +196,18 @@
     allowed: (rid, d, owned) => Math.min(DECK.lim(rid, d), owned + Math.max(0, DECK.lim(rid, d) - (LIM[d.rar] || 1))),
     // Can a card from outside the ruler's faction go in?
     outside: (rid, d) => { const r = RULERS.find(x => x.id === rid), rule = DECK.rule(rid); return !!(r && d.fac !== r.fac && rule.extra && rule.extra(d)); },
+    // Why a card can't go into this ruler's deck at all ('' if it can). deck: the cards already in it.
+    illegal(rid, d, deck = []) {
+      const r = RULERS.find(x => x.id === rid); if (!r) return 'Choose a ruler first.';
+      const rule = DECK.rule(rid);
+      if (rule.forbid && rule.forbid(d)) return `${r.name}'s deck can't contain this.`;
+      if (d.fac !== r.fac) {
+        if (!DECK.outside(rid, d)) return `From another faction: ${r.name}'s rule doesn't allow it.`;
+        const extra = deck.filter(id => CARDS[id] && CARDS[id].fac !== r.fac).length;
+        if (extra >= (rule.extraMax || 0)) return `Already ${rule.extraMax || 0} cards from other factions (the most allowed).`;
+      }
+      return '';
+    },
     problems(rid, ids) {
       const r = RULERS.find(x => x.id === rid); if (!r) return ['Choose a ruler.'];
       const rule = DECK.rule(rid), min = DECK.size(rid), out = [], n = {};

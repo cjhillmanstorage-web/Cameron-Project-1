@@ -81,14 +81,14 @@
     S('a_echo', 'U', 1, 'Echo of the Lecture', 'Sanctioned', 'none', 'Return the last other spell you cast this battle from your Graveyard to your hand. It costs 1 more.', (G, x) => K.recall(G, x.who, K.graveSpells(G, x.who, x.src)[0], 1)),
     S('a_focus', 'U', 1, 'Focused Study', 'Sanctioned', 'none', 'Gain 2 Insight.', (G, x) => E.insight(G, x.who, 2)),
     S('a_disrupt', 'U', 1, 'Disrupting Glyph', 'Sanctioned', 'enemyUnit', 'An enemy unit gets Weakened 2. Combo: draw a card.', (G, x) => { E.status(G, x.tgt.uid, 'weak', 2); if (x.combo) E.draw(G, x.who, 1); }),
-    S('a_writ', 'U', 2, 'Invigilator\'s Writ', 'Sanctioned', 'none', 'Cancel an enemy intent with threat cost 2 or less. Gain 1 Insight.', (G, x) => { E.cancelIntent(G, x.who, 'high', false, 2); E.insight(G, x.who, 1); }),
+    S('a_writ', 'U', 2, 'Invigilator\'s Writ', 'Sanctioned', 'intent', 'Cancel an enemy intent with threat cost 2 or less. Gain 1 Insight.', (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); E.insight(G, x.who, 1); }, { tf: (G, pi, I) => (D(G.c[I.uid].id).tc || 1) <= 2 }),
     S('a_echoing', 'U', 2, 'Echoing Lecture', 'Sanctioned', 'none', 'Discover a Sanctioned spell. Combo: it costs 1 less.', (G, x) => disc(G, x.who, x.combo ? -1 : 0)),
     S('a_phantasm', 'U', 2, 'Phantasmal Knight', 'Sanctioned', 'mySpace', 'Summon a 3/1 Phantasm with Charge and Ethereal into an empty space in your lanes.', (G, x) => K.summon(G, x.who, 't_phantasm', x.tgt.lane)),
     S('a_runeward', 'U', 2, 'Rune of Warding', 'Sanctioned', 'none', 'Friendly units get Shielded 1. Combo: Shielded 2 instead.', (G, x) => K.shield(G, K.myUnits(G, x.who), x.combo ? 2 : 1)),
     S('a_surge', 'U', 2, 'Mana Surge', 'Sanctioned', 'none', 'The next 2 spells you cast this round cost 1 less.', (G, x) => E.addDisc(G, x.who, 'spell', 1, 2)),
     S('a_arcbarrier', 'U', 2, 'Arc Barrier', 'Sanctioned', 'none', 'Friendly Chitterfolk get Shielded 2 and Empowered 1.', (G, x) => { const us = myChit(G, x.who); K.shield(G, us, 2); K.emp(G, us, 1); }),
     S('a_twinbolts', 'U', 2, 'Twin Bolts', 'Sanctioned', 'enemyUnit', 'Deal 1 damage to two enemy units. Combo: 2 damage each.',
-      (G, x) => { const n = x.combo ? 2 : 1; K.zap(G, x, x.tgt.uid, n); const o = K.foesIn(G, x.who).filter(u => u !== x.tgt.uid).sort(K.byRem(G))[0]; if (o) K.zap(G, x, o, n); }),
+      (G, x) => { const n = x.combo ? 2 : 1; K.zap(G, x, x.tgt.uid, n); if (x.tgt.uid2 && G.c[x.tgt.uid2].zone === 'board') K.zap(G, x, x.tgt.uid2, n); }, { two: true }),
     S('a_torrent', 'U', 3, 'Arcane Torrent', 'Sanctioned', 'none', 'Deal 1 damage to each enemy unit. Combo: deal 2 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 2 : 1); }),
     S('a_chain', 'U', 3, 'Chain Lightning', 'Sanctioned', 'enemyUnit', 'Deal 3 damage to an enemy unit, then 2 to an enemy unit beside it, then 1 to the next unit along.',
       (G, x) => { const l = G.c[x.tgt.uid].lane; K.zap(G, x, x.tgt.uid, 3); const dir = G.enemy[l + 1] ? 1 : -1; if (G.enemy[l + dir]) K.zap(G, x, G.enemy[l + dir], 2); if (G.enemy[l + 2 * dir]) K.zap(G, x, G.enemy[l + 2 * dir], 1); }),
@@ -129,7 +129,7 @@
   ];
   const spell = d => d.type === 'spell';
   const rulers = [
-    { id: 'r_aridella', fac: 'A', type: 'ruler', name: 'Duchess Aridella Pyrulia', title: 'Leader of the Barbitos', sig: 's_sorcery', sigN: 2, sigOnce: true,
+    { id: 'r_aridella', cond: (G, pi) => G.players[pi].n.spellsR >= 2, fac: 'A', type: 'ruler', name: 'Duchess Aridella Pyrulia', title: 'Leader of the Barbitos', sig: 's_sorcery', sigN: 2, sigOnce: true,
       passive: 'The first spell you cast each round costs 1 less. Once you\'ve cast 2 spells in a round, you have Spell Power 1 for the rest of it.',
       deckRule: { text: 'Your deck must contain at least 15 spells. It may include up to 4 Sanctioned spells from Drakengarde.', req: [{ text: 'at least 15 spells', n: 15, test: spell }], extra: d => d.fac === 'D' && d.type === 'spell' && d.school === 'Sanctioned', extraMax: 4 },
       costMod(G, pi, uid) { return D(G.c[uid].id).type === 'spell' && K.P(G, pi).n.spellsR === 0 ? -1 : 0; },

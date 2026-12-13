@@ -35,17 +35,14 @@
     Inspired: 'Has been Inspired at least once this battle.',
     Edict: 'A Sanctioned decree that stays in play as a passive. You can have 2 Edicts; a new one replaces your oldest.',
     Slay: 'Triggers when this unit destroys an enemy unit by attacking it.',
-    Combo: 'Applies if you played another card earlier this round.',
+    Combo: 'Applies if you have already cast a spell this round.',
     'Spell Power': 'Your spells that deal damage deal that much more.',
     Study: 'Whenever you cast a spell, gain 1 Insight.',
     Insight: 'A resource that some cards spend (up to 10).',
     Discover: 'Choose 1 of 3 random cards. It\'s added to your hand for this battle only.',
     Adventure: 'Play it as a spell for its Adventure cost first. The card then waits on its Adventure, and you can play it as a unit later this battle.',
     Monarch: 'One player holds the crown. The Monarch draws an extra card in each Recoup Phase. The crown passes on when an enemy hits the Monarch\'s life.',
-    Night: 'It becomes Night at the end of a round in which no spell was cast, and Day after a round with 2 or more.',
-    Day: 'It becomes Day at the end of a round in which 2 or more spells were cast, and Night after a round with none.',
-    Dayform: 'What this unit has while it\'s Day.',
-    Nightform: 'What this unit has while it\'s Night.',
+    Rooted: 'A unit is Rooted once it has been on the board since an earlier round. Some cards make a unit Rooted early.',
     Lock: 'A Locked unit loses its abilities and keywords until the end of the next round. A Locked intent doesn\'t resolve this round and returns next round.',
     Reveal: 'Turn a hidden enemy intent face up. If none is hidden, look at the top card of the foe\'s deck.',
     Ambush: 'Played face down. It flips when an enemy enters or attacks its lane, and its Ambush text resolves. Face down, the enemy treats its space as empty.',
@@ -227,7 +224,7 @@
   const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const EVENTS = [
     { id: 'camp', name: 'Quiet camp', mode: 'each', text: 'A sheltered spot to rest. Each player chooses one option for themselves.',
-      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon cards from your faction. It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random uncommon card from another faction. It joins your collection.' }] },
+      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon or rare cards from your faction (you see them once you commit to Train). It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random uncommon card from another faction. It joins your collection.' }] },
     { id: 'shrine', name: 'Old shrine', mode: 'vote', text: 'The party votes on one blessing. A tie is broken at random.',
       opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
@@ -485,7 +482,7 @@
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
-    if (!R || S.screen === 'setup' || S.screen === 'wait' || S.screen === 'decks') return `${brand}<span class="grow"></span>${acct}${btn('help', 'Rules and help')}`;
+    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
@@ -533,8 +530,7 @@
     const steps = PHASES.map(([k, n]) => `<li class="${ph === k ? 'now' : ''}">${n}</li>`).join('');
     const medal = `<div class="medal ph"><div class="mring" aria-label="Round ${G.round}"><small>Round</small><b>${G.round}</b></div><span class="pl">${esc(phaseLabel(G))}</span><ol class="steps">${steps}</ol></div>`;
     const cdn = isClient() ? (S.M && S.M.cd) || 0 : UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0;
-    const dn = `<span class="rulechip dn ${G.night ? 'night' : 'day'}" data-h="x:night" tabindex="0"><b>${G.night ? 'Night' : 'Day'}</b></span>`;
-    const right = `${dn}${cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : ''}
+    const right = `${cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : ''}
       ${enc.rule ? `<span class="rulechip" data-h="x:rule" tabindex="0"><b>Special rule</b>${G.phased ? '<i>Phase 2</i>' : ''}</span>` : ''}`;
     return `${crest}${medal}<div class="hudr">${right}</div>`;
   }
@@ -570,10 +566,11 @@
   function intentCard(G, I, i) {
     const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
     const front = q && q.type === 'intent' && q.idx === i;
+    const pick = UI.sel && selTargets().some(t => t.k === 'intent' && t.idx === i);
     if (I.hidden && !I.done) return `<div class="intent hidden ${d.speed}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}"><span class="ic"><span class="qmark">?</span></span>
       <span class="ib"><span class="ih"><b>Hidden intent</b>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span><span class="why">Reveal turns it face up.</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
     const line = I.locked ? 'Locked: it won\'t resolve this round.' : I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
-    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}">
+    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''} ${pick ? 'pick' : ''}" data-h="i:${i}" data-ii="${i}" ${pick ? `data-a="itgt" data-i="${i}" role="button"` : ''} tabindex="0" style="--pc:${pc(I.for)}">
       <span class="ic">${art(d.id, 'ia')}<span class="tcost" title="Threat cost">${d.tc || 1}</span></span>
       <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
       <span class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
@@ -594,7 +591,17 @@
     return r;
   }
   // targets for the current selection, in a common shape
+  // Some cards take two choices: two units (Twin Bolts), or a unit and where to Shift it. Step 1 offers each
+  // first choice once; once you've chosen it (UI.sel.t1), step 2 offers the second.
   function selTargets() {
+    const G = S.G, s = UI.sel, T = rawTargets(); if (!s) return T;
+    if (!T.some(t => t.uid2 || t.to != null)) return T;
+    if (s.t1 == null) { const seen = new Set(); return T.filter(t => !seen.has(t.uid) && seen.add(t.uid)).map(t => ({ k: 'unit', uid: t.uid, step: 1 })); }
+    return T.filter(t => t.uid === s.t1).map(t => (t.uid2 ? { k: 'unit', uid: t.uid2, full: t } : { k: 'dest', side: G.c[t.uid].side, lane: t.to, full: t }));
+  }
+  // A step-1 choice only records the choice; anything else is the play itself.
+  function stepPick(t) { if (!t || !t.step) return false; UI.sel.t1 = t.uid; render(); return true; }
+  function rawTargets() {
     const G = S.G, s = UI.sel; if (!s || !G || G.phase !== 'main') return [];
     if (s.k === 'card') { const P = G.players[s.pi]; return E.playTargets(G, s.pi, s.uid).filter(t => E.cost(G, s.pi, s.uid, t) <= P.mana); }
     if (s.k === 'unit') { const o = E.mobOptions(G, s.uid); return [...o.atk.map(t => ({ ...t, atk: 1 })), ...o.mv.map(l => ({ k: 'move', lane: l }))]; }
@@ -603,7 +610,7 @@
   }
   function spaceTarget(T, side, lane, uid) {
     if (uid) { const t = T.find(x => x.k === 'unit' && x.uid === uid); if (t) return t; }
-    return T.find(x => (x.k === 'space' && side === 'a' && x.lane === lane) || (x.k === 'espace' && x.side === side && x.lane === lane) || (x.k === 'lane' && side === 'e' && x.lane === lane) || (x.k === 'move' && side === 'a' && x.lane === lane)) || null;
+    return T.find(x => (x.k === 'dest' && x.side === side && x.lane === lane) || (x.k === 'space' && side === 'a' && x.lane === lane) || (x.k === 'espace' && x.side === side && x.lane === lane) || (x.k === 'lane' && side === 'e' && x.lane === lane) || (x.k === 'move' && side === 'a' && x.lane === lane)) || null;
   }
   function unitTile(G, uid, pv, tg, Q) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), side = c.side;
@@ -627,7 +634,8 @@
     if (side === 'a' && fresh) tags.push('<i class="new">New: acts next round</i>');
     const falls = pv && (pv.lost.includes(uid) || pv.killed.includes(uid));
     const atkMod = s.atk - (d.atk || 0), defMod = s.def - (d.def || 0);
-    const cls = ['u', side, UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', ready ? 'ready' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
+    let condU = false; try { condU = side === 'a' && !!(d.aura && d.aura.fn && /^[A-Z][a-z]+:/.test(d.text || '') && d.aura.fn(G, uid, uid)); } catch (e) { condU = false; }
+    const cls = ['u', side, condU ? 'cond' : '', UI.sel && UI.sel.uid === uid ? 'sel' : '', canAct ? 'can' : '', ready ? 'ready' : '', falls ? 'falls' : '', tg ? 'tg' : '', side === 'a' && ctl === UI.pi ? 'mine' : '',
       Q.src === uid ? 'qsrc' : '', Q.tgt === uid ? 'qtgt' : '', UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''].join(' ');
     return `<div class="${cls}" data-uid="${uid}" data-h="u:${uid}" style="--pc:${side === 'a' ? pc(ctl) : 'var(--enemy)'}">
       ${art(d.id, 'uart')}<span class="un">${esc(d.name)}</span>
@@ -645,12 +653,17 @@
     const inc = {};
     if (pv) for (const e of pv.ev) if (e.k === 'atk' && e.side === 'e') { const key = e.tgt.k === 'unit' ? 'u' + e.tgt.uid : 'l' + e.tgt.lane; inc[key] = (inc[key] || 0) + e.n; }
     const ghost = {}, eghost = {}, tgBy = {};
+    // Where each intent will really land, as the forecast plays the round out from here (a filled space or a
+    // target that's gone changes it). Without a forecast, what the intent said when it was revealed.
+    const res = {}; if (pv) for (const e of pv.ev) if (e.k === 'ires') res[e.idx] = e;
     G.intents.forEach((I, i) => {
       if (I.done) return; const d = D(G.c[I.uid].id);
       if (I.hidden || I.locked) return;
-      if (d.type === 'unit' && I.lane != null) ghost[I.lane] = i;
+      const r = res[i];
+      if (d.type === 'unit') { const l = r ? r.lane : I.lane; if (l != null) ghost[l] = i; }
       if (d.type === 'enchant') eghost[I.side + I.lane] = { d, i };
-      if (I.tgt && I.tgt.k === 'unit') tgBy[I.tgt.uid] = (tgBy[I.tgt.uid] ? tgBy[I.tgt.uid] + ', ' : '') + d.name;
+      const tu = r ? r.tgt : I.tgt && I.tgt.k === 'unit' ? I.tgt.uid : null;
+      if (tu) tgBy[tu] = (tgBy[tu] ? tgBy[tu] + ', ' : '') + d.name;
     });
     const mine = new Set(E.lanesOf(G, UI.pi));
     let h = '';
@@ -661,12 +674,12 @@
         const uid = (side === 'a' ? G.ally : G.enemy)[l], en = (side === 'a' ? G.aen : G.een)[l];
         const tt = spaceTarget(T, side, l, uid);
         let tcls = '';
-        if (tt) tcls = tt.atk || tt.k === 'lane' ? 't-atk' : tt.k === 'move' ? 't-move' : selKind === 'card' && D(G.c[UI.sel.uid].id).type !== 'spell' ? 't-play' : 't-spell';
+        if (tt) tcls = tt.atk || tt.k === 'lane' ? 't-atk' : tt.k === 'move' || tt.k === 'dest' ? 't-move' : selKind === 'card' && D(G.c[UI.sel.uid].id).type !== 'spell' ? 't-play' : 't-spell';
         let body = '';
         if (uid) body = unitTile(G, uid, pv, side === 'a' ? tgBy[uid] : '', Q);
         else if (side === 'e' && ghost[l] != null) { const i = ghost[l], I = G.intents[i], d = D(G.c[I.uid].id), front = G.queue[0] && G.queue[0].type === 'intent' && G.queue[0].idx === i;
           body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}">${art(G.c[I.uid].id, 'uart')}<span class="un">${esc(d.name)}</span><span class="gnote">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
-        else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
+        else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'dest' ? 'Shift it here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
         const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
         const eg = eghost[side + l] ? `<span class="ench incoming" data-h="i:${eghost[side + l].i}">${esc(eghost[side + l].d.name)} incoming</span>` : '';
         const hit = side === 'a' ? (uid ? inc['u' + uid] : inc['l' + l]) : 0;
@@ -733,9 +746,9 @@
             ${fire ? flameSvg() : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
           <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
           </div>
-          <span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
+          <span class="rport ${D(P.ruler).cond && D(P.ruler).cond(G, P.i) ? 'cond' : ''}" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
           ${pstat(G, P)}
-          <div class="ppass">${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
+          <div class="ppass">${G.players.length > 1 ? `<div class="pwho" aria-label="Who has passed">${G.players.map(Q => `<i class="${Q.passed ? 'done' : ''}" style="--pc:${pc(Q.i)}" title="${esc(Q.name)}: ${Q.passed ? 'has passed and is waiting' : 'still playing'}"><b>${esc(Q.name)}</b>${Q.passed ? 'Passed' : 'Playing'}</i>`).join('')}</div>` : ''}${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
         </div>
         <div class="hwrap">${discoverHTML(G, P, me)}<div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
@@ -766,13 +779,19 @@
     const top = UI.undo[UI.undo.length - 1];
     return !!top && (!online() || mySeat(top.pi));
   }
+  // A card whose condition holds right now glows gently: Combo once you've cast a spell this round,
+  // Purity while you've cast no Forbidden spell this battle.
+  function condOn(G, P, d) {
+    const t = d.text || '';
+    return (/Combo:/.test(t) && P.n.spellsR > 0) || (/Purity:/.test(t) && !P.n.forb);
+  }
   function handCard(G, P, uid, isSig, fan = '') {
     const c = G.c[uid], d = D(c.id);
     const can = E.canPlay(G, P.i, uid) && mySeat(P.i), mc = E.minCost(G, P.i, uid);
     const z = E.zoneOf(G, P.i, uid), rd = D(P.ruler);
     const tag = isSig ? `Ruler Zone${P.rz.length > 1 ? ' ×' + P.rz.length : ''}${rd.sigOnce ? (P.sigR === G.round ? ' · used this round' : ' · once a round') : ''}` : z === 'adv' ? 'Adventure: play the unit' : z === 'grave' ? 'Flashback' : c.burned ? 'Burned' : c.disc ? 'Discovered' : '';
     const on = UI.sel && UI.sel.uid === uid;
-    return `<button type="button" class="card ${isSig ? 'sig' : ''} ${z === 'adv' || z === 'grave' ? 'xzone' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}"${fan ? ` style="${fan}"` : ''}>${cardFace(d, { cost: isFinite(mc) ? mc : d.cost, tag, short: true })}</button>`;
+    return `<button type="button" class="card ${condOn(G, P, d) ? 'cond' : ''} ${isSig ? 'sig' : ''} ${z === 'adv' || z === 'grave' ? 'xzone' : ''} ${can ? 'play' : ''} ${on ? 'sel' : ''} ${UI.drag && UI.drag.uid === uid ? (UI.drag.aim ? 'aiming' : 'dragging') : ''}" data-a="hand" data-uid="${uid}" data-h="c:${uid}" aria-pressed="${!!on}"${fan ? ` style="${fan}"` : ''}>${cardFace(d, { cost: isFinite(mc) ? mc : E.cost(G, P.i, uid, null), tag, short: true })}</button>`;
   }
   function actionBar(G) {
     const s = UI.sel, P = G.players[UI.pi];
@@ -782,8 +801,11 @@
     if (!s) return P.passed ? '<b>You have passed.</b> <span class="muted">Withdraw to keep playing.</span>' : '<span class="muted">Drag a card onto the board to play it, or onto your mana to burn it. Drag a unit to move or attack.</span>';
     if (s.k === 'card') {
       const d = D(G.c[s.uid].id), T = selTargets();
-      const msg = T.length ? (T[0].k === 'none' ? 'Drop it on the board to play it.' : 'Drop it on a highlighted space.') : P.mana < E.minCost(G, UI.pi, s.uid) ? 'Not enough mana to play it.' : 'No legal target.';
-      return `<b>${esc(d.name)}</b> <span class="muted">${msg}${E.canBurn(G, UI.pi, s.uid) ? ' Or drop it on your mana to burn it.' : ''}</span> ${btn('cancel', 'Cancel')}`;
+      const msg = T.length ? (T[0].k === 'none' ? 'Drop it on the board to play it.' : T[0].k === 'intent' ? 'Choose a highlighted enemy intent above the board.' : T[0].step ? (D(G.c[s.uid].id).shiftTo ? 'Choose the unit to Shift.' : 'Choose the first unit.') : T[0].full ? (T[0].k === 'dest' ? 'Now choose where to Shift it.' : 'Now choose the second unit.') : 'Drop it on a highlighted space.') : !isFinite(E.minCost(G, UI.pi, s.uid)) ? 'No legal target right now.' : 'Not enough mana to play it.';
+      // An Adventure that needs no target is played with a button; one that targets a unit, by clicking the unit.
+      const advT = T.find(t => t.adv && t.k === 'none'), advU = !advT && T.some(t => t.adv);
+      const advB = advT ? btn('advgo', `Adventure: ${esc(d.adv.name || d.name)} (${E.cost(G, UI.pi, s.uid, advT)} mana)`, '', 'warm') : '';
+      return `<b>${esc(d.name)}</b> <span class="muted">${advU ? 'Click a highlighted unit to play its Adventure, or a space to play the unit.' : msg}${E.canBurn(G, UI.pi, s.uid) ? ' Or drop it on your mana to burn it.' : ''}</span> ${advB} ${btn('cancel', 'Cancel')}`;
     }
     if (s.k === 'unit') {
       const c = G.c[s.uid], d = D(c.id), o = E.mobOptions(G, s.uid);
@@ -813,10 +835,10 @@
     if (onLog) UI.logSeen = G.log.length;
     const unread = !onLog && G.log.length > (UI.logSeen || 0);
     const paused = (isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : '';
-    return `<aside class="side tab-${onLog ? 'log' : 'q'}"><div class="stabs" role="tablist">
+    return `<aside class="side tab-${onLog ? 'log' : 'q'}"><div class="sidein"><div class="stabs" role="tablist">
         <button type="button" role="tab" class="stab ${onLog ? '' : 'on'}" aria-selected="${!onLog}" data-a="stab" data-v="q">Queue <span class="qn">${G.queue.length}</span>${paused}</button>
         <button type="button" role="tab" class="stab ${onLog ? 'on' : ''}" aria-selected="${onLog}" data-a="stab" data-v="log">Log${unread ? '<i class="dot" aria-label="new entries"></i>' : ''}</button></div>
-      ${queueBar(G)}${logHTML(G)}</aside>`;
+      ${queueBar(G)}${logHTML(G)}</div></aside>`;
   }
   function logHTML(G) {
     const rows = G.log.slice(-120).map(e => `<li class="${e.c}">${esc(e.m)}</li>`).join('');
@@ -841,7 +863,7 @@
       return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p>${d ? big(d) : ''}`;
     }
     if (k === 'r' && G.players[+a]) return big(D(G.players[+a].ruler));
-    if (k === 'x' && { insight: 1, monarch: 1, overload: 1, night: 1 }[a]) return `<p class="tl"><b>${{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload', night: G.night ? 'Night' : 'Day' }[a]}</b></p><p>${esc(KW[{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload', night: G.night ? 'Night' : 'Day' }[a]])}</p>`;
+    if (k === 'x' && { insight: 1, monarch: 1, overload: 1 }[a]) return `<p class="tl"><b>${{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload' }[a]}</b></p><p>${esc(KW[{ insight: 'Insight', monarch: 'Monarch', overload: 'Overload' }[a]])}</p>`;
     if (k === 'x' && a === 'rule') { const enc = ENCOUNTERS.find(e => e.id === G.enc); return enc && enc.rule ? `<p class="tl"><b>Special rule</b></p><p>${esc(enc.rule)}</p>${G.phased ? '<p class="why now">Phase 2 has begun.</p>' : ''}` : ''; }
     if (k === 'f' && G.foes[a]) {
       const f = G.foes[a];
@@ -923,7 +945,7 @@
         const dd = mySeat(i) ? '' : 'disabled';
         const offer = V.offer[i] ? `<div class="offer">${V.offer[i].map(id => `<button type="button" class="card ${V.picked[i] === id ? 'sel' : ''}" data-a="epick" data-i="${i}" data-v="${id}" data-h="d:${id}" ${dd}>${cardFace(D(id))}</button>`).join('')}</div>` : '';
         return `<div class="pset" style="--pc:${pc(i)}"><h3>${esc(online() ? pLabel(i) : p.name)} · ${FACTIONS[p.faction].name}</h3>
-          <div class="opts">${ev.opts.map(o => `<button type="button" class="opt ${ch === o.id ? 'on' : ''}" data-a="echoose" data-i="${i}" data-v="${o.id}" ${dd}><b>${esc(o.label)}</b><span>${esc(o.text)}</span></button>`).join('')}</div>${offer}</div>`;
+          <div class="opts">${ev.opts.map(o => `<button type="button" class="opt ${ch === o.id ? 'on' : ''}" data-a="echoose" data-i="${i}" data-v="${o.id}" ${dd || (V.offer[i] && o.id !== 'train' ? 'disabled title="You committed to Train."' : '')}><b>${esc(o.label)}</b><span>${esc(o.text)}</span></button>`).join('')}</div>${offer}</div>`;
       }).join('');
       const ready = R.players.every((p, i) => V.choice[i] && (V.choice[i] !== 'train' || V.picked[i]));
       body = `<p>${esc(ev.text)}${ev.mode === 'vote' ? ' Each player casts a vote.' : ''}</p><div class="psets">${players}</div>
@@ -958,10 +980,10 @@
       .sort((a, b) => (a.cost - b.cost) || a.name.localeCompare(b.name));
     const full = o.deck.length >= 60;
     const tiles = pool.map(d => {
-      const own = d.rar === 'C' && d.fac === o.faction ? Math.max(o.pool[d.id] || 0, 3) : o.pool[d.id] || 0, inOk = d.fac === o.faction || DECK.outside(o.ruler, d), lim = DECK.allowed(o.ruler, d, own), n = counts[d.id] || 0, can = !o.dis && own && inOk && n < lim && !full;
-      return `<div class="dbcard ${own ? '' : 'locked'} ${n ? 'in' : ''} ${can ? '' : 'maxed'}">
+      const own = d.rar === 'C' && d.fac === o.faction ? Math.max(o.pool[d.id] || 0, 3) : o.pool[d.id] || 0, why = DECK.illegal(o.ruler, d, o.deck), lim = DECK.allowed(o.ruler, d, own), n = counts[d.id] || 0, can = !o.dis && own && !why && n < lim && !full;
+      return `<div class="dbcard ${own ? '' : 'locked'} ${n ? 'in' : ''} ${can ? '' : 'maxed'} ${why ? 'illegal' : ''}" ${why ? `title="${esc(why)}"` : ''}>
         <button type="button" class="card mini" data-a="${o.add}" data-v="${d.id}" data-h="d:${d.id}" ${can ? '' : 'aria-disabled="true"'} aria-label="Add ${esc(d.name)}">${cardFace(d, { short: true })}${gained.has(d.id) ? '<span class="dbnew">New</span>' : ''}</button>
-        <span class="dbn">${!own ? 'Locked' : !inOk ? 'Not allowed' : `${n} / ${lim}`}</span></div>`;
+        <span class="dbn">${!own ? 'Locked' : why ? 'Not allowed' : `${n} / ${lim}`}</span></div>`;
     }).join('') || '<p class="muted">No cards match.</p>';
     const facTabs = [['own', FACTIONS[o.faction].name], ['all', 'All factions'], ...FACS.filter(f => f !== o.faction).map(f => [f, FACTIONS[f].name])];
     const filters = `<div class="dbfilters">
@@ -979,25 +1001,27 @@
       <section class="dbpool">${filters}<div class="dbgrid">${tiles}</div></section>
       <aside class="dbdeck">${o.head || ''}
         <div class="dbcount ${ok ? 'good' : 'bad'}"><b>${o.deck.length}</b> cards <span class="muted">(${DECK.size(o.ruler)}–60; up to 3 of a common, 2 of an uncommon, 1 of a rare)</span></div>
-        ${R0 && R0.deckRule ? `<p class="dbrule"><b>${esc(R0.name)}:</b> ${esc(R0.deckRule.text)}</p>` : ''}${probs.length ? `<ul class="dbprobs">${probs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${R0 && R0.deckRule ? `<p class="dbrule" data-h="d:${R0.id}"><b>${esc(R0.name)}:</b> ${esc(R0.deckRule.text)} <span class="muted">(hover for their full rules)</span></p>` : ''}${probs.length ? `<ul class="dbprobs">${probs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         <div class="dbcurve" aria-label="Mana curve">${curve.map((n, c) => `<span style="--h:${(n / cmax) * 100}%"><i>${n || ''}</i><b>${c === 6 ? '6+' : c}</b></span>`).join('')}</div>
         <p class="muted dbtypes">${types}</p>
         <ol class="dblist">${rows || '<li class="muted">Click cards on the left to add them.</li>'}</ol>
         <div class="dbfoot">${o.foot || ''}</div></aside></div>`;
   }
-  function openDecks() { if (isClient()) return; if (!ownedIn(DB.newFac).length) DB.newFac = (FACS.find(f => ownedIn(f).length) || DB.newFac); S.screen = 'decks'; DB.mode = 'list'; DB.edit = null; render(); }
+  // The deckbuilder is this browser's own view (UI.decks), not part of the shared game state, so anyone at
+  // an online table, host or guest, can open it without changing what the others see.
+  function openDecks() { if (!ownedIn(DB.newFac).length) DB.newFac = (FACS.find(f => ownedIn(f).length) || DB.newFac); UI.decks = true; DB.mode = 'list'; DB.edit = null; render(); }
   function decksView() {
     if (DB.mode === 'edit' && DB.edit) {
       const E2 = DB.edit, rulers = RULERS.filter(r => r.fac === E2.faction);
       const probs = DECK.problems(E2.ruler, E2.cards);
       const head = `<label class="dbname">Deck name <input id="dbname" maxlength="40" value="${esc(DB.name)}"></label>
-        <div class="dbruler"><span>Ruler</span><div class="seg small">${rulers.map(r => `<button type="button" class="${E2.ruler === r.id ? 'on' : ''}" data-a="dbruler" data-v="${r.id}" ${ownsRuler(r.id) ? '' : 'disabled title="Locked: found in packs"'}>${esc(r.name)}${ownsRuler(r.id) ? '' : ' 🔒'}</button>`).join('')}</div></div>`;
+        <div class="dbruler"><span>Ruler</span><div class="seg small">${rulers.map(r => `<button type="button" class="${E2.ruler === r.id ? 'on' : ''}" data-a="dbruler" data-v="${r.id}" data-h="d:${r.id}" ${ownsRuler(r.id) ? '' : 'disabled title="Locked: found in packs"'}>${esc(r.name)}${ownsRuler(r.id) ? '' : ' 🔒'}</button>`).join('')}</div></div>`;
       const foot = `${probs.length ? `<span class="bad">${esc(probs.join(' '))}</span>` : ''}${btn('dbsave', 'Save deck', probs.length ? 'disabled' : '', 'primary')}${btn('dbstarter', 'Start from the starter deck')}${btn('dbclear', 'Clear')}${btn('dbcancel', 'Cancel')}`;
       return `<main class="eventpage decks"><section class="hero ev"><h1>${E2.id ? 'Edit deck' : 'New deck'} · ${esc(FACTIONS[E2.faction].name)}</h1>
         <p class="muted">Click a card to add it; click a card in the deck list to take one out. Hover any card to read it, or hold Alt for a closer look. Greyed cards are still locked: open packs at the end of runs to unlock them.</p></section>
         <section class="cfg">${builder({ pool: ownedColl(), faction: E2.faction, ruler: E2.ruler, deck: E2.cards, add: 'dbadd', rem: 'dbrem', locked: true, head, foot })}</section></main>`;
     }
-    const list = PROF.decks.map(d => { const r = RULERS.find(x => x.id === d.ruler); return `<div class="dbitem" style="--fc:var(--f${d.faction})">${art(d.ruler, 'rart')}
+    const list = PROF.decks.map(d => { const r = RULERS.find(x => x.id === d.ruler); return `<div class="dbitem" style="--fc:var(--f${d.faction})"><span data-h="d:${d.ruler}">${art(d.ruler, 'rart')}</span>
       <div><b>${esc(d.name)}</b><span class="muted">${esc(FACTIONS[d.faction].name)} · ${esc(r ? r.name : '')} · ${d.cards.length} cards${d.cards.length < 30 ? ' (unfinished)' : ''}</span></div>
       <div class="row">${btn('dbedit', 'Edit', `data-v="${esc(d.id)}"`, 'primary')}${btn('dbcopy', 'Copy', `data-v="${esc(d.id)}"`)}${DB.confirm === d.id ? btn('dbdel', 'Really delete?', `data-v="${esc(d.id)}"`, 'danger') : btn('dbdelask', 'Delete', `data-v="${esc(d.id)}"`)}</div></div>`; }).join('');
     const nOwned = Object.keys(PROF.coll).length, nAll = PLAYER_CARDS.filter(d => d.fac && (d.rar === 'U' || d.rar === 'R')).length;
@@ -1018,12 +1042,12 @@
       case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : (ownedIn(d.faction)[0] || {}).id || d.ruler, cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
       case 'dbdelask': DB.confirm = v; return true;
       case 'dbdel': PROF.decks = PROF.decks.filter(x => x.id !== v); DB.confirm = ''; saveProf(); toast('Deck deleted.'); return true;
-      case 'dbback': S.screen = 'setup'; DB.mode = 'list'; return true;
+      case 'dbback': UI.decks = false; DB.mode = 'list'; return true;
       case 'dbcancel': DB.mode = 'list'; DB.edit = null; return true;
       case 'dbruler': if (E2 && ownsRuler(v) && RULERS.some(r => r.id === v && r.fac === E2.faction)) E2.ruler = v; return true;
       case 'dbclear': if (E2) E2.cards = []; return true;
       case 'dbstarter': if (E2) E2.cards = starterDeck(E2.faction, E2.ruler); return true;
-      case 'dbadd': { if (!E2) return true; const d = D(v), n = E2.cards.filter(x => x === v).length; if (!d || n >= DECK.allowed(E2.ruler, d, ownsCard(v)) || E2.cards.length >= 60 || (d.fac !== E2.faction && !DECK.outside(E2.ruler, d))) return true; E2.cards.push(v); return true; }
+      case 'dbadd': { if (!E2) return true; const d = D(v), n = E2.cards.filter(x => x === v).length; if (!d || n >= DECK.allowed(E2.ruler, d, ownsCard(v)) || E2.cards.length >= 60 || DECK.illegal(E2.ruler, d, E2.cards)) return true; E2.cards.push(v); return true; }
       case 'dbrem': { if (!E2) return true; const k = E2.cards.lastIndexOf(v); if (k >= 0) E2.cards.splice(k, 1); return true; }
       case 'dbsave': {
         if (!E2 || DECK.problems(E2.ruler, E2.cards).length) return true;
@@ -1351,13 +1375,16 @@
     const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     const top = $('#topin'); if (top) top.innerHTML = topBar();
     let html = ACC.token ? onlineBar() : '';
+    if (S.screen === 'decks') S.screen = 'setup'; // older saves kept the deckbuilder as a screen
+    if (S.screen !== 'setup' && S.screen !== 'wait') UI.decks = false; // the game started: leave the deckbuilder
     if (!ACC.token) html += gateView();
+    else if (UI.decks) html += decksView();
     else if (S.screen === 'wait') html += waitView();
     else if (S.screen === 'setup') html += setupView();
     else if (S.screen === 'battle') html += battleView();
     else if (S.screen === 'event') html += eventView();
     else if (S.screen === 'pack') html += packView();
-    else if (S.screen === 'decks') html += decksView();
+
     if (UI.pile && S.screen === 'battle' && S.G) html += pileView();
     if (UI.help) html += helpView();
     if (ACC.open && ACC.token) html += accountView();
@@ -1380,8 +1407,7 @@
     if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
     if (UI.drag) { const r = DR.over; markOver(r ? dropAt(r.x, r.y) : null); }
   }
-  // Keep the board steady: spaces only ever grow during a battle, to the tallest any of them has needed,
-  // so units gaining or losing tags don't shift the board and the hand below it.
+  // Keep the board steady (see the note below).
   function holdBoard() {
     if (S.screen !== 'battle' || !S.G || S.G.round < UI.ordRound) UI.order = {};
     UI.ordRound = S.G && S.screen === 'battle' ? S.G.round : 0;
@@ -1390,11 +1416,8 @@
     if (!b || key !== UI.sphKey || S.G.round < UI.sphRound) { UI.sph = 0; UI.sphKey = key; }
     if (!b) return;
     UI.sphRound = S.G.round;
-    b.classList.add('measuring'); // spaces at their natural height for a moment, before the browser paints
-    let h = UI.sph;
-    for (const sp of b.querySelectorAll('.sp')) h = Math.max(h, Math.ceil(sp.offsetHeight));
-    b.classList.remove('measuring');
-    if (h !== UI.sph || !UI.sph) { UI.sph = h; b.style.setProperty('--sph', h + 'px'); }
+    // Spaces now take their size from the table (the board fills its frame), never from what's on them,
+    // so nothing a unit shows can move the board.
   }
   // Fan the hand: cards overlap just enough to fit, and only scroll when they would get too thin to pick.
   // The hand takes only the width its cards need, so the deck (left) and the mana and graveyard (right)
@@ -1527,9 +1550,10 @@
     if (G.phase === 'main' && s) {
       const T = selTargets(), t = T.length === 1 && T[0].k === 'none' && s.k === 'card' ? T[0] : spaceTarget(T, side, lane, uid);
       if (t) {
-        if (s.k === 'card') { doCmd({ k: 'play', pi: s.pi, uid: s.uid, t }); UI.sel = null; render(); return; }
+        if (stepPick(t)) return;
+        if (s.k === 'card') { doCmd({ k: 'play', pi: s.pi, uid: s.uid, t: t.full || t }); UI.sel = null; render(); return; }
         if (s.k === 'unit') { const pi = E.ctl(G, s.uid); doCmd({ k: 'mob', pi, uid: s.uid, ch: t.k === 'move' ? { act: 'move', lane: t.lane } : { act: 'atk', tgt: t } }); if (isClient() || !E.canMob(S.G, s.uid)) UI.sel = null; render(); return; }
-        if (s.k === 'abil') { doCmd({ k: 'abil', pi: s.pi, uid: s.uid, t }); UI.sel = null; render(); return; }
+        if (s.k === 'abil') { doCmd({ k: 'abil', pi: s.pi, uid: s.uid, t: t.full || t }); UI.sel = null; render(); return; }
       }
     }
     if (uid && G.c[uid].side === 'a') { if (s && s.uid === uid) UI.sel = null; else selectUnit(uid); }
@@ -1592,6 +1616,9 @@
         render(); return; }
       case 'undo': doCmd({ k: 'undo' }); UI.sel = null; break;
       case 'hsort': { const G = S.G, P = G && G.players[UI.pi]; if (!P) return; UI.order[UI.pi] = [...P.hand].sort((a, b) => { const x = D(G.c[a].id), y = D(G.c[b].id); return x.cost - y.cost || x.name.localeCompare(y.name); }); break; }
+      case 'advgo': { const s = UI.sel; if (!s || s.k !== 'card' || G.phase !== 'main') return; const tt = rawTargets().find(x => x.adv && x.k === 'none'); if (!tt) return; doCmd({ k: 'play', pi: s.pi, uid: s.uid, t: tt }); UI.sel = null; break; }
+      case 'itgt': { const s = UI.sel; if (!s || G.phase !== 'main') return; const tt = selTargets().find(x => x.k === 'intent' && x.idx === +t.dataset.i); if (!tt) return;
+        if (s.k === 'card') doCmd({ k: 'play', pi: s.pi, uid: s.uid, t: tt }); else if (s.k === 'abil') doCmd({ k: 'abil', pi: s.pi, uid: s.uid, t: tt }); UI.sel = null; break; }
       case 'sp': { boardClick(t.dataset.side, +t.dataset.lane, e.target.closest('[data-uid]') ? e.target.closest('[data-uid]').dataset.uid : null); return; }
       case 'mull': { if (!mySeat(UI.pi)) return; const u = t.dataset.uid, arr = UI.mull[UI.pi] = UI.mull[UI.pi] || []; const i = arr.indexOf(u); if (i >= 0) arr.splice(i, 1); else arr.push(u); break; }
       case 'mullgo': { doCmd({ k: 'mull', pi: UI.pi, uids: UI.mull[UI.pi] || [] }); if (!isClient() && S.G.phase !== 'mull') { UI.pi = firstMine(S.G); UI.focusLanes = true; } break; }
@@ -1701,6 +1728,7 @@
     if (s.k === 'card') {
       const m = el.closest('.mana'); if (m) return { el: m, burn: E.canBurn(G, s.pi, s.uid) };
       if (T.length === 1 && T[0].k === 'none' && el.closest('.boardwrap')) return { el: el.closest('.boardwrap'), t: T[0] };
+      const it = el.closest('.intent.pick'); if (it) { const tt = T.find(x => x.k === 'intent' && x.idx === +it.dataset.ii); if (tt) return { el: it, t: tt }; }
     }
     const sp = el.closest('.sp'); if (!sp) return null;
     const side = sp.dataset.side, lane = +sp.dataset.lane, uid = (side === 'a' ? G.ally : G.enemy)[lane];
@@ -1800,7 +1828,8 @@
     if (hd && G) moveInHand(d.pi, d.uid, hd.idx);
     else if (r && G && G.phase === 'main') {
       if (r.burn === true) doCmd({ k: 'burn', pi: d.pi, uid: d.uid });
-      else if (r.t && d.kind === 'card') doCmd({ k: 'play', pi: d.pi, uid: d.uid, t: r.t });
+      else if (r.t && r.t.step && d.kind === 'card') { UI.sel = { k: 'card', uid: d.uid, pi: d.pi, t1: r.t.uid }; render(); return; }
+      else if (r.t && d.kind === 'card') doCmd({ k: 'play', pi: d.pi, uid: d.uid, t: r.t.full || r.t });
       else if (r.t && d.kind === 'unit') doCmd({ k: 'mob', pi: d.pi, uid: d.uid, ch: r.t.k === 'move' ? { act: 'move', lane: r.t.lane } : { act: 'atk', tgt: r.t } });
     }
     UI.sel = null; render();
@@ -1846,7 +1875,9 @@
 
   // ---------- commands: every change to the game goes through runCmd, so the host can run a follower's too ----------
   const ownK = (o, k) => typeof k === 'string' && !!o && Object.prototype.hasOwnProperty.call(o, k);
-  const tgtOf = t => (t && typeof t === 'object' ? { k: String(t.k), uid: typeof t.uid === 'string' ? t.uid : undefined, lane: Number.isInteger(t.lane) ? t.lane : undefined, side: typeof t.side === 'string' ? t.side : undefined } : null);
+  // A target as a command carries it: only the fields a target can have, each checked.
+  const tgtOf = t => (t && typeof t === 'object' ? { k: String(t.k), uid: typeof t.uid === 'string' ? t.uid : undefined, lane: Number.isInteger(t.lane) ? t.lane : undefined, side: typeof t.side === 'string' ? t.side : undefined,
+    adv: t.adv ? 1 : undefined, uid2: typeof t.uid2 === 'string' ? t.uid2 : undefined, to: Number.isInteger(t.to) ? t.to : undefined, idx: Number.isInteger(t.idx) ? t.idx : undefined } : null);
   function doCmd(c) {
     if (isClient()) { if (!ON.link || !ON.link.req(c)) { ON.err = 'Not connected to the host yet.'; render(); } return; }
     runCmd(c, null);
@@ -1897,16 +1928,23 @@
         UI.undo.pop(); S.G = JSON.parse(top.snap); UI.cd = null; MO.quiet = true; changed(); fixSel(); break; }
       case 'next': if (!G || S.screen !== 'battle' || (G.phase !== 'won' && G.phase !== 'lost') || !seated(from)) return; finishBattle(); return;
       case 'echoose': { if (S.screen !== 'event' || !V || V.stage !== 'choose' || !may(c.i, from)) return; const ev = EVENTS.find(e => e.id === V.id); if (!ev.opts.some(o => o.id === c.v)) return;
+        // Train is a commitment: once you've seen its cards you can't switch away (and so can't reroll them).
+        if (V.offer[c.i] && c.v !== 'train') return;
         V.choice[c.i] = c.v;
-        if (c.v === 'train' && !V.offer[c.i]) { const pool = shuffled(PLAYER_CARDS.filter(d => d.fac === R.players[c.i].faction && d.rar === 'U')); V.offer[c.i] = pool.slice(0, 2).map(d => d.id); }
-        if (c.v !== 'train') { delete V.offer[c.i]; delete V.picked[c.i]; }
+        if (c.v === 'train' && !V.offer[c.i]) {
+          const p = R.players[c.i], room = d => (p.coll[d.id] || 0) < LIM[d.rar];
+          const pool = rar => shuffled(PLAYER_CARDS.filter(d => d.fac === p.faction && d.rar === rar && room(d)));
+          const U = pool('U'), Rr = pool('R'), out = [];
+          for (let k = 0; k < 2; k++) { const src = (Math.random() < 0.25 && Rr.length) || !U.length ? Rr : U; const d = src.shift(); if (d) out.push(d.id); }
+          V.offer[c.i] = out;
+        }
         break; }
       case 'epick': if (S.screen !== 'event' || !V || V.stage !== 'choose' || !may(c.i, from) || !V.offer[c.i] || !V.offer[c.i].includes(c.v)) return; V.picked[c.i] = c.v; break;
       case 'eapply': if (S.screen !== 'event' || !V || V.stage !== 'choose' || !seated(from) || !R.players.every((p, i) => V.choice[i] && (V.choice[i] !== 'train' || V.picked[i]))) return; applyEvent(); save(); break;
       case 'dplus': case 'dminus': {
         if (S.screen !== 'event' || !V || V.stage !== 'deck' || !may(c.i, from)) return;
         const p = R.players[c.i]; if (!ownK(p.coll, c.v)) return;
-        const n = p.deck.filter(x => x === c.v).length, dv = D(c.v), lim = dv.fac === p.faction || DECK.outside(p.ruler, dv) ? DECK.allowed(p.ruler, dv, p.coll[c.v]) : 0;
+        const n = p.deck.filter(x => x === c.v).length, dv = D(c.v), lim = !DECK.illegal(p.ruler, dv, p.deck) ? DECK.allowed(p.ruler, dv, p.coll[c.v]) : 0;
         if (c.k === 'dplus') { if (n >= lim || p.deck.length >= 60) return; p.deck.push(c.v); } else { if (!n) return; p.deck.splice(p.deck.lastIndexOf(c.v), 1); }
         if (V.ready) delete V.ready[c.i];
         break; }
