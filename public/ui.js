@@ -609,6 +609,20 @@
     return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue <span class="qn">${G.queue.length}</span>${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</h3>
       ${G.queue.length ? `<ol>${items}${more}</ol>` : '<p class="qempty">Empty. Played cards, moves and enemy intents wait here, then resolve from the top.</p>'}</section>`;
   }
+  // The Queue and the Log share one panel. The Log waits behind its tab, and the panel turns back to
+  // the Queue whenever something new joins it.
+  function sidePanel(G) {
+    if (G.queue.length > (UI.lastQn || 0) && UI.stab === 'log') UI.stab = 'q';
+    UI.lastQn = G.queue.length;
+    const onLog = UI.stab === 'log';
+    if (onLog) UI.logSeen = G.log.length;
+    const unread = !onLog && G.log.length > (UI.logSeen || 0);
+    const paused = (isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : '';
+    return `<aside class="side tab-${onLog ? 'log' : 'q'}"><div class="stabs" role="tablist">
+        <button type="button" role="tab" class="stab ${onLog ? '' : 'on'}" aria-selected="${!onLog}" data-a="stab" data-v="q">Queue <span class="qn">${G.queue.length}</span>${paused}</button>
+        <button type="button" role="tab" class="stab ${onLog ? 'on' : ''}" aria-selected="${onLog}" data-a="stab" data-v="log">Log${unread ? '<i class="dot" aria-label="new entries"></i>' : ''}</button></div>
+      ${queueBar(G)}${logHTML(G)}</aside>`;
+  }
   function logHTML(G) {
     const rows = G.log.slice(-120).map(e => `<li class="${e.c}">${esc(e.m)}</li>`).join('');
     return `<section class="panel log"><h3>Log</h3><ol id="log">${rows}</ol></section>`;
@@ -695,11 +709,10 @@
     const ph = G.phase === 'endmain' ? 'main' : G.phase;
     return `<main class="game table ph-${ph}">${UI.tools ? toolsBar() : ''}
       <section class="hud">${hudHTML(G, pv)}</section>
-      <aside class="lside">${seatTabs(G)}${logHTML(G)}</aside>
-      <div class="lifec">${lifeOrb(G, pv)}</div>
+      <div class="lifec">${G.players.length > 1 ? `<div class="lside">${seatTabs(G)}</div>` : ''}${lifeOrb(G, pv)}</div>
       <div class="centre">${intentsRail(G)}
         <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}${UI.sph ? `;--sph:${UI.sph}px` : ''}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div></div>
-      <aside class="side">${queueBar(G)}</aside>
+      ${sidePanel(G)}
       ${playerPanel(G)}</main>
       ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
   }
@@ -1221,6 +1234,7 @@
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
       case 'quit': UI.pile = null; if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
       case 'tools': if (isClient()) return; UI.tools = !UI.tools; break;
+      case 'stab': UI.stab = t.dataset.v; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
       case 'hand': {
         if (!G || G.phase !== 'main' || !mySeat(UI.pi)) return;

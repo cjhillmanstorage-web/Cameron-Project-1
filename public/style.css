@@ -867,7 +867,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 
 /* ---------- battle layout: board on top; mana, ruler and Pass beneath it; the Queue, hand and piles along the bottom ---------- */
 .game.table{grid-template-columns:190px 250px minmax(0,1fr) 220px;grid-template-rows:auto auto minmax(400px,1fr) auto minmax(118px,max-content);
-  grid-template-areas:"tools tools tools tools" "hud hud hud hud" "lside centre centre centre" "life side ctrl ." "life side dock piles";column-gap:12px}
+  grid-template-areas:"tools tools tools tools" "hud hud hud hud" "centre centre centre centre" "life side ctrl ." "life side dock piles";column-gap:12px}
 .game.table .pp{display:contents}
 .game.table .lside{grid-area:lside;padding-top:4px;overflow:hidden;align-items:stretch}
 .lside .ptabs{margin-top:0}
@@ -881,7 +881,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .lifec .pv p{margin:0;font-size:13px;line-height:1.25}
 /* the row under the board: mana, the ruler, Pass */
 .pctrl{grid-area:ctrl;display:flex;justify-content:center;align-items:center;gap:30px;padding:4px 0 6px;position:relative;z-index:1}
-.game.table .centre{position:relative;z-index:2} /* the mana flame rises from behind the table edge */
+.game.table .centre{position:relative;z-index:2}
 .pctrl .pmana{display:flex;flex-direction:column;align-items:center;padding:0;gap:0}
 .pctrl .mana.orb{--d:76px;margin:6px 0 8px}.pctrl .mana.orb>b{font-size:27px}
 .pctrl .bst{display:none}
@@ -909,7 +909,8 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
   .ppiles .pile{width:74px;min-height:96px}.ppiles .pile .stack{width:52px;height:70px}.ppiles .pile>b{top:20px}}
 @media(max-width:1180px){
   .game.table{grid-template-columns:200px minmax(0,1fr) 180px;grid-template-rows:auto auto auto minmax(300px,1fr) auto minmax(118px,max-content);
-    grid-template-areas:"tools tools tools" "hud hud hud" "centre centre life" "centre centre lside" "side ctrl ." "side dock piles"}
+    grid-template-areas:"tools tools tools" "hud hud hud" "centre centre life" "centre centre life" "side ctrl ." "side dock piles"}
+  .lifec{align-self:start;flex-direction:column}
   .game.table .lside{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}
   .lside .ptabs{flex-direction:column}.lside .ptab{width:100%}
   .lifec{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;padding:0}
@@ -930,3 +931,25 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 @media(max-height:780px){.lifec .olab{display:none}.ppiles{padding-bottom:6px}.ppiles .pile{width:64px;min-height:82px}.ppiles .pile .stack{width:44px;height:58px}.ppiles .pile>b{top:12px}}
 @media(max-height:780px) and (min-width:1181px){.game.table{grid-template-rows:auto auto minmax(388px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
 @media(max-height:780px) and (max-width:1180px) and (min-width:761px){.game.table{grid-template-rows:auto auto auto minmax(290px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
+
+/* ---------- Queue and Log share a panel ---------- */
+.lifec .lside{display:flex;flex-direction:column;width:100%;padding:0;overflow:visible}
+.stabs{display:flex;gap:4px;flex:none}
+.stab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 10px;border:1px solid #3b3024;border-bottom:0;border-radius:10px 10px 0 0;background:rgba(0,0,0,.35);
+  color:var(--muted);font-family:var(--display);font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;position:relative}
+.stab:hover{color:var(--gold2)}
+.stab.on{background:linear-gradient(180deg,#2a2119,#201914);color:var(--gold2);border-color:var(--gold3)}
+.stab .paused{font-size:11px}
+.stab .dot{position:absolute;top:7px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--gold2);box-shadow:0 0 6px var(--gold2)}
+.side .qbar,.side .log{border-top-left-radius:0;border-top-right-radius:0;margin-top:-1px}
+.side .qbar>h3,.side .log>h3{display:none}
+.side.tab-q .log,.side.tab-log .qbar{display:none}
+.side .log{flex:1;min-height:0;display:flex;flex-direction:column}.side .log ol{flex:1;min-height:0;max-height:none}
+.game.table .side{gap:0}
+/* the mana flame rises in front of the table; bigger mana and Pass */
+.pctrl{z-index:3}
+.pctrl .mana.orb{--d:104px;margin:8px 0 10px}.pctrl .mana.orb>b{font-size:36px}.pctrl .mana.orb>b small{font-size:16px}.pctrl .mana.orb .ol{font-size:11.5px}
+.pctrl .passbtn{width:116px;height:116px;font-size:21px}.pctrl .passbtn small{font-size:11.5px;display:block}
+@media(max-height:860px){.pctrl .mana.orb{--d:88px}.pctrl .mana.orb>b{font-size:30px}.pctrl .passbtn{width:98px;height:98px;font-size:18px}.pctrl .passbtn small{display:block;font-size:10.5px}}
+@media(max-height:780px){.pctrl{margin-top:-14px}.pctrl .mana.orb{--d:74px;margin:4px 0 8px}.pctrl .mana.orb>b{font-size:26px}.pctrl .mana.orb .ol{font-size:10px;bottom:-10px}.pctrl .passbtn{width:84px;height:84px;font-size:15.5px}.pctrl .passbtn small{display:none}}
+@media(max-width:760px){.pctrl .mana.orb{--d:80px}.pctrl .passbtn{width:88px;height:88px;font-size:16px}}
