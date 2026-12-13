@@ -7,9 +7,10 @@
   "compatibility_date": "2026-11-20",
   // The game's files (HTML, scripts) are served straight from this folder.
   "assets": { "directory": "./public", "binding": "ASSETS" },
-  // One small "Durable Object" holds the lobby: who is online and the messages between them.
-  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }] },
-  // SQLite-backed, so it runs on Cloudflare's free plan.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
+  // Small "Durable Objects": the lobby (who is online and the messages between them),
+  // and the accounts (names, password hashes, unlocked cards and saved decks).
+  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }, { "name": "ACCOUNTS", "class_name": "Accounts" }] },
+  // SQLite-backed, so they run on Cloudflare's free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
   "observability": { "enabled": true }
 }

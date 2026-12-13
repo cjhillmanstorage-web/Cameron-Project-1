@@ -25,6 +25,10 @@ export default {
       const lobby = env.LOBBY.get(env.LOBBY.idFromName('lobby'));
       return lobby.fetch(request);
     }
+    if (url.pathname.startsWith('/api/')) {
+      const acc = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
+      return acc.fetch(request);
+    }
     if (url.pathname === '/health') return new Response('ok');
     // Everything else is a game file; Cloudflare serves those before this code runs.
     return env.ASSETS.fetch(request);
@@ -105,3 +109,90 @@ export class Lobby {
 
 function send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) { /* closed */ } }
 function rid(n) { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+
+// ---------- accounts ----------
+// HTTP JSON under /api/:
+//   POST /api/signup {name, pass}   create an account, returns {token, name, data}
+//   POST /api/login  {name, pass}   returns {token, name, data}
+//   GET  /api/me                    (Authorization: Bearer <token>) returns {name, data}
+//   PUT  /api/data   {data}         (Authorization) saves the player's data: unlocked cards and decks
+//   POST /api/logout                (Authorization) ends this sign-in
+// No email: a name and a password. Passwords are stored only as salted PBKDF2 hashes.
+const MAX_DATA = 96 * 1024;
+const TOKEN_DAYS = 120;
+const NAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
+
+export class Accounts {
+  constructor(state) { this.state = state; this.fails = new Map(); }
+
+  async fetch(request) {
+    const url = new URL(request.url), path = url.pathname.replace(/^\/api\//, ''), m = request.method;
+    try {
+      if (m === 'POST' && path === 'signup') return await this.signup(await body(request));
+      if (m === 'POST' && path === 'login') return await this.login(await body(request));
+      const who = await this.auth(request);
+      if (!who) return json({ error: 'Please sign in again.' }, 401);
+      if (m === 'GET' && path === 'me') return json({ name: who.rec.name, data: who.rec.data || null });
+      if (m === 'PUT' && path === 'data') {
+        const b = await body(request);
+        if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return json({ error: 'Bad data.' }, 400);
+        const raw = JSON.stringify(b.data); if (raw.length > MAX_DATA) return json({ error: 'Too much data.' }, 413);
+        who.rec.data = b.data; who.rec.saved = Date.now();
+        await this.state.storage.put('u:' + who.key, who.rec);
+        return json({ ok: true });
+      }
+      if (m === 'POST' && path === 'logout') { await this.state.storage.delete('t:' + who.token); return json({ ok: true }); }
+      return json({ error: 'Not found.' }, 404);
+    } catch (e) { return json({ error: 'Something went wrong.' }, 500); }
+  }
+
+  async signup(b) {
+    const name = b && typeof b.name === 'string' ? b.name.trim() : '', pass = b && typeof b.pass === 'string' ? b.pass : '';
+    if (!NAME_RE.test(name)) return json({ error: 'Names are 3 to 20 letters, digits, - or _.' }, 400);
+    if (pass.length < 6 || pass.length > 200) return json({ error: 'Passwords need at least 6 characters.' }, 400);
+    const key = name.toLowerCase();
+    if (await this.state.storage.get('u:' + key)) return json({ error: 'That name is taken.' }, 409);
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const rec = { name, salt, hash: await pbkdf2(pass, salt), data: b.data && typeof b.data === 'object' && JSON.stringify(b.data).length <= MAX_DATA ? b.data : null, created: Date.now() };
+    await this.state.storage.put('u:' + key, rec);
+    return json({ token: await this.issue(key), name, data: rec.data });
+  }
+
+  async login(b) {
+    const name = b && typeof b.name === 'string' ? b.name.trim() : '', pass = b && typeof b.pass === 'string' ? b.pass : '';
+    const key = name.toLowerCase(), f = this.fails.get(key);
+    if (f && f.n >= 8 && Date.now() - f.t < 5 * 60 * 1000) return json({ error: 'Too many tries. Wait a few minutes.' }, 429);
+    const rec = NAME_RE.test(name) ? await this.state.storage.get('u:' + key) : null;
+    if (!rec || !safeEq(await pbkdf2(pass, rec.salt), rec.hash)) {
+      this.fails.set(key, { n: (f && Date.now() - f.t < 5 * 60 * 1000 ? f.n : 0) + 1, t: Date.now() });
+      return json({ error: 'Wrong name or password.' }, 401);
+    }
+    this.fails.delete(key);
+    return json({ token: await this.issue(key), name: rec.name, data: rec.data || null });
+  }
+
+  async issue(key) {
+    const token = hex(crypto.getRandomValues(new Uint8Array(24)));
+    await this.state.storage.put('t:' + token, { u: key, exp: Date.now() + TOKEN_DAYS * 864e5 });
+    return token;
+  }
+
+  async auth(request) {
+    const h = request.headers.get('Authorization') || '', token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    if (!/^[0-9a-f]{48}$/.test(token)) return null;
+    const t = await this.state.storage.get('t:' + token);
+    if (!t || t.exp < Date.now()) { if (t) await this.state.storage.delete('t:' + token); return null; }
+    const rec = await this.state.storage.get('u:' + t.u);
+    return rec ? { key: t.u, rec, token } : null;
+  }
+}
+
+async function body(request) { try { const t = await request.text(); return t.length > MAX_DATA + 4096 ? null : JSON.parse(t); } catch (e) { return null; } }
+function json(o, status = 200) { return new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
+function hex(a) { return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function safeEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function pbkdf2(pass, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, k, 256);
+  return hex(new Uint8Array(bits));
+}

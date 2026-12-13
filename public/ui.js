@@ -43,6 +43,85 @@
   const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
+  // ---------- your collection: unlocked cards, rulers and saved decks ----------
+  // Everyone owns every common (3 of each) and the first ruler of each faction. Packs unlock the rest.
+  // A guest's collection lives in this browser; signed in, it lives in your account (and is cached here).
+  const LIMS = { C: 3, U: 2, R: 1 };
+  const PROF_KEY = 'dragon-tower-profile-1', ACC_KEY = 'dragon-tower-account-1';
+  const BASE_RULERS = FACS.map(f => RULERS.find(r => r.fac === f).id);
+  const blankProf = () => ({ v: 1, coll: {}, rulers: [], decks: [], credited: [] });
+  const cleanProf = o => {
+    const p = blankProf(); if (!o || typeof o !== 'object') return p;
+    if (o.coll && typeof o.coll === 'object') for (const [k, n] of Object.entries(o.coll)) { const d = D(k); if (d && !d.token && d.fac && LIMS[d.rar] && Number.isInteger(n) && n > 0) p.coll[k] = Math.min(n, LIMS[d.rar]); }
+    if (Array.isArray(o.rulers)) p.rulers = [...new Set(o.rulers.filter(r => RULERS.some(x => x.id === r)))];
+    if (Array.isArray(o.decks)) p.decks = o.decks.filter(d => d && typeof d.name === 'string' && FACS.includes(d.faction) && Array.isArray(d.cards)).slice(0, 60)
+      .map(d => ({ id: String(d.id || rid8()), name: d.name.slice(0, 40), faction: d.faction, ruler: RULERS.some(r => r.id === d.ruler && r.fac === d.faction) ? d.ruler : RULERS.find(r => r.fac === d.faction).id, cards: d.cards.filter(c => D(c) && !D(c).token).slice(0, 60) }));
+    if (Array.isArray(o.credited)) p.credited = o.credited.filter(x => typeof x === 'string').slice(-40);
+    return p;
+  };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  function rid8() { return Math.random().toString(36).slice(2, 10); }
+  const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'in' };
+  try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; } } catch (e) { /* storage unavailable */ }
+  const profKey = () => (ACC.token ? PROF_KEY + ':' + ACC.name.toLowerCase() : PROF_KEY);
+  let PROF = (() => { try { return cleanProf(JSON.parse(localStorage.getItem(profKey()) || 'null')); } catch (e) { return blankProf(); } })();
+  const ownsCard = id => { const d = D(id); if (!d || d.token || !d.fac) return 0; return d.rar === 'C' ? 3 : PROF.coll[id] || 0; };
+  const ownsRuler = id => BASE_RULERS.includes(id) || PROF.rulers.includes(id);
+  const ownedColl = () => { const o = {}; for (const d of PLAYER_CARDS) { const n = ownsCard(d.id); if (n) o[d.id] = n; } return o; };
+  let profT = 0;
+  function saveProf() {
+    try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ }
+    if (!ACC.token) return;
+    clearTimeout(profT);
+    profT = setTimeout(() => api('PUT', 'data', { data: PROF }).catch(() => { ACC.err = 'Could not save to your account. It will try again on your next change.'; }), 600);
+  }
+  async function api(method, path, bodyObj) {
+    const r = await fetch('/api/' + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, ACC.token ? { Authorization: 'Bearer ' + ACC.token } : {}), body: bodyObj ? JSON.stringify(bodyObj) : undefined });
+    let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) { const e = new Error((j && j.error) || 'The server could not be reached.'); e.status = r.status; throw e; }
+    return j;
+  }
+  function setAccount(token, name, data) {
+    ACC.token = token; ACC.name = name;
+    try { if (token) localStorage.setItem(ACC_KEY, JSON.stringify({ token, name })); else localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ }
+    PROF = token ? cleanProf(data) : (() => { try { return cleanProf(JSON.parse(localStorage.getItem(PROF_KEY) || 'null')); } catch (e) { return blankProf(); } })();
+    try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ }
+  }
+  async function accSubmit(kind) {
+    const name = ($('#accname') || {}).value || '', pass = ($('#accpass') || {}).value || '';
+    ACC.busy = true; ACC.err = ''; render();
+    try {
+      // A new account starts with what you unlocked as a guest on this browser.
+      const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: PROF } : { name: name.trim(), pass });
+      setAccount(j.token, j.name, j.data || (kind === 'up' ? PROF : null)); ACC.open = false; ACC.pv = '';
+      toast(kind === 'up' ? `Account created. Welcome, ${j.name}.` : `Signed in as ${j.name}.`);
+    } catch (e) { ACC.err = e.message; }
+    ACC.busy = false; render();
+  }
+  async function accSignOut() {
+    try { if (ACC.token) await api('POST', 'logout'); } catch (e) { /* signed out here either way */ }
+    setAccount('', '', null); ACC.open = false; toast('Signed out. Playing as a guest.'); render();
+  }
+  // On load, refresh the account's collection from the server.
+  if (ACC.token) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } render(); })
+    .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
+  function accountView() {
+    const f = ACC.tab === 'up';
+    const body = ACC.token
+      ? `<p>Signed in as <b>${esc(ACC.name)}</b>. Your unlocked cards and decks are saved to this account.</p>
+         <p class="muted">Unlocked: ${plural(Object.keys(PROF.coll).length, 'uncommon or rare card', 'uncommon or rare cards')} and ${plural(PROF.rulers.length, 'extra ruler', 'extra rulers')}. ${plural(PROF.decks.length, 'saved deck', 'saved decks')}.</p>
+         <div class="row">${btn('accout', 'Sign out')}${btn('accclose', 'Close', '', 'primary')}</div>`
+      : `<div class="seg" role="tablist">${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}</div>
+         <p class="muted">${f ? 'No email needed: pick a name and a password. Anything you unlocked as a guest on this browser comes with you.' : 'Sign in to load your unlocked cards and decks on any device.'}</p>
+         <form class="accform" data-a="accform" data-v="${f ? 'up' : 'in'}" onsubmit="return false">
+           <label>Name <input id="accname" autocomplete="username" maxlength="20" required value="${esc(ACC.nv || '')}"></label>
+           <label>Password <input id="accpass" type="password" autocomplete="${f ? 'new-password' : 'current-password'}" maxlength="200" required value="${esc(ACC.pv || '')}"></label>
+           ${ACC.err ? `<p class="bad" role="alert">${esc(ACC.err)}</p>` : ''}
+           <div class="row">${btn('accgo', ACC.busy ? 'Please wait…' : f ? 'Create account' : 'Sign in', `data-v="${f ? 'up' : 'in'}" ${ACC.busy ? 'disabled' : ''}`, 'primary')}${btn('accclose', 'Cancel')}</div>
+         </form>`;
+    return `<div class="ov" data-a="accclose-bg"><div class="dlg acc" role="dialog" aria-label="Account"><h2>${ACC.token ? 'Your account' : f ? 'Create an account' : 'Sign in'}</h2>${body}</div></div>`;
+  }
+
   // ---------- online play (transport in net.js) ----------
   // mode: off, host (this page runs the game) or client (this page follows a host).
   // seats (host side): null = open, played by the host; { host: true } = the host's own; { peer, name } = another page.
@@ -85,11 +164,18 @@
   ];
   function newRun() {
     const st = S.setup, n = st.n;
-    const players = st.players.slice(0, n).map((p, i) => ({ name: 'P' + (i + 1), faction: p.faction, ruler: p.ruler, deck: starterDeck(p.faction), coll: starterColl(p.faction), gained: [] }));
+    const players = st.players.slice(0, n).map((p, i) => {
+      // This page's seats play from this page's collection; a follower's seat from the collection its page sent.
+      const coll = mySeat(i) ? ownedColl() : p.coll && Object.keys(p.coll).length ? { ...p.coll } : starterColl(p.faction);
+      let deck = Array.isArray(p.deck) && p.deck.length >= 30 ? p.deck.slice() : starterDeck(p.faction);
+      const cnt = {}; deck = deck.filter(id => (cnt[id] = (cnt[id] || 0) + 1) <= Math.min(coll[id] || 0, LIMS[D(id).rar] || 1));
+      if (deck.length < 30) deck = starterDeck(p.faction);
+      return { name: 'P' + (i + 1), faction: p.faction, ruler: p.ruler, deck, coll, gained: [] };
+    });
     let plan;
     if (st.mode === 'run') { const b = shuffled(['scrappers', 'hexers', 'swarm']); plan = [{ k: 'battle', enc: b[0] }, { k: 'battle', enc: b[1] }, { k: 'event', ev: EVENTS[rint(EVENTS.length)].id }, { k: 'battle', enc: b[2] }, { k: 'elite', enc: 'warband' }, { k: 'boss', enc: 'colossus' }]; }
     else { const enc = ENCOUNTERS.find(e => e.id === st.enc); plan = [{ k: enc.kind, enc: enc.id }]; }
-    S.run = { n, players, life: 30 * n, max: 30 * n, stop: 0, plan, won: 0, mode: st.mode, over: false, result: null };
+    S.run = { id: rid8(), n, players, life: 30 * n, max: 30 * n, stop: 0, plan, won: 0, mode: st.mode, over: false, result: null };
     S.packs = null;
     startStop();
   }
@@ -115,8 +201,8 @@
   const PACK_LIM = { U: 2, R: 1 };
   function openPacks() {
     const R = S.run;
-    S.packs = R.players.map(p => {
-      const own = { ...p.coll }, rulers = new Set([p.ruler]), out = [];
+    S.packs = R.players.map((p, i) => {
+      const own = { ...p.coll }, rulers = new Set([p.ruler, ...BASE_RULERS, ...(mySeat(i) ? PROF.rulers : [])]), out = [];
       const avail = (f, rar) => PLAYER_CARDS.filter(d => d.fac === f && d.rar === rar && (own[d.id] || 0) < PACK_LIM[rar]);
       for (let b = 0; b < R.won; b++) {
         const boss = R.result === 'won' && b === R.won - 1, bslot = rint(2) ? 'own' : 'rand';
@@ -188,10 +274,13 @@
     }, 200);
     render();
   }
-  function act(fn, pi) {
-    const G = S.G; const snap = JSON.stringify(G);
+  function act(fn, pi, now, src) {
+    const G = S.G; const snap = JSON.stringify(G), was = G.queue.length;
     if (fn() === false) return;
     UI.undo.push({ snap, pi }); if (UI.undo.length > 40) UI.undo.shift();
+    // A card or ability played while nothing is waiting resolves straight away, without a stop in the Queue.
+    // Anything it sets off (triggers) still lines up in the Queue as usual.
+    if (now && !was && !UI.paused && G.queue.length && E.isP(G.queue[0].who)) { E.resolveNext(G); MO.direct = { src: src || null }; }
     changed(); render(); schedule();
   }
   function preview() {
@@ -285,12 +374,17 @@
     const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
     const pl = st.players.slice(0, st.n).map((p, i) => {
       const rulers = RULERS.filter(r => r.fac === p.faction), dd = mySeat(i) ? '' : 'disabled';
+      const locked = r => mySeat(i) && !ownsRuler(r.id);
+      const decks = mySeat(i) ? PROF.decks.filter(d => d.faction === p.faction && d.cards.length >= 30) : [];
+      const deckSel = mySeat(i) ? `<label class="sel">Deck <select data-a="sdeck" data-i="${i}">${[`<option value="">Starter deck (30 cards)</option>`, ...decks.map(d => `<option value="${esc(d.id)}" ${p.deckId === d.id ? 'selected' : ''}>${esc(d.name)} (${d.cards.length} cards)</option>`)].join('')}</select></label>
+        ${btn('godecks', 'Build decks')}` : p.deckName ? `<span class="muted">Deck: ${esc(p.deckName)}</span>` : '<span class="muted">Starter deck</span>';
       return `<div class="pset" style="--pc:${pc(i)}">
         <h3>Player ${i + 1}${online() ? ` <span class="who">${esc(seatWho(i))}</span>` : ''}</h3>
         <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd}>${FACTIONS[f].name}</button>`).join('')}</div>
         <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
-        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd}>${art(r.id, 'rart')}
-          <b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
+        <div class="row deckrow">${deckSel}</div>
+        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''} ${locked(r) ? 'locked' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd || (locked(r) ? 'disabled' : '')}>${art(r.id, 'rart')}
+          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${D(r.sig).cost} mana, Ethereal). ${esc(D(r.sig).text)}</span></button>`).join('')}</div>
       </div>`;
     }).join('');
     return `<main class="setup">
@@ -309,7 +403,7 @@
           <div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
           ${st.mode === 'run' ? '<p class="muted">Battle → Battle → Event → Battle → Elite → Boss. Life carries over, and you open a pack at the end.</p>' : `<label class="sel">Encounter <select id="enc" data-a="senc" ${dis}>${encOpts}</select></label>`}
         </div>
-        <div class="row go">${isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big') + (canResume ? btn('resume', 'Continue saved game', '', 'big') : '')}</div>
+        <div class="row go">${isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big') + btn('godecks', 'Deckbuilder', '', 'big') + (canResume ? btn('resume', 'Continue saved game', '', 'big') : '')}</div>
       </section>
     </main>`;
   }
@@ -318,7 +412,8 @@
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
-    if (!R || S.screen === 'setup' || S.screen === 'wait') return `${brand}<span class="grow"></span>${btn('help', 'Rules and help')}`;
+    const acct = btn('acc', ACC.token ? `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}` : 'Sign in', `title="${ACC.token ? 'Your account' : 'Sign in or create an account'}"`, 'quiet');
+    if (!R || S.screen === 'setup' || S.screen === 'wait' || S.screen === 'decks') return `${brand}<span class="grow"></span>${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
@@ -738,20 +833,104 @@
   }
   const LIM = { C: 3, U: 2, R: 1 };
   function deckEditor() {
-    const R = S.run, V = S.evt, pi = R.players[UI.deckPi] ? UI.deckPi : 0, p = R.players[pi], dd = mySeat(pi) ? '' : 'disabled', ready = V.ready || {};
-    const counts = {}; for (const id of p.deck) counts[id] = (counts[id] || 0) + 1;
-    const ids = Object.keys(p.coll).sort((a, b) => (D(a).cost - D(b).cost) || D(a).name.localeCompare(D(b).name));
+    const R = S.run, V = S.evt, pi = R.players[UI.deckPi] ? UI.deckPi : 0, p = R.players[pi], ready = V.ready || {};
     const valid = deckProblems(p);
-    const tabs = R.players.length > 1 ? `<div class="ptabs">${R.players.map((q, i) => `<button type="button" class="ptab ${i === pi ? 'on' : ''}" data-a="dtab" data-i="${i}" style="--pc:${pc(i)}"><b>${esc(online() ? pLabel(i) : q.name)}</b> ${q.deck.length} cards${deckProblems(q).length ? ' · needs fixing' : online() && ready[i] ? ' · done' : ''}</button>`).join('')}</div>` : '';
-    const rows = ids.map(id => { const d = D(id), n = counts[id] || 0, lim = Math.min(p.coll[id], LIM[d.rar] || 1);
-      return `<tr><td><b>${esc(d.name)}</b><small> ${esc(typeLine(d))}</small></td><td>${d.cost}</td><td>${p.coll[id]}</td><td class="num">${n} / ${lim}</td>
-        <td>${btn('dminus', '−', `data-v="${id}" aria-label="Remove ${esc(d.name)}" ${n && !dd ? '' : 'disabled'}`)} ${btn('dplus', '+', `data-v="${id}" aria-label="Add ${esc(d.name)}" ${n < lim && p.deck.length < 60 && !dd ? '' : 'disabled'}`)}</td></tr>`; }).join('');
+    const tabs = R.players.length > 1 ? `<div class="ptabs">${R.players.map((q, i) => `<button type="button" class="ptab ${i === pi ? 'on' : ''}" data-a="dtab" data-i="${i}" style="--pc:${pc(i)}"><b>${esc(online() ? pLabel(i) : q.name)}</b> ${q.deck.length} cards${ready[i] ? ' · done' : ''}</button>`).join('')}</div>` : '';
     const go = online()
-      ? `${mySeat(pi) ? btn('eready', ready[pi] ? 'Not done yet' : 'Done with this deck', `data-i="${pi}" data-v="${ready[pi] ? 0 : 1}" ${valid.length ? 'disabled' : ''}`, ready[pi] ? 'on' : 'primary big') : ''}<span class="muted">The run continues when every player is done: ${R.players.map((q, i) => `${esc(pLabel(i))} ${ready[i] ? 'done' : 'editing'}`).join(', ')}.</span>`
+      ? `${mySeat(pi) ? btn('eready', ready[pi] ? 'Not done yet' : 'Done with this deck', `data-i="${pi}" data-v="${ready[pi] ? 0 : 1}" ${valid.length ? 'disabled' : ''}`, ready[pi] ? 'on' : 'primary big') : ''}<span class="muted">The run continues when every player is done.</span>`
       : btn('edone', 'Continue the run', R.players.every(q => !deckProblems(q).length) ? '' : 'disabled', 'primary big');
-    return `${tabs}<div class="deckhead"><h3>${esc(online() ? pLabel(pi) : p.name)}'s deck: ${p.deck.length} cards</h3><span class="muted">30–60 cards; up to 3 of a common, 2 of an uncommon, 1 of a rare.</span></div>
-      <div class="scroll"><table class="deck"><thead><tr><th>Card</th><th>Cost</th><th>Owned</th><th>In deck</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="row">${valid.length ? `<span class="bad">${esc(valid.join(' '))}</span>` : ''}${go}</div>`;
+    return `${tabs}${builder({ pool: p.coll, faction: p.faction, deck: p.deck, add: 'dplus', rem: 'dminus', dis: !mySeat(pi), gained: p.gained,
+      head: `<h3>${esc(online() ? pLabel(pi) : p.name)}'s deck</h3><p class="muted">Cards you gained this run are marked New. Your ruler can't change during a run.</p>`,
+      foot: `${valid.length ? `<span class="bad">${esc(valid.join(' '))}</span>` : ''}${go}` })}`;
+  }
+  // ---------- the deckbuilder: your cards on the left, the deck on the right ----------
+  // Shared by the main menu (your collection) and rest sites (the run's collection).
+  const DB = { mode: 'list', q: '', fac: 'own', ty: 'all', edit: null, name: '', newFac: 'D', confirm: '' };
+  function builder(o) {
+    const counts = {}; for (const id of o.deck) counts[id] = (counts[id] || 0) + 1;
+    const gained = new Set(o.gained || []);
+    const q = DB.q.trim().toLowerCase();
+    const pool = PLAYER_CARDS.filter(d => d.fac && LIMS[d.rar] && (DB.fac === 'all' ? true : DB.fac === 'own' ? d.fac === o.faction : d.fac === DB.fac)
+      && (DB.ty === 'all' || d.type === DB.ty) && (!q || (d.name + ' ' + (d.text || '') + ' ' + (d.tribe || '') + ' ' + (d.school || '')).toLowerCase().includes(q))
+      && ((o.pool[d.id] || 0) > 0 || o.locked))
+      .sort((a, b) => (a.cost - b.cost) || a.name.localeCompare(b.name));
+    const full = o.deck.length >= 60;
+    const tiles = pool.map(d => {
+      const own = o.pool[d.id] || 0, lim = Math.min(own, LIMS[d.rar]), n = counts[d.id] || 0, can = !o.dis && own && n < lim && !full;
+      return `<div class="dbcard ${own ? '' : 'locked'} ${n ? 'in' : ''} ${can ? '' : 'maxed'}">
+        <button type="button" class="card mini" data-a="${o.add}" data-v="${d.id}" data-h="d:${d.id}" ${can ? '' : 'aria-disabled="true"'} aria-label="Add ${esc(d.name)}">${cardFace(d, { short: true })}${gained.has(d.id) ? '<span class="dbnew">New</span>' : ''}</button>
+        <span class="dbn">${own ? `${n} / ${lim}` : 'Locked'}</span></div>`;
+    }).join('') || '<p class="muted">No cards match.</p>';
+    const facTabs = [['own', FACTIONS[o.faction].name], ['all', 'All factions'], ...FACS.filter(f => f !== o.faction).map(f => [f, FACTIONS[f].name])];
+    const filters = `<div class="dbfilters">
+      <div class="seg small" role="group" aria-label="Faction">${facTabs.map(([k, l]) => `<button type="button" class="${DB.fac === k ? 'on' : ''}" data-a="dbfac" data-v="${k}">${esc(l)}</button>`).join('')}</div>
+      <div class="seg small" role="group" aria-label="Type">${[['all', 'All'], ['unit', 'Units'], ['spell', 'Spells'], ['enchant', 'Enchants']].map(([k, l]) => `<button type="button" class="${DB.ty === k ? 'on' : ''}" data-a="dbty" data-v="${k}">${l}</button>`).join('')}</div>
+      <label class="dbsearch"><span class="sr">Search</span><input id="dbq" type="search" placeholder="Search names and rules" value="${esc(DB.q)}" autocomplete="off"></label></div>`;
+    // the deck: grouped by cost, with a mana curve
+    const ids = Object.keys(counts).sort((a, b) => (D(a).cost - D(b).cost) || D(a).name.localeCompare(D(b).name));
+    const rows = ids.map(id => { const d = D(id); return `<li><button type="button" class="dbrow" data-a="${o.rem}" data-v="${id}" data-h="d:${id}" ${o.dis ? 'disabled' : ''} aria-label="Remove one ${esc(d.name)}" style="--fc:var(--f${d.fac})">
+      <span class="dbc">${d.cost}</span><b>${esc(d.name)}</b>${gained.has(id) ? '<i class="dbnew">New</i>' : ''}<span class="dbx">×${counts[id]}</span></button></li>`; }).join('');
+    const curve = [0, 1, 2, 3, 4, 5, 6].map(c => o.deck.filter(id => c === 6 ? D(id).cost >= 6 : D(id).cost === c).length), cmax = Math.max(4, ...curve);
+    const types = ['unit', 'spell', 'enchant'].map(t => `${o.deck.filter(id => D(id).type === t).length} ${t}${t === 'unit' ? 's' : t === 'spell' ? 's' : 's'}`).join(' · ');
+    const ok = o.deck.length >= 30 && o.deck.length <= 60;
+    return `<div class="dbwrap">
+      <section class="dbpool">${filters}<div class="dbgrid">${tiles}</div></section>
+      <aside class="dbdeck">${o.head || ''}
+        <div class="dbcount ${ok ? 'good' : 'bad'}"><b>${o.deck.length}</b> cards <span class="muted">(30–60; up to 3 of a common, 2 of an uncommon, 1 of a rare)</span></div>
+        <div class="dbcurve" aria-label="Mana curve">${curve.map((n, c) => `<span style="--h:${(n / cmax) * 100}%"><i>${n || ''}</i><b>${c === 6 ? '6+' : c}</b></span>`).join('')}</div>
+        <p class="muted dbtypes">${types}</p>
+        <ol class="dblist">${rows || '<li class="muted">Click cards on the left to add them.</li>'}</ol>
+        <div class="dbfoot">${o.foot || ''}</div></aside></div>`;
+  }
+  function openDecks() { if (isClient()) return; S.screen = 'decks'; DB.mode = 'list'; DB.edit = null; render(); }
+  function decksView() {
+    if (DB.mode === 'edit' && DB.edit) {
+      const E2 = DB.edit, rulers = RULERS.filter(r => r.fac === E2.faction);
+      const probs = []; if (E2.cards.length < 30) probs.push(`Add ${30 - E2.cards.length} more card${30 - E2.cards.length === 1 ? '' : 's'}.`); if (E2.cards.length > 60) probs.push('At most 60 cards.');
+      const head = `<label class="dbname">Deck name <input id="dbname" maxlength="40" value="${esc(DB.name)}"></label>
+        <div class="dbruler"><span>Ruler</span><div class="seg small">${rulers.map(r => `<button type="button" class="${E2.ruler === r.id ? 'on' : ''}" data-a="dbruler" data-v="${r.id}" ${ownsRuler(r.id) ? '' : 'disabled title="Locked: found in packs"'}>${esc(r.name)}${ownsRuler(r.id) ? '' : ' 🔒'}</button>`).join('')}</div></div>`;
+      const foot = `${probs.length ? `<span class="bad">${esc(probs.join(' '))}</span>` : ''}${btn('dbsave', 'Save deck', probs.length ? 'disabled' : '', 'primary')}${btn('dbstarter', 'Start from the starter deck')}${btn('dbclear', 'Clear')}${btn('dbcancel', 'Cancel')}`;
+      return `<main class="eventpage decks"><section class="hero ev"><h1>${E2.id ? 'Edit deck' : 'New deck'} · ${esc(FACTIONS[E2.faction].name)}</h1>
+        <p class="muted">Click a card to add it; click a card in the deck list to take one out. Hover any card to read it, or hold Alt for a closer look. Greyed cards are still locked: open packs at the end of runs to unlock them.</p></section>
+        <section class="cfg">${builder({ pool: ownedColl(), faction: E2.faction, deck: E2.cards, add: 'dbadd', rem: 'dbrem', locked: true, head, foot })}</section></main>`;
+    }
+    const list = PROF.decks.map(d => { const r = RULERS.find(x => x.id === d.ruler); return `<div class="dbitem" style="--fc:var(--f${d.faction})">${art(d.ruler, 'rart')}
+      <div><b>${esc(d.name)}</b><span class="muted">${esc(FACTIONS[d.faction].name)} · ${esc(r ? r.name : '')} · ${d.cards.length} cards${d.cards.length < 30 ? ' (unfinished)' : ''}</span></div>
+      <div class="row">${btn('dbedit', 'Edit', `data-v="${esc(d.id)}"`, 'primary')}${btn('dbcopy', 'Copy', `data-v="${esc(d.id)}"`)}${DB.confirm === d.id ? btn('dbdel', 'Really delete?', `data-v="${esc(d.id)}"`, 'danger') : btn('dbdelask', 'Delete', `data-v="${esc(d.id)}"`)}</div></div>`; }).join('');
+    const nOwned = Object.keys(PROF.coll).length, nAll = PLAYER_CARDS.filter(d => d.fac && (d.rar === 'U' || d.rar === 'R')).length;
+    return `<main class="eventpage decks"><section class="hero ev"><h1>Deckbuilder</h1>
+      <p>Build decks from the cards you've unlocked, then pick one for a player before you start a run.</p>
+      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${BASE_RULERS.length + PROF.rulers.length} of ${RULERS.length} rulers. ${ACC.token ? `Saved to ${esc(ACC.name)}'s account.` : 'Saved on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device.'}</p></section>
+      <section class="cfg"><div class="row"><h2>New deck</h2><div class="seg" role="group" aria-label="Faction">${FACS.map(f => `<button type="button" class="${DB.newFac === f ? 'on' : ''}" data-a="dbnewfac" data-v="${f}">${esc(FACTIONS[f].name)}</button>`).join('')}</div>${btn('dbnew', 'Build a deck', '', 'primary')}</div>
+        <h2>Your decks</h2><div class="dbitems">${list || '<p class="muted">No decks yet.</p>'}</div>
+        <div class="row">${btn('dbback', 'Back to the main menu', '', 'big')}</div></section></main>`;
+  }
+  function dbClick(a, t) {
+    const v = t.dataset.v, E2 = DB.edit;
+    switch (a) {
+      case 'dbfac': DB.fac = v; return true;
+      case 'dbty': DB.ty = v; return true;
+      case 'dbnewfac': DB.newFac = v; return true;
+      case 'dbnew': DB.edit = { id: '', faction: DB.newFac, ruler: BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === DB.newFac), cards: starterDeck(DB.newFac) }; DB.name = `${FACTIONS[DB.newFac].name} deck`; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true;
+      case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : BASE_RULERS.find(r => RULERS.find(x => x.id === r).fac === d.faction), cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
+      case 'dbdelask': DB.confirm = v; return true;
+      case 'dbdel': PROF.decks = PROF.decks.filter(x => x.id !== v); DB.confirm = ''; saveProf(); toast('Deck deleted.'); return true;
+      case 'dbback': S.screen = 'setup'; DB.mode = 'list'; return true;
+      case 'dbcancel': DB.mode = 'list'; DB.edit = null; return true;
+      case 'dbruler': if (E2 && ownsRuler(v) && RULERS.some(r => r.id === v && r.fac === E2.faction)) E2.ruler = v; return true;
+      case 'dbclear': if (E2) E2.cards = []; return true;
+      case 'dbstarter': if (E2) E2.cards = starterDeck(E2.faction); return true;
+      case 'dbadd': { if (!E2) return true; const d = D(v), n = E2.cards.filter(x => x === v).length; if (!d || n >= Math.min(ownsCard(v), LIMS[d.rar] || 1) || E2.cards.length >= 60) return true; E2.cards.push(v); return true; }
+      case 'dbrem': { if (!E2) return true; const k = E2.cards.lastIndexOf(v); if (k >= 0) E2.cards.splice(k, 1); return true; }
+      case 'dbsave': {
+        if (!E2 || E2.cards.length < 30 || E2.cards.length > 60) return true;
+        const name = (DB.name || '').trim().slice(0, 40) || `${FACTIONS[E2.faction].name} deck`;
+        if (E2.id) { const d = PROF.decks.find(x => x.id === E2.id); if (d) Object.assign(d, { name, ruler: E2.ruler, cards: E2.cards.slice() }); }
+        else PROF.decks.push({ id: rid8(), name, faction: E2.faction, ruler: E2.ruler, cards: E2.cards.slice() });
+        saveProf(); toast(`Saved “${esc(name)}”.`); DB.mode = 'list'; DB.edit = null; return true;
+      }
+    }
+    return false;
   }
   function deckProblems(p) {
     const o = []; if (p.deck.length < 30) o.push(`${p.name}'s deck needs at least 30 cards.`); if (p.deck.length > 60) o.push(`${p.name}'s deck can have at most 60 cards.`);
@@ -793,7 +972,19 @@
     clearTimeout(UI.revT); UI.revT = setTimeout(() => { UI.revJust = null; }, 2600);
     if (!all && x && x.rar === 'X') { const f = document.createElement('div'); f.className = 'pkflashfx'; document.body.appendChild(f); setTimeout(() => f.remove(), 2600); }
   }
+  // Pack cards are yours to keep: each page adds its own seats' cards to its collection, once per run.
+  function creditPacks() {
+    const R = S.run; if (!R || !S.packs) return 0; let n = 0;
+    S.packs.forEach((cards, i) => {
+      const key = (R.id || 'run') + ':' + i; if (!mySeat(i) || PROF.credited.includes(key)) return;
+      for (const x of cards) { if (!x || x.none) continue; if (x.rar === 'X') { if (!PROF.rulers.includes(x.id) && !BASE_RULERS.includes(x.id)) PROF.rulers.push(x.id); } else PROF.coll[x.id] = Math.min(LIMS[D(x.id).rar] || 1, (PROF.coll[x.id] || 0) + 1); n++; }
+      PROF.credited.push(key); PROF.credited = PROF.credited.slice(-40);
+    });
+    if (n) saveProf();
+    return n;
+  }
   function packView() {
+    creditPacks();
     const R = S.run, rev = UI.rev || {};
     const ps = R.players.map((p, i) => {
       const cards = S.packs[i], order = packOrder(cards), shown = new Set(order.slice(0, rev[i] || 0)), next = order[rev[i] || 0];
@@ -815,7 +1006,7 @@
     }).join('');
     return `<main class="eventpage packpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'The tower is climbed' : 'The climb ends here'}</h1>
       <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: on the left, cards from a random other faction; on the right, cards from their own. Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
-      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Nothing is saved to a collection yet.</p></section>
+      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Every card here is added to ${ACC.token ? `your account's collection (${esc(ACC.name)})` : 'your collection on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device'}.</p></section>
       <section class="cfg"><div class="psets">${ps}</div><div class="row">${isClient() ? btn('n-leave', 'Leave table', '', 'primary big') + '<span class="muted">Or stay: the host can start another game at this table.</span>' : btn('quit', isHost() ? 'Back to the table' : 'Back to the menu', '', 'primary big')}</div></section></main>`;
   }
   // ---------- climbing the tower between encounters ----------
@@ -911,9 +1102,22 @@
       const el = document.querySelector(sel); if (el) el.textContent = v; if (p < 1) requestAnimationFrame(step); else delete MO.tw[key]; };
     requestAnimationFrame(step);
   }
+  // Where a batch of events landed on the table: units, spaces, life totals.
+  function effTargets(evs) {
+    const tgts = [];
+    const add = el => { const r = rectOf(el); if (r && !tgts.some(t => Math.abs(t.x - r.x) < 2 && Math.abs(t.y - r.y) < 2)) tgts.push(r); };
+    for (const e of evs) {
+      if (['enter', 'ench', 'dmg', 'heal', 'shield', 'status', 'move'].includes(e.k)) add(document.querySelector(`.board [data-uid="${e.uid}"]`) || document.querySelector(`.board [data-sp="${e.side}-${e.lane}"]`));
+      else if (e.k === 'die') add(document.querySelector(`.board [data-sp="${e.side}-${e.lane}"]`));
+      else if (e.k === 'life') add($(e.side === 'a' ? '.lifeorb' : '.crest'));
+      else if (e.k === 'atk' && e.tgt) add(e.tgt.k === 'unit' ? document.querySelector(`.board [data-uid="${e.tgt.uid}"]`) : document.querySelector(`.board [data-sp="${e.side === 'e' ? 'a' : 'e'}-${e.tgt.lane}"]`));
+    }
+    return tgts;
+  }
   function moAfter(evs) {
     const p = MO.prev, G = S.G; MO.prev = null;
     const quiet = MO.quiet; MO.quiet = false;
+    const direct = MO.direct; MO.direct = null;
     if (!p || quiet || !G || S.screen !== 'battle' || motionOff() || G.round < p.round) { moApply(); MO.model = moModel(); return 0; }
     const K = MK(), P = G.players[UI.pi], sameSeat = p.pi === UI.pi;
     const T = { fly: 460 * K, draw: 520 * K, res: 420 * K };
@@ -948,6 +1152,11 @@
       moLive(sel, 'lunge', dur + 40, wait, el => { el.style.setProperty('--lx', lx.toFixed(1) + 'px'); el.style.setProperty('--ly', ly.toFixed(1) + 'px'); });
       resWait = Math.max(resWait, wait + 0.42 * dur);
     }
+    // 1c. An ability used with nothing waiting: it fires straight from the unit.
+    if (direct && direct.src) {
+      const s0 = rectOf(document.querySelector(`.board .u[data-uid="${direct.src}"]`)), tg = effTargets(evs).filter(r => !s0 || Math.abs(r.x - s0.x) > 2 || Math.abs(r.y - s0.y) > 2);
+      if (s0) { moRing(s0, '', 0); for (const r of tg.slice(0, 5)) { moFly('<i class="spark"></i>', { x: s0.x + s0.w / 2 - 9, y: s0.y + s0.h / 2 - 9, w: 18, h: 18 }, { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }, { dur: T.res, cls: 'sparkf', arc: -50 }); moRing(r, '', T.res - 40); } if (tg.length) resWait = Math.max(resWait, T.res - 40); }
+    }
     // 2. Units: new ones drop in, moved ones slide, gone ones crumble.
     const unitsNow = {};
     document.querySelectorAll('.board .u[data-uid]').forEach(el => { unitsNow[el.dataset.uid] = el; });
@@ -970,6 +1179,18 @@
         const qel = it && document.querySelector(`.qbar [data-q="${it.q}"]`);
         if (qel) { claimed.add(it.q); const qr = rectOf(qel); moFly(was.html, from, qr, { dur: T.fly, cls: 'cardf', arc: -50, fade: true, scaleTo: Math.max(.3, qr.h / from.h * 1.5) }); moLive(`.qbar [data-q="${it.q}"]`, 'q-in', 300 * K, T.fly * .75); continue; }
         const c = G.c[uid];
+        // Played with nothing waiting: a spell or enchantment flies straight out over the table and strikes.
+        if (direct && !unitsNow[uid] && !(c && c.burned)) {
+          const tg = effTargets(evs);
+          if (tg.length) {
+            const cx = tg.reduce((a, r) => a + r.x + r.w / 2, 0) / tg.length, cy = tg.reduce((a, r) => a + r.y + r.h / 2, 0) / tg.length - 40;
+            const w = from.w * .62, h = from.h * .62;
+            moFly(was.html, from, { x: cx - w / 2, y: cy - h / 2, w, h }, { dur: T.fly, cls: 'cardf castf', arc: -60, fade: true });
+            for (const r of tg.slice(0, 5)) { moFly('<i class="spark"></i>', { x: cx - 9, y: cy - 9, w: 18, h: 18 }, { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }, { dur: T.res * .8, wait: T.fly * .8, cls: 'sparkf', arc: -30 }); moRing(r, '', T.fly * .8 + T.res * .8 - 40); }
+            resWait = Math.max(resWait, T.fly * .8 + T.res * .8 - 40);
+            continue;
+          }
+        }
         if (c && c.burned) { moFly(was.html, from, p.orb || rectOf($('.pp .mana.orb')), { dur: T.fly, cls: 'cardf burnf', fade: true, scaleTo: .3 }); moRing(rectOf($('.pp .mana.orb')), 'mana', T.fly - 60); continue; }
         if (P.grave.includes(uid)) { moFly(was.html, from, rectOf($('.pp .pile.grave .stack')), { dur: T.fly, cls: 'cardf', fade: true, scaleTo: .25 }); continue; }
         if (unitsNow[uid]) moFly(was.html, from, rectOf(unitsNow[uid]), { dur: T.fly, cls: 'cardf', fade: true });
@@ -998,6 +1219,9 @@
     }
     // Queue items that stayed slide up as the front one leaves.
     G.queue.forEach(it => { const was = p.q[it.q]; if (!was || !was.r) return; const el = document.querySelector(`.qbar [data-q="${it.q}"]`), r = rectOf(el); if (r && Math.abs(r.y - was.r.y) > 2) el.animate([{ transform: `translateY(${was.r.y - r.y}px)` }, { transform: 'none' }], { duration: 300 * K, easing: 'ease-out' }); });
+    // The item that has just moved to the front lights up; the count on the tab bumps.
+    if (G.queue.length && G.queue[0].q !== p.front && p.q[G.queue[0].q]) moLive(`.qbar [data-q="${G.queue[0].q}"]`, 'q-front', 520 * K, 120 * K);
+    if (G.queue.length !== Object.keys(p.q).length) moLive('.stab .qn', 'qn-bump', 360);
     // 5. A new round: the medallion turns, intents are dealt from the foe's crest.
     if (G.round !== p.round) moLive('.medal .mring', 'mflip', 700 * K);
     const intKey = (G.intents || []).map(I => I.id + ':' + I.for).join(',');
@@ -1030,8 +1254,10 @@
     else if (S.screen === 'battle') html += battleView();
     else if (S.screen === 'event') html += eventView();
     else if (S.screen === 'pack') html += packView();
+    else if (S.screen === 'decks') html += decksView();
     if (UI.pile && S.screen === 'battle' && S.G) html += pileView();
     if (UI.help) html += helpView();
+    if (ACC.open) html += accountView();
     MO.prev = moSnap();
     app.innerHTML = html;
     for (const s in keep) { const el = $(s); if (el) { el.scrollLeft = keep[s][0]; el.scrollTop = keep[s][1]; } }
@@ -1212,10 +1438,12 @@
     const t = e.target.closest('[data-a]'); if (!t) return;
     const a = t.dataset.a, G = S.G, st = S.setup;
     if (t.disabled) return;
+    if (a.startsWith('db') && dbClick(a, t)) { render(); return; }
     switch (a) {
       case 'sn': doCmd({ k: 'sn', v: +t.dataset.v }); break;
-      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v }); break;
-      case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v }); break;
+      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? ownedColl() : undefined }); break;
+      case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? ownedColl() : undefined }); break;
+      case 'godecks': openDecks(); break;
       case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
       case 'start': if (isClient()) return; newRun(); return;
       case 'resume': { if (isClient()) return; const s = loadSaved(); if (s) { S = s; UI.undo = []; UI.sel = null; UI.cd = null; if (isHost()) fixSeats(); if (S.G) { UI.pi = firstMine(S.G); changed(); } render(); schedule(300); } return; }
@@ -1229,6 +1457,12 @@
       case 'n-close': closeTable(); return;
       case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
       case 'help': UI.help = true; break;
+      case 'acc': ACC.open = true; ACC.err = ''; break;
+      case 'accclose': ACC.open = false; break;
+      case 'accclose-bg': if (e.target === t) ACC.open = false; else return; break;
+      case 'acctab': ACC.tab = t.dataset.v; ACC.err = ''; break;
+      case 'accgo': accSubmit(t.dataset.v); return;
+      case 'accout': accSignOut(); return;
       case 'closehelp': UI.help = false; break;
       case 'pile': if (!G) return; UI.pile = { pi: UI.pi, k: t.dataset.v === 'grave' ? 'grave' : 'deck' }; UI.sel = null; break;
       case 'closepile': UI.pile = null; break;
@@ -1283,8 +1517,13 @@
   function onChange(e) {
     const t = e.target;
     if (t.id === 'nname') { setName(t.value); return; }
+    if (['dbname', 'dbq', 'accname', 'accpass'].includes(t.id)) return; // kept up to date as you type
     if (t.id === 'speed') { if (isClient()) return; UI.speed = t.value; try { localStorage.setItem('coop-demo-speed', UI.speed); } catch (x) { /* ignore */ } schedule(); }
     if (t.id === 'enc') doCmd({ k: 'senc', v: t.value });
+    if (t.dataset && t.dataset.a === 'sdeck') {
+      const d = PROF.decks.find(x => x.id === t.value);
+      doCmd({ k: 'sdeck', i: +t.dataset.i, id: d ? d.id : '', name: d ? d.name : '', cards: d ? d.cards.slice() : null, ruler: d ? d.ruler : null, coll: isClient() ? ownedColl() : undefined });
+    }
     render();
   }
   // ---------- hover cards ----------
@@ -1465,7 +1704,8 @@
   document.addEventListener('click', onClick);
   { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
   document.addEventListener('change', onChange);
-  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || ''; });
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.accform')) { e.preventDefault(); accSubmit(e.target.closest('.accform').dataset.v); } });
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
   document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-h]'); if (el && !UI.drag && e.target.matches(':focus-visible')) showTip(el); });
@@ -1507,6 +1747,12 @@
     if (isClient()) { if (!ON.link || !ON.link.req(c)) { ON.err = 'Not connected to the host yet.'; render(); } return; }
     runCmd(c, null);
   }
+  // A follower's page sends its collection with its setup choices; the host keeps a checked copy for the run.
+  function takeColl(p, c, from) {
+    if (from == null || !c.coll || typeof c.coll !== 'object') return;
+    const o = {}; for (const [k, n] of Object.entries(c.coll)) { const d = D(k); if (d && !d.token && d.fac && LIMS[d.rar] && Number.isInteger(n) && n > 0) o[k] = Math.min(n, LIMS[d.rar]); }
+    p.coll = o;
+  }
   // May this command act for seat pi? from is null for this page, or the follower's peer.
   function may(pi, from) {
     if (!Number.isInteger(pi) || pi < 0 || pi >= nSeats()) return false;
@@ -1521,15 +1767,21 @@
       case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
       case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
       case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
-      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; break; }
-      case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; break; }
+      case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; p.ruler = RULERS.find(r => r.fac === c.v).id; p.deck = null; p.deckId = ''; p.deckName = ''; takeColl(p, c, from); break; }
+      case 'sruler': { if (S.screen !== 'setup' || !may(c.i, from)) return; const r = RULERS.find(x => x.id === c.v); if (!r || r.fac !== st.players[c.i].faction) return; st.players[c.i].ruler = c.v; takeColl(st.players[c.i], c, from); break; }
+      case 'sdeck': { if (S.screen !== 'setup' || !may(c.i, from)) return; const p = st.players[c.i]; takeColl(p, c, from);
+        if (!c.id || !Array.isArray(c.cards)) { p.deck = null; p.deckId = ''; p.deckName = ''; break; }
+        const cards = c.cards.filter(x => typeof x === 'string' && D(x) && !D(x).token && D(x).fac).slice(0, 60); if (cards.length < 30) return;
+        p.deck = cards; p.deckId = String(c.id).slice(0, 16); p.deckName = nm(c.name) || 'Custom deck';
+        const r = RULERS.find(x => x.id === c.ruler); if (r && r.fac === p.faction) p.ruler = r.id;
+        break; }
       case 'seat': takeSeat(from, c.i); break;
       case 'play': case 'burn': case 'abil': case 'mob': {
         if (!G || S.screen !== 'battle' || G.phase !== 'main' || !may(c.pi, from) || !G.players[c.pi] || !ownK(G.c, c.uid)) return;
         const pi = c.pi, u = c.uid, ch = c.ch || {};
-        if (c.k === 'play') act(() => E.play(G, pi, u, tgtOf(c.t)), pi);
+        if (c.k === 'play') act(() => E.play(G, pi, u, tgtOf(c.t)), pi, true);
         else if (c.k === 'burn') act(() => E.burn(G, pi, u), pi);
-        else if (c.k === 'abil') act(() => E.activate(G, pi, u, tgtOf(c.t)), pi);
+        else if (c.k === 'abil') act(() => E.activate(G, pi, u, tgtOf(c.t)), pi, true, u);
         else act(() => E.mobilise(G, pi, u, ch.act === 'move' ? { act: 'move', lane: ch.lane } : { act: 'atk', tgt: tgtOf(ch.tgt) }), pi);
         return;
       }
