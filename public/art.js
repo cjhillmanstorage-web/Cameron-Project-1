@@ -442,9 +442,12 @@
   const KIND_BG = { unit: 'hills', spell: 'rays', enchant: 'lattice', ruler: 'rays' };
 
   const cache = {};
+  // Pixel-art pictures, built by scripts/pixart into art/<id>.png. A card without one keeps the drawn SVG below.
+  const PIX = new Set(window.PIXART || []), keep = {};
   window.ART = function (id) {
     if (cache[id]) return cache[id];
-    const d = CARDS[id] || {};
+    const d = CARDS[id] || {}, px = PIX.has(id) ? id : PIX.has(d.art) ? d.art : null;
+    if (px) { const src = 'art/' + px + '.png'; (keep[px] = new Image()).src = src; return (cache[id] = `<img class="px" src="${src}" alt="" draggable="false">`); }
     const spec = A[id] || A[d.art] || [d.enemy ? 'EB' : PAL[d.fac] ? d.fac : 'D', KIND_BG[d.type] || 'hills', [['disc', 100, 62, 0.8]]];
     const [pk, bg, parts] = spec, p = PAL[pk], r = rng(hash(id));
     const body = parts.map(([k, x, y, s, rot, o]) => { const b = F[k](p, o || {}); return g(x, y, s, rot, o && o.flip ? `<g transform="scale(-1 1)">${b}</g>` : b); }).join('');
@@ -454,5 +457,5 @@
     try { src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); } catch (e) { src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
     return (cache[id] = `<img src="${src}" alt="" draggable="false" decoding="async">`);
   };
-  window.ART_IDS = Object.keys(A);
+  window.ART_IDS = [...new Set([...PIX, ...Object.keys(A)])];
 }

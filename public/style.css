@@ -508,6 +508,8 @@ svg.arrows path.life{stroke-width:3.5;opacity:1}
 .art,.uart,.rart{display:block;position:relative;overflow:hidden;border-radius:6px;background:#0c0907}
 .art::after,.uart::after,.rart::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 16px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.7)}
 .art img,.uart img,.rart img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;pointer-events:none;user-select:none;-webkit-user-drag:none}
+/* pixel-art pictures are 100x60: scale them up without smoothing */
+img.px{image-rendering:pixelated}
 .card .art{height:84px;margin:0;border-radius:6px 6px 3px 3px}
 .card .art .spd{position:absolute;right:4px;top:4px;z-index:1;box-shadow:0 1px 3px rgba(0,0,0,.7)}
 .card>.spd{align-self:flex-end;margin:16px 0 4px}
