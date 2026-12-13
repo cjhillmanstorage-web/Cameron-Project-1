@@ -8,44 +8,88 @@ Each idea has a fit rating:
 - ★★ good fit: it needs a small new rule.
 - ★ an interesting stretch.
 
+Each idea you've reviewed is marked **Approved**, **Approved with changes** or **Not for now**, with your decision written into the section. The priority table in section 6 lists only the ideas still open, plus the approved ones.
+
+### Decisions so far
+
+| Idea | Section | Decision |
+|---|---|---|
+| Ruler actives with charges | 1.1 | Not for now: signature spells fill this role |
+| Rulers that bend the economy | 1.2 | Approved with changes: only within a run, never outside it |
+| Provisions (deck budget) | 1.3 | Not for now |
+| Position effects | 1.4 | Approved: positional effects only, no rows |
+| Order and Cooldown | 1.5 | Approved: to implement |
+| Intent changes / hidden intents | 2.1 | Approved with changes: changes shown on the card; hidden intents for bosses only |
+| Card upgrades | 2.2 | Not for now; replaced by single-run modifiers from events |
+| Relics | 2.3 | Approved: offered at the start of a run or at events |
+| Exhaust, Retain, Innate | 2.5 | Not for now |
+
 ---
 
 ## 1. Gwent: faction leaders
 
-In Gwent each leader has one **leader ability** with a fixed number of charges, and it can be used at any point in the round. Your rulers currently have an always-on passive plus a signature card. Taking Gwent's leader design adds a second layer: a deliberate, limited active ability that you choose when to use.
+In Gwent each leader has one **leader ability** with a fixed number of charges, which can be used at any point in the round. Your rulers already have an equivalent: an always-on passive plus a **signature spell**, which can be free or cost mana. The ideas below build on that, not on a separate ruler button.
 
-### 1.1 Ruler actives with charges ★★★
+### 1.1 Ruler actives with charges: Not for now
 **Gwent:** the leader is a card you play once, or 2–4 times with charges. It is the deck's identity and a moment the player times.
 
-**For you:** give every ruler a small active ability, for example "Command (2 charges per battle)", that you use from the ruler pentagon in the middle row. It would cost no mana and go through the Queue like an ability. The passive stays as the ruler's steady effect, and the active becomes their *moment*. The pentagon is already a button-sized element, and the charges could show as pips around it.
+**Decision:** no separate ruler active. **The signature spell is the ruler's active.** Where a ruler should have more than one "charge", the ruler provides **several copies of their signature spell**, with a limit such as *"Play only once per round"* so the copies can't all be used together. The cost lever is the same: a signature spell can be free (a pure charge) or cost mana (a repeatable power).
 
-Examples in each faction's voice:
-- **Lord Minsabre (D):** *Raise Shields* (1 charge): friendly Guard units get Shielded 2.
-- **King Luthric II (D):** *Royal Pardon* (2 charges): remove all damage from one friendly unit. Purity: it also gets +1 Def this battle.
-- **An Archaviosa ruler:** *Recall the Lesson* (1 charge): return the last spell you cast this round from the Graveyard to your hand. It costs 1 more.
-- **An Idavale ruler:** *Rally* (2 charges): each friendly unit with Company 2 or more gets Empowered 1.
-- **A Lómen ruler:** *Foresight* (1 charge): look at the next 2 enemy intents that will be revealed and push one to the bottom of the foe's deck.
-- **A West Reaches ruler:** *Harvest* (charges = units destroyed this battle ÷ 3): raise a Risen 1/1 Husk.
+Examples of how charges are expressed through signature spells:
+- **King Luthric II (D):** starts with 2 copies of *Royal Pardon* (0 mana; play only once per round): remove all damage from one friendly unit. Purity: it also gets +1 Def this battle.
+- **An Idavale ruler:** 3 copies of *Rally* (1 mana; play only once per round): each friendly unit with Company 2 or more gets Empowered 1.
+- **A Lómen ruler:** 1 copy of *Foresight* (0 mana): look at the next 2 enemy intents that will be revealed and push one to the bottom of the foe's deck.
 
-### 1.2 Leaders that bend the economy ★★
-Several Gwent leaders do not affect the board at all. They change the resources instead: extra mulligans, extra provisions (deckbuilding budget), or redrawing a card. In a roguelike that is very strong design:
-- A ruler who gives **+1 card choice at rest sites**, or an extra card in packs.
-- A ruler whose deck limit is 25 instead of 30. A small deck means you draw your best cards more often.
-- A ruler who **starts each battle with 1 extra mana crystal but 1 fewer card**.
+Needed in the engine: a *copies* count on the ruler's signature, and a **"once per round"** clause that cards check (it could also be used on ordinary cards).
 
-These make choosing a ruler a strategic decision for the whole run, not only a matter of battle tactics.
+### 1.2 Rulers that bend the economy: Approved with changes
+Several Gwent leaders don't affect the board at all. They change the resources instead: extra mulligans, a bigger deckbuilding budget, or redrawing a card.
 
-### 1.3 Provisions (deckbuilding budget) ★★
-In Gwent every card has a provision cost, and your leader sets the deck's total budget. Your deckbuilder already has copy limits by rarity (3/2/1). A provision cap, where each ruler sets the budget, would let a "go-wide" ruler (Idavale) run many cheap cards while a "big Dragon" ruler runs fewer, stronger cards. This works especially well for constructed play from the new main-menu deckbuilder.
+**Decision:** a ruler may change the economy **only within a run or a battle**. It must never change rewards that last beyond the run, such as extra pack cards, extra unlocks or more collection progress. What a ruler *can* do:
 
-### 1.4 Row and position effects ★★★
-Gwent's board is all about rows and adjacency, with keywords such as **"adjacent units"**, **Formation** and **Order (zeal)**. You already have Company, which counts the lanes beside a unit, so you can push this further:
-- **Flank X:** a bonus when the unit is in an end lane (lane 1 or 7). It gives the edges of the board a purpose.
-- **Vanguard:** if no friendly unit is to its left, it gets the bonus. Your board already reads left to right, as in "the leftmost empty space (←)".
+- **Change deckbuilding requirements.** Examples:
+  - A deck size of 25 instead of 30, so you draw your best cards more often.
+  - Allowing 4 copies of commons.
+  - Requiring that every unit is a Knight.
+- **Grant access to a specific package or to cards outside any faction.** Examples:
+  - *The Barbitos' Licence:* this ruler's deck may include Sanctioned spells from Archaviosa.
+  - A ruler who can include a small neutral "Mercenary" package that no faction owns.
+- **Give in-battle benefits with drawbacks.** Examples:
+  - Start each battle with 1 extra mana crystal but 1 fewer card.
+  - A mulligan of up to 2 extra cards, but your first draw is skipped.
+  - +1 card choice when picking cards at a rest site. This is allowed because it only shapes the run's deck.
+
+These make choosing a ruler a strategic decision for the whole run without affecting long-term progress.
+
+### 1.3 Provisions (deckbuilding budget): Not for now
+Gwent's per-card provision budget was considered and rejected. The copy limits by rarity (3/2/1) remain the only deckbuilding budget.
+
+### 1.4 Position effects: Approved (no rows)
+**Decision:** **no rows**; they add too much complexity, certainly for now. The board stays one line of lanes on each side. **Positional effects** within that line are approved. You already have Company, which counts the lanes beside a unit; new effects in the same spirit:
+- **Flank:** a bonus while the unit is in an end lane (lane 1 or 7). It gives the edges of the board a purpose.
+- **Vanguard:** a bonus while no friendly unit is to its left. Your board already reads left to right, as in "the leftmost empty space (←)".
 - **Bonded:** two copies of a unit in adjacent lanes both get +1/+1. Gwent's Bond suits Idavale's "small, brave, together" theme.
+- **Alone:** a bonus while neither adjacent lane has a friendly unit. It's the opposite of Company, for West Reaches monsters or Lómen hermits.
+- **Opposed:** a bonus while an enemy unit is directly opposite. It rewards Mobilising into position.
 
-### 1.5 Order and Cooldown ★★★
-Gwent's **Order** is an ability a unit can use once it is on the board, and **Cooldown** means it can be used again after N turns. You already have unit abilities (Transform) and an `abil` command. A general format such as `Order (cooldown 2): deal 1 damage to the opposite unit` would give boards more decisions each round without adding cards. Showing the cooldown as a number on the unit costs very little.
+The keyword budget still applies (see the cautions in section 6). Prefer templated text such as *"Flank: +2 Atk"* over a separate keyword per bonus.
+
+### 1.5 Order and Cooldown: Approved, to implement
+Gwent's **Order** is an ability a unit can use once it is on the Board, and **Cooldown** means it can be used again after N rounds.
+
+**Decision:** both will be added. Proposed rules for The Dragon Tower:
+- **Order (cost): effect.** An activated ability on a unit, used through the same `abil` command as Transform. It may cost mana or be free. A unit can use each Order **once per round**. Using an Order does *not* use up the unit's Mobilise.
+- **Cooldown N.** After an Order is used, it can't be used again for N rounds. The unit shows a small countdown badge (for example, ⟳2), which ticks down at the start of each round. An Order without a cooldown is limited only by the once-per-round rule.
+- **Charge interaction.** Units can't use an Order in the round they enter unless they have Charge, the same rule as attacking. This keeps "play and immediately activate" from becoming too strong.
+- **Queue.** Orders follow the new fast path: they resolve immediately unless something is already resolving, in which case they go into the Queue like any ability.
+- **Enemies.** Enemy units can have Orders as intents ("Order: …"), so the shared wording teaches both sides.
+
+Example cards:
+- **Royal Bannerman (D)**, 2-mana 1/3: *Order (Cooldown 2): a friendly unit in an adjacent lane gets Shielded 2.*
+- **Spire Lecturer (A)**, 3-mana 2/3: *Order (1): the next spell you cast this round costs 2 less.*
+- **Burrow Scout (I)**, 1-mana 1/1: *Order: move this to an adjacent empty space.* (once per round, no cooldown)
+- **Oracle of the Fen (L)**, 3-mana 1/4: *Order (Cooldown 3): cancel the revealed enemy intent with the lowest threat cost.*
+- **Gravecaller (W)**, 4-mana 2/4: *Order (2, Cooldown 1): raise a Risen 1/1 Husk into an adjacent empty space.*
 
 ### 1.6 Leader-specific Gwent ideas that suit your factions
 - **Northern Realms / Royal Inspiration → Drakengarde:** the leader **boosts** a unit, and "boosted" units have their own payoffs. Your Purity and Guard themes could use an "Inspired" status that other Drakengarde cards check.
@@ -59,24 +103,34 @@ Gwent's **Order** is an ability a unit can use once it is on the board, and **Co
 
 ## 2. Slay the Spire: run structure and card design
 
-### 2.1 Intents ★★★ (already yours, and you can push it further)
-Spire's best-known idea, enemies showing their next action, is already the heart of your game. Some further twists from Spire:
-- **Intent changes when you act:** some Spire enemies switch intent if you block, or when their HP drops past a threshold. An enemy unit could have *Enrage: when damaged, its next intent becomes an attack.*
-- **Unknown intents ("?")**: a few elite cards show an intent as hidden until they resolve. Lómen's oracles become the counter: *reveal hidden intents.*
+### 2.1 Intents: Approved with changes
+Spire's best-known idea, enemies showing their next action, is already the heart of your game. Further twists from Spire:
+- **Intent changes when you act:** some Spire enemies switch intent if you block, or when their HP drops past a threshold. **Decision:** approved, but **every change must be stated clearly on the enemy card**, so the player can always see what will trigger it and what it changes to. Example: *Enrage: when damaged, its next intent becomes "Attack the lane opposite for 4".* No hidden switching.
+- **Unknown intents ("?"):** an intent is hidden until it resolves. **Decision:** **bosses only**. That keeps the normal enemies fully readable, and makes boss fights feel different. Lómen's oracles become the counter: *reveal a hidden intent*. Only bosses have hidden intents, so this is a narrow but satisfying counter.
 
-### 2.2 Upgrades at rest sites ★★★
-Spire's rest sites offer a choice: **rest (heal) or smith (upgrade a card)**. Your rest sites already have deck editing. Add **upgrading**: each card has a `+` version (cost −1, +1 Atk, or one more keyword). It is a cheap way to deepen the run, and it gives each rest site a real dilemma between upgrading, healing the party's life, and adding or removing cards.
+### 2.2 Card upgrades: Not for now. Use single-run modifiers from events
+Spire's rest sites let you upgrade a card to a `+` version. **Decision:** there will be **no upgraded versions of cards**. Instead, **events** can apply **single-run modifiers** to individual cards in your deck. A modifier lasts until the run ends and is never saved to the collection. Examples:
+- *Blessed by the Spire:* this card costs 1 less this run.
+- *Battle-scarred:* this unit has +1 Atk and Wither this run.
+- *Etched Rune:* this spell also gives Shielded 1 to a friendly unit.
+- *Cursed Edge:* +2 Atk, but your life loses 1 when you play it (a West Reaches style trade).
 
-### 2.3 Relics ★★★
-Relics are permanent passives you collect during a run. You could reuse the ruler passive system: **Relics are mini-passives**, such as *Signet of the Spire: your first spell each battle costs 0* or *Mouse-Skull Charm: Undying units return as 1/2*. They come from elites and bosses. Relics are the main reason each Spire run feels different, so this is probably the most valuable single idea in this document.
+Modifiers should show on the card as a small tag (the card faces already support a tag line). Events can offer them as choices, sometimes with a cost: "lose 3 party life to give a card *Blessed*".
+
+### 2.3 Relics: Approved
+Relics are permanent passives you collect during a run. You could reuse the ruler passive system: **Relics are mini-passives**, such as *Signet of the Spire: your first spell each battle costs 0* or *Mouse-Skull Charm: Undying units return as 1/2*.
+
+**Decision:** relics are offered at two points:
+- **At the start of a run:** choose 1 of 3 starting relics. This works alongside choosing a ruler: the ruler sets the deck's identity and the relic adds a twist.
+- **At events:** as a reward, or as a trade (for example, "take the *Lich's Phylactery* and lose 5 party life").
+
+Relics last for the run only. They are never added to the collection, so they follow the same rule as section 1.2.
 
 ### 2.4 Status and curse cards ★★
 Spire enemies shuffle **Wounds, Burns and Dazed** into your deck. Your enemies could do the same: *Shackle: when drawn, costs 1 to discard; unplayable.* The West Reaches could deliberately use curses ("Forbidden" cards with a drawback) for power.
 
-### 2.5 Exhaust, Retain and Innate ★★★
-- **Exhaust** is close to your Ethereal.
-- **Retain:** a card stays in hand at the end of the round, if hands are discarded. Otherwise use *Linger: costs 1 less for each round it stays in your hand.*
-- **Innate:** the card always starts in your opening hand. This is great for signature cards and for making a deck feel consistent.
+### 2.5 Exhaust, Retain and Innate: Not for now
+Not needed at this time. Ethereal already covers Exhaust.
 
 ### 2.6 Strength scaling and powers ★★
 Spire "Powers" are cards that set a permanent effect for the battle. Your enchants cover lane-based effects, so add **Edicts**: global enchants that last the whole battle, sitting in the middle row next to the ruler. Drakengarde's Sanctioned decrees fit them naturally.
@@ -107,11 +161,11 @@ You already have their equivalents: Shielded, Guard, Lurk and Charge. Hearthston
 A card that sets a goal (*cast 6 spells*) with a big reward. It suits a roguelike if quests carry over between battles: *Questline: destroy 10 units across the run; reward: a Rare.*
 
 ### 3.6 Hero Powers ★★★
-This is the same idea as Gwent leader abilities (see section 1.1), but **repeatable for mana**: *2 mana, once per round: …*. One possible model: the ruler pentagon has an active ability with charges from Gwent, *or* a repeatable 2-mana power from Hearthstone. Choose one, and test which suits your mana curve better.
+This is the same idea as Gwent leader abilities, but **repeatable for mana**: *2 mana, once per round: …*. Per the decision in section 1.1, this is covered by the signature spell: a ruler with several copies of a mana-costing signature that you can "play only once per round" works like a Hero Power without a separate button.
 
 ### 3.7 Dormant and Forge ★
 - **Dormant:** a unit wakes after N rounds. It fits Lómen's forest.
-- **Forge:** spend mana while the card is in hand to upgrade it. This is an in-battle version of Spire upgrades.
+- **Forge:** spend mana while the card is in hand to improve it for this battle. It is compatible with the "no upgraded versions" decision in section 2.2 because it lasts for one battle only.
 
 ---
 
@@ -126,9 +180,9 @@ Mythgard's lane enchantments are basically your space enchants. Mythgard also ha
 In Mythgard you **burn** cards to generate mana or gems of a colour. You already have `E.burn`. Your **schools of magic** (Sanctioned, Folk, Forbidden) could become a colour layer: *requires Forbidden* means you must have burned a Forbidden card. That gives burning a real decision about *which* card to burn.
 
 ### 4.3 Paths and Powers ★★★
-Before a Mythgard game you choose a **Path** (a passive rule, like a mini relic) and a **Power** (a repeatable active ability). That works like your ruler plus an active. A strong option for your **main-menu deckbuilder**: choose a *ruler* and also a **Path**, such as:
+Before a Mythgard game you choose a **Path** (a passive rule, like a mini relic) and a **Power** (a repeatable active ability). That works like your ruler plus a signature spell, and it overlaps with the starting relic choice in section 2.3. One of the two systems is probably enough. A strong option for your **main-menu deckbuilder**: choose a *ruler* and also a **Path**, such as:
 - *Path of the Vigil:* +3 party life per battle.
-- *Path of the Hoard:* +1 pack card after each elite.
+- *Path of the Hoard:* +1 card choice after each elite (run deck only; nothing added to the collection, per section 1.2).
 - *Path of Ash:* your Risen units get +1 Atk.
 
 ### 4.4 Movement keywords ★★★
@@ -170,18 +224,29 @@ A Saga enchantment unfolds a chapter each round (I, II, III). It fits a lane enc
 
 ## 6. Cross-game patterns: what to prioritise
 
+**Approved, to build:**
+
+| Order | Mechanic | Source | Notes |
+|---|---|---|---|
+| 1 | Order + Cooldown | Gwent | Approved; rules in section 1.5 |
+| 2 | Relics (start of run, events) | Slay the Spire | Approved; run-only, section 2.3 |
+| 3 | Positional effects (Flank, Vanguard, Bonded, Alone, Opposed) | Gwent | Approved; no rows, section 1.4 |
+| 4 | Single-run card modifiers from events | Spire, adapted | Replaces upgrades, section 2.2 |
+| 5 | Ruler deckbuilding rules and packages | Gwent leaders | Run-only economy, section 1.2 |
+| 6 | Signature spells with copies / once per round | Gwent leaders, adapted | Replaces ruler actives, section 1.1 |
+| 7 | Visible intent changes; hidden intents for bosses | Slay the Spire | Section 2.1 |
+
+**Still open, in suggested priority:**
+
 | Priority | Mechanic | Source | Why it fits |
 |---|---|---|---|
-| 1 | Relics (run-wide passives) | Slay the Spire | Builds on the ruler passive system; the biggest boost to replayability |
-| 2 | Ruler actives (charges) | Gwent leaders | The pentagon already exists; gives each ruler a timed moment |
-| 3 | Card upgrades at rest sites | Slay the Spire | Deepens the rest site and the deckbuilder you just built |
-| 4 | Discover | Hearthstone | Fits the packs and choice UI; makes decks flexible |
-| 5 | Last Words / Slay / Combo | HS / Mythgard | Fills the trigger vocabulary: death, kill, chaining |
-| 6 | Push/Pull enemy units | Mythgard / Gwent | Makes lanes a tactical puzzle; a Lómen identity |
-| 7 | Paths (choose at deckbuild) | Mythgard | A strategic choice for the whole run in the main menu |
-| 8 | Flashback / Adventure | MTGA | Graveyard value for the West Reaches; a two-for-one for Idavale |
-| 9 | Order + Cooldown | Gwent | Repeatable unit decisions without more cards |
-| 10 | Sagas / Edicts | MTGA / Spire Powers | Story-rich enchants with a timer |
+| 1 | Discover | Hearthstone | Fits the packs and choice UI; makes decks flexible |
+| 2 | Last Words / Slay / Combo | HS / Mythgard | Fills the trigger vocabulary: death, kill, chaining |
+| 3 | Push/Pull enemy units | Mythgard / Gwent | Makes lanes a tactical puzzle; a Lómen identity |
+| 4 | Branching map | Slay the Spire | Risk vs safety; a natural place to offer relics |
+| 5 | Flashback / Adventure | MTGA | Graveyard value for the West Reaches; a two-for-one for Idavale |
+| 6 | Sagas / Edicts | MTGA / Spire Powers | Story-rich enchants with a timer |
+| 7 | Paths (choose at deckbuild) | Mythgard | Overlaps with starting relics; choose one system |
 
 ### Fitting each faction
 
@@ -189,7 +254,7 @@ A Saga enchantment unfolds a chapter each round (I, II, III). It fits a lane enc
   - Inspired/boost synergy (Gwent NR).
   - Slay on Dragons (Mythgard).
   - Edicts as Sanctioned decrees (Spire Powers).
-  - Ruler active: *Raise Shields*.
+  - Orders on Royal Guard units (e.g. *Royal Bannerman*).
 - **Archaviosa:**
   - Combo (HS).
   - Spell Power (HS).
@@ -216,6 +281,6 @@ A Saga enchantment unfolds a chapter each round (I, II, III). It fits a lane enc
 ### Design cautions
 
 - **Keyword budget.** You already have about 20 keywords. Prefer *templated text* ("Last Words: …") over a new keyword each time. Add a keyword only when at least 6 cards will use it.
-- **The Queue.** Abilities with charges and Orders should go through the Queue only when something is already resolving, which matches the new fast path. Otherwise active abilities will feel slow.
-- **Co-op.** Ruler actives and Relics should state clearly whether they affect "you" or "the party". Monarch-style shared tokens are a good way to make co-op feel connected.
-- **Readability.** Mythgard and MTGA sometimes overload cards with text. Your card faces fit about 2–3 lines, so mechanics like Modal or Sagas need a compact template.
+- **The Queue.** Orders and signature spells should go through the Queue only when something is already resolving, which matches the new fast path. Otherwise active abilities will feel slow.
+- **Co-op.** Signature spells, relics and run modifiers should state clearly whether they affect "you" or "the party". Monarch-style shared tokens are a good way to make co-op feel connected.
+- **Readability.** Mythgard and MTGA sometimes overload cards with text. Your card faces fit about 2–3 lines, so mechanics like Modal or Sagas need a compact template. The same goes for enemy intent changes (section 2.1): they must fit on the card.
