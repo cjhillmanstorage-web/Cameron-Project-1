@@ -117,6 +117,9 @@
     brace: { ...LEGW, sb: [-3, -22.4], eb: [-1, -17.6], wb: [2.6, -18.4], sf: [3.5, -22.4], ef: [6.4, -20], wf: [8.6, -21.8], neck: [.4, -24.2], head: [.8, -29], af: .9, two: 1 },
     cast: { ...LEGW, sb: [-3.2, -22.6], eb: [-5, -18], wb: [-5.4, -13.6], sf: [3.4, -22.6], ef: [7, -24.4], wf: [10, -26.8], neck: [.4, -24.4], head: [.8, -29.2], af: .5, ab: 0 },
     cast2: { ...LEGW, sb: [-3.2, -22.6], eb: [-6.4, -25.6], wb: [-6.4, -31], sf: [3.4, -22.6], ef: [7.4, -25.4], wf: [9.6, -30.6], neck: [.4, -24.4], head: [.8, -29.6], af: .3, ab: -.3 },
+    command: { ...LEGW, sb: [-3, -22.4], eb: [-5.8, -19.4], wb: [-7.4, -16.6], sf: [3.5, -22.6], ef: [7.6, -24.8], wf: [11.4, -27.2], neck: [.6, -24.4], head: [1, -29.2], af: 1.05, ab: .5 },
+    hero: { ...LEGW, sb: [-3.2, -22.6], eb: [-6.8, -21], wb: [-9.4, -19.2], sf: [3.3, -22.8], ef: [5.4, -28.4], wf: [6.4, -34], neck: [.4, -24.4], head: [.8, -29.4], af: .12, ab: -.5 },
+    summon: { ...LEGW, sb: [-3.2, -22.6], eb: [-7.8, -26.2], wb: [-10.8, -30.4], sf: [3.4, -22.6], ef: [8.2, -26.2], wf: [11.4, -30.6], neck: [.4, -24.4], head: [.8, -29.6], af: .6, ab: -.6 },
     raise: { sf: [3.2, -22.8], ef: [4.8, -28.2], wf: [5.6, -33.6], af: .05 },
     draw: { hb: [-2, -12.8], kb: [-3.6, -6.4], fb: [-5.2, 0], hf: [1.8, -12.8], kf: [3.6, -6.8], ff: [4.6, 0], sb: [-2.6, -22.6], eb: [-6, -23.4], wb: [.8, -25.4], sf: [3.6, -22.6], ef: [7.2, -23.8], wf: [10.6, -24.4], neck: [.4, -24.4], head: [.8, -29], bow: 1 },
     aim: { ...LEGW, sb: [-3, -22.6], eb: [1, -18.8], wb: [5, -20.6], sf: [3.4, -22.6], ef: [6.6, -19.6], wf: [9.4, -21.2], neck: [.6, -24.4], head: [1, -28.9], af: 1.5708 },
@@ -169,7 +172,13 @@
 
     // behind everything: wings, cape, tail
     if (o.wings) wingsBack(c, J, o.wings);
-    if (o.cape) { const cp = o.cape, t = o.pose === 'run' ? -9 : -6.5; P(c, `M${J.sb[0] - .6} ${J.sb[1] - .4} L${J.sf[0] + .2} ${J.sf[1] - .6} C${J.sf[0] - 1} ${J.hf[1]} ${J.hb[0] + 1} ${-3} ${J.hb[0] + 2} ${-1} L${J.hb[0] + t} ${-.6} C${J.hb[0] + t + 1} ${-8} ${J.sb[0] - 3} ${-16} ${J.sb[0] - .6} ${J.sb[1] - .4} Z`, LG(c, J.hb[0] + t, 0, J.sf[0], 0, sh(cp, -.4), cp, sh(cp, .1))); if (o.capeIn) P(c, `M${J.hb[0] + t} ${-.6} L${J.hb[0] + t + 2.2} ${-.6} C${J.hb[0] + t + 2} ${-8} ${J.sb[0] - 1} ${-15} ${J.sb[0] + .4} ${J.sb[1]} C${J.sb[0] - 2.6} ${-15} ${J.hb[0] + t + 1} ${-8} ${J.hb[0] + t} ${-.6} Z`, o.capeIn); }
+    if (o.cape && o.capeWind) { const cp = o.cape, k = o.capeWind, x0 = J.sb[0] - .6, y0 = J.sb[1] - .4, hb = J.hb[0];
+      const path = `M${x0} ${y0} C${x0 - 4 * k} ${y0 - 3} ${x0 - 8 * k} ${y0 + 1} ${x0 - 12 * k} ${y0 - 1} C${x0 - 15 * k} ${y0 - 2.4} ${x0 - 17 * k} ${y0 + .4} ${x0 - 20 * k} ${y0 + 1.6} C${x0 - 18 * k} ${y0 + 5} ${x0 - 17 * k} ${y0 + 8} ${x0 - 14 * k} ${y0 + 11} C${x0 - 11 * k} ${y0 + 13} ${x0 - 8 * k} ${y0 + 11} ${x0 - 5 * k} ${y0 + 15} C${x0 - 3 * k} ${y0 + 17} ${hb - 1} ${-5} ${hb + 1} ${-4} L${J.sf[0] + .2} ${J.sf[1] - .6} Z`;
+      P(c, path, LG(c, x0 - 20 * k, y0, x0, y0 + 6, sh(cp, -.45), sh(cp, -.1), cp, sh(cp, .15)));
+      if (o.capeIn) P(c, `M${x0 - 20 * k} ${y0 + 1.6} C${x0 - 18 * k} ${y0 + 5} ${x0 - 17 * k} ${y0 + 8} ${x0 - 14 * k} ${y0 + 11} C${x0 - 11 * k} ${y0 + 13} ${x0 - 8 * k} ${y0 + 11} ${x0 - 5 * k} ${y0 + 15} L${x0 - 6 * k} ${y0 + 12.6} C${x0 - 9 * k} ${y0 + 9.6} ${x0 - 12 * k} ${y0 + 10.4} ${x0 - 14.6 * k} ${y0 + 8.6} C${x0 - 16.6 * k} ${y0 + 6} ${x0 - 17.6 * k} ${y0 + 4} ${x0 - 20 * k} ${y0 + 1.6} Z`, sh(o.capeIn, -.1));
+      for (const [ex, ey] of [[-12, 2], [-16, 6], [-9, 10]]) SK(c, `M${x0 - .6} ${y0 + 1.4} Q${x0 + ex * k * .5} ${y0 + ey * .4} ${x0 + ex * k} ${y0 + ey}`, sh(cp, -.4), .45);
+    }
+    else if (o.cape) { const cp = o.cape, t = o.pose === 'run' ? -9 : -6.5; P(c, `M${J.sb[0] - .6} ${J.sb[1] - .4} L${J.sf[0] + .2} ${J.sf[1] - .6} C${J.sf[0] - 1} ${J.hf[1]} ${J.hb[0] + 1} ${-3} ${J.hb[0] + 2} ${-1} L${J.hb[0] + t} ${-.6} C${J.hb[0] + t + 1} ${-8} ${J.sb[0] - 3} ${-16} ${J.sb[0] - .6} ${J.sb[1] - .4} Z`, LG(c, J.hb[0] + t, 0, J.sf[0], 0, sh(cp, -.4), cp, sh(cp, .1))); if (o.capeIn) P(c, `M${J.hb[0] + t} ${-.6} L${J.hb[0] + t + 2.2} ${-.6} C${J.hb[0] + t + 2} ${-8} ${J.sb[0] - 1} ${-15} ${J.sb[0] + .4} ${J.sb[1]} C${J.sb[0] - 2.6} ${-15} ${J.hb[0] + t + 1} ${-8} ${J.hb[0] + t} ${-.6} Z`, o.capeIn); }
     const tail = o.tail !== undefined ? o.tail : race.tail;
     if (tail === 'thin') SK(c, `M${J.hb[0]} ${J.hb[1] + 1} C${J.hb[0] - 6} ${J.hb[1] + 4} ${J.hb[0] - 9} ${J.hb[1] - 2} ${J.hb[0] - 8} ${J.hb[1] - 6}`, o.tailc || '#e0a8a0', .7);
     if (tail === 'bush') P(c, `M${J.hb[0]} ${J.hb[1]} C${J.hb[0] - 5} ${J.hb[1] + 3} ${J.hb[0] - 10} ${J.hb[1] + 1} ${J.hb[0] - 11} ${J.hb[1] - 4} C${J.hb[0] - 9} ${J.hb[1] - 2.6} ${J.hb[0] - 6} ${J.hb[1] - 2} ${J.hb[0] + 1} ${J.hb[1] - 2} Z`, LG(c, J.hb[0] - 11, 0, J.hb[0], 0, '#f2ece0', '#f2ece0', fur, fur));
@@ -280,6 +289,9 @@
     if (!an || race.animal === 'bug') R(c, J.neck[0] - 1.1, J.neck[1] - 1.6, 2.2, 2.6, sh(skin, -.25));
     // hair behind
     if (hair && !fullHelm && (o.hairStyle === 'long' || o.hairStyle === 'wild' || o.hairStyle === 'braid')) { const hc = hair; if (o.hairStyle === 'wild') P(c, `M${hx - r - 1} ${hy - 1} C${hx - r - 3} ${hy + 4} ${hx - r - 1} ${hy + 8} ${hx - 2} ${hy + 9} C${hx - 1} ${hy + 6} ${hx + 1} ${hy + 4} ${hx + r - 1} ${hy - 2} Z`, sh(hc, -.15)); else P(c, `M${hx - r + .2} ${hy - 2} C${hx - r - 1.2} ${hy + 3} ${hx - r - .4} ${hy + 7.6} ${hx - r + 1.6} ${hy + 9.4} L${hx + .6} ${hy + 8.6} C${hx + .2} ${hy + 5} ${hx + 1} ${hy + 3} ${hx + 1.4} ${hy} Z`, LG(c, hx - r, 0, hx + 1, 0, sh(hc, -.3), hc)); }
+    if (hair && !fullHelm && o.hairWind) { const k = o.hairWind, hc = hair, top = o.hairStyle === 'ponytail' ? hy - r + .6 : hy - 2.4;
+      P(c, `M${hx - r + 1.4} ${top - 1} C${hx - r - 3 * k} ${top - 2.6} ${hx - r - 6 * k} ${top + 1} ${hx - r - 10 * k} ${top - .6} C${hx - r - 8.4 * k} ${top + 2} ${hx - r - 11 * k} ${top + 3.4} ${hx - r - 14 * k} ${top + 3.6} C${hx - r - 10 * k} ${top + 5.6} ${hx - r - 6 * k} ${top + 4} ${hx - r - 3 * k} ${top + 6.6} C${hx - r - 1.4} ${top + 7.6} ${hx - r + .4} ${hy + 4} ${hx - 1} ${hy + 3} Z`, LG(c, hx - r - 14 * k, 0, hx, 0, sh(hc, -.35), sh(hc, -.1), hc));
+      SK(c, `M${hx - r} ${top + 1} C${hx - r - 4 * k} ${top} ${hx - r - 7 * k} ${top + 3} ${hx - r - 11 * k} ${top + 2.4}`, sh(hc, .3), .4); }
     if (o.hood) { const hc = o.hood; P(c, `M${hx - r - 1.6} ${hy + 4.4} C${hx - r - 2.6} ${hy - 3} ${hx - 2} ${hy - r - 2.6} ${hx + 1} ${hy - r - 1.8} C${hx + r + 1.6} ${hy - r - 1} ${hx + r + 2} ${hy} ${hx + r + 1.2} ${hy + 4} Z`, LG(c, hx - r, 0, hx + r, 0, sh(hc, -.3), hc, sh(hc, .2))); }
 
     if (an) animalHead(c, hx, hy, r, race.animal, fur, o, race);
@@ -294,6 +306,7 @@
           if (race.nose === 'hag') P(c, `M${hx + 3.2} ${hy} L${hx + 6.6} ${hy + 2.6} L${hx + 3.4} ${hy + 2.2} Z`, sh(skin, -.12));
           else R(c, hx + 3.6, hy + .8, .8, .9, sh(skin, -.22));
           if (o.mouth) R(c, hx + 1.4, hy + 2.4, 1.8, .5, o.mouth);
+          if (o.fem) { R(c, hx + 1.2, hy + 2.3, 2.1, .7, o.mouth || '#b8485a'); if (!o.glowEyes) { R(c, hx + 3.5, hy - 1.4, 1, .5, eye); R(c, hx + .1, hy - 1.4, .8, .5, eye); } }
           if (race.tusks) { R(c, hx + 1, hy + 2, .6, 1.4, M.bone); R(c, hx + 3, hy + 2, .6, 1.4, M.bone); }
         }
         if (race.ears === 'elf' && !fullHelm) P(c, `M${hx - 1} ${hy - .4} L${hx - 5.4} ${hy - 3.8} L${hx - .6} ${hy + 1.6} Z`, sh(skin, -.05));
@@ -306,6 +319,8 @@
         if (st !== 'bald') P(c, `M${hx - r - .3} ${hy + (st === 'short' ? .4 : 1.4)} C${hx - r - .4} ${hy - r - 1} ${hx + r + .6} ${hy - r - 1.6} ${hx + r + .4} ${hy - 1.4} L${hx + 2.6} ${hy - 2.8} L${hx + .6} ${hy - 1.4} L${hx - 1.2} ${hy - 2.2} C${hx - 2} ${hy - .8} ${hx - 2.4} ${hy + .6} ${hx - 2.2} ${hy + 2.4} Z`, LG(c, hx - r, 0, hx + r, 0, sh(hc, -.3), hc, sh(hc, .25)));
         if (st === 'bun') E(c, hx - r + .4, hy - r + .6, 2, 2, sh(hc, -.1));
         if (st === 'ponytail') P(c, `M${hx - r + .8} ${hy - 2} C${hx - r - 3} ${hy - 1} ${hx - r - 3} ${hy + 5} ${hx - r - 1} ${hy + 7} C${hx - r - 1} ${hy + 4} ${hx - r} ${hy + 1} ${hx - r + 2} ${hy} Z`, sh(hc, -.1));
+        // a long lock falling past the cheek to the shoulder
+        if (o.fem && st !== 'short') P(c, `M${hx - 2.6} ${hy - 1} C${hx - 3.2} ${hy + 3.4} ${hx - 2.8} ${hy + 6.6} ${hx - 1.2} ${hy + 8.4} L${hx + .4} ${hy + 7.8} C${hx - .9} ${hy + 6} ${hx - 1.2} ${hy + 3} ${hx - .6} ${hy + .2} Z`, LG(c, hx - 3, 0, hx, 0, sh(hc, -.15), sh(hc, .2)));
       }
       if (o.beard) P(c, `M${hx - 1.4} ${hy + 1.2} C${hx - 1} ${hy + 6} ${hx + 2} ${hy + (o.beardLong ? 9 : 6.6)} ${hx + 3.4} ${hy + (o.beardLong ? 9.4 : 6.4)} C${hx + 4.6} ${hy + 4} ${hx + 4.4} ${hy + 2} ${hx + 4.2} ${hy + 1.4} L${hx + 2.6} ${hy + 2.6} L${hx + .6} ${hy + 1.6} Z`, LG(c, hx, 0, hx + 4, 0, sh(o.beard, -.2), o.beard));
       if (race.horns || o.horns) { const hcol = o.hornc || '#3a2a2a'; P(c, `M${hx - 1.6} ${hy - r + 1} C${hx - 3} ${hy - r - 1.4} ${hx - 4.6} ${hy - r - 2.6} ${hx - 6.4} ${hy - r - 2.2} C${hx - 4.6} ${hy - r - 1} ${hx - 3.4} ${hy - r + .6} ${hx - 2.6} ${hy - r + 2} Z`, hcol); P(c, `M${hx + 1.4} ${hy - r + .8} C${hx + 1.2} ${hy - r - 1.6} ${hx + .4} ${hy - r - 3.2} ${hx - 1} ${hy - r - 3.8} C${hx} ${hy - r - 2} ${hx + .2} ${hy - r} ${hx + .2} ${hy - r + 1.4} Z`, sh(hcol, .25)); }

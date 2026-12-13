@@ -472,10 +472,10 @@
   // ---------- scene builder ----------
   // spec: { bg, v, ch:[fn], back:[fn] (mid layer, drawn after the biome), front:[fn] (char layer, last), fx:[], fxb:[], lt, focus, shadows:[[x,y,rx]] }
   PX.scene = function (id, spec) {
-    const bio = BIO[spec.bg](spec.v || {}), lt = spec.lt || bio.lt, shc = spec.shc || bio.sh || '#100810';
+    const bio = typeof spec.bg === 'object' ? spec.bg : BIO[spec.bg](spec.v || {}), lt = spec.lt || bio.lt, shc = spec.shc || bio.sh || '#100810';
     const s0 = PX.hash(id);
     return {
-      seed: s0 % 100000, focus: spec.focus || [50, 30], tidy: spec.tidy,
+      seed: s0 % 100000, focus: spec.focus || [50, 30], tidy: spec.tidy, aura: spec.aura, rim: spec.rim, vig: spec.vig,
       far(c) { bio.far(c); if (spec.far) spec.far(c); },
       mid(c) { bio.mid(c); const shs = spec.shadows || (spec.ch || []).map(f => f.sh).filter(Boolean); for (const [x, y, rx] of shs) if (rx) E(c, x, y, rx, rx * .22, rgba(shc, .45)); for (const f of spec.back || []) f(c); },
       char(c) {

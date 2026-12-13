@@ -97,7 +97,30 @@ function tidy(cols, min = 10) {
   return out;
 }
 
-// A scene: { focus:[x,y], far(c), mid(c), char(c), fxBack:[], fxFront:[], pal?:[], ink?, seed? }
+// A glow in the shape of the characters, laid into the background before it is dithered, so it
+// reads as a 16-bit aura: a wide soft halo, a hot inner edge, and optionally tongues rising off it.
+// aura: { col, r = 6, a = .9, r2 = 1.6, a2 = .8, rise = 0 }
+function aura(b, ch, A, w, h) {
+  const sil = (blur, col, dy = 0) => { const t = cvs(w, h), tc = t.getContext('2d'); tc.filter = `blur(${blur}px)`; tc.drawImage(ch, 0, dy); tc.filter = 'none'; tc.globalCompositeOperation = 'source-in'; tc.fillStyle = col; tc.fillRect(0, 0, w, h); return t; };
+  b.save(); b.globalCompositeOperation = 'screen';
+  const wide = sil(A.r || 6, A.col); b.globalAlpha = A.a === undefined ? .9 : A.a; b.drawImage(wide, 0, 0); b.drawImage(wide, 0, 0);
+  for (let i = 1; i <= (A.rise || 0); i++) { b.globalAlpha = (A.a === undefined ? .9 : A.a) * (1 - i / (A.rise + 1)) * .8; b.drawImage(sil((A.r || 6) * .7, A.col, -i * 2.2), 0, 0); }
+  b.globalCompositeOperation = 'lighter'; b.globalAlpha = A.a2 === undefined ? .8 : A.a2; b.drawImage(sil(A.r2 || 1.6, shade(A.col, .35)), 0, 0);
+  b.restore();
+}
+// Back-lighting: character pixels on an open edge (facing the given directions) take the rim colour.
+// rim: { col, k = .6, dirs = [[-1,0],[1,0],[0,-1]] }
+function rimLight(cv, Rm) {
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, id = x.getImageData(0, 0, W, H), p = id.data, src = new Uint8ClampedArray(p), C = hex(Rm.col), k = Rm.k === undefined ? .6 : Rm.k;
+  const dirs = Rm.dirs || [[-1, 0], [1, 0], [0, -1]], A = (i, j) => (i < 0 || j < 0 || i >= W || j >= H) ? 0 : src[(j * W + i) * 4 + 3];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = (j * W + i) * 4; if (src[q + 3] < 110) continue; if (!dirs.some(([dx, dy]) => A(i + dx, j + dy) < 110)) continue;
+    for (let n = 0; n < 3; n++) p[q + n] = p[q + n] + (C[n] - p[q + n]) * k; }
+  x.putImageData(id, 0, 0);
+}
+// Darken the edges of the background so the eye goes to the middle.
+function vignette(b, col, a, w, h) { b.save(); b.fillStyle = RG(b, w / 2, h * .45, w * .62, rgba(col, 0), rgba(col, 0), rgba(col, a)); b.fillRect(0, 0, w, h); b.restore(); }
+
+// A scene: { focus:[x,y], far(c), mid(c), char(c), fxBack:[], fxFront:[], pal?:[], ink?, seed?, aura?, rim?, vig? }
 const W0 = 100, H0 = 60, DITHER = 22;
 function layer(S, fn, w, h) {
   const cv = cvs(w, h), c = cv.getContext('2d'), kx = w / 100, ky = h / 60, [fx, fy] = S.focus || [50, 30];
@@ -109,7 +132,7 @@ PX.render = function (S) {
   const w = W0, h = H0;
   let pal = S.pal;
   if (!pal) { // dry run: collect every colour the scene draws with, and the glows its characters ask for
-    USED = new Set(); layer(S, 'far', w, h); layer(S, 'mid', w, h); PX.collect = []; layer(S, 'char', w, h); S.fxFront = [...(S.fxFront || []), ...PX.collect]; PX.collect = null;
+    USED = new Set(); if (S.aura) for (const k of [-.3, 0, .35, .7]) reg(shade(S.aura.col, k)); if (S.rim) reg(S.rim.col); layer(S, 'far', w, h); layer(S, 'mid', w, h); PX.collect = []; layer(S, 'char', w, h); S.fxFront = [...(S.fxFront || []), ...PX.collect]; PX.collect = null;
     fxLayer(S, S.fxBack, w, h); fxLayer(S, S.fxFront, w, h);
     pal = tidy([...USED], S.tidy || 10);
   }
@@ -117,6 +140,9 @@ PX.render = function (S) {
   if (!pal.includes(ink)) pal = [...pal, ink];
   const far = layer(S, 'far', w, h), mid = layer(S, 'mid', w, h), ch = layer(S, 'char', w, h);
   const bg = cvs(w, h), b = bg.getContext('2d'); b.fillStyle = ink; b.fillRect(0, 0, w, h); b.drawImage(far, 0, 0); b.drawImage(mid, 0, 0); b.drawImage(fxLayer(S, S.fxBack, w, h), 0, 0);
+  if (S.vig) vignette(b, ink, S.vig, w, h);
+  if (S.aura) aura(b, ch, S.aura, w, h);
+  if (S.rim) rimLight(ch, S.rim);
   quant(bg, pal, DITHER); quant(ch, pal, DITHER * .45, true); outline(ch, ink);
   const before = cvs(w, h), bc = before.getContext('2d'); bc.drawImage(bg, 0, 0); bc.drawImage(ch, 0, 0);
   const comp = cvs(w, h), cc = comp.getContext('2d'); cc.drawImage(before, 0, 0);
