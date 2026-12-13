@@ -1,0 +1,90 @@
+FAC|Archaviosa|The Barbitos mages of the Spires and their Chitterfolk magic knights. Barbitos mages chain spells for Combo bonuses, build Spell Power, and store Insight through Study to spend on big turns. Discover pulls from the Barbitos' Sanctioned canon. Chitterfolk hit hard but Wither unless their barriers (Shielded) hold.|Combo · Spell Power · Insight (Study) · Discover Sanctioned spells · Chitterfolk with Wither and barriers
+RULER|Duchess Aridella Pyrulia|Leader of the Barbitos|The first spell you cast each round costs 1 less. Once you've cast 2 spells in a round, you have Spell Power 1 for the rest of it.|Your deck must contain at least 15 spells. It may include up to 4 Sanctioned spells from Drakengarde.
+SIG|2|Pyrulia Sorcery|Sanctioned|2 copies · play only once per round|Deal 2 damage to an enemy unit and draw a card. Combo: deal 3 instead.
+RULER|Master Ktessa|Chitterfolk sage of the Spires|Your Chitterfolk get +1/+1. Whenever you cast a spell, your Chitterfolk get Shielded 1.|Your deck may contain 3 copies of each uncommon Chitterfolk.
+SIG|1|Arcane Barrier|Sanctioned|3 copies · play only once per round|A friendly unit gets Shielded 2. If it's Chitterfolk, it also gets Empowered 1.
+RULER|Magister Corwin Hale|Barbitos Invigilator|Whenever you cast your first spell each round, summon a 1/1 Apprentice with Study into the leftmost empty space in your lanes (←).|Confiscated texts: your deck may include up to 3 Folk or Forbidden spells from any faction.
+SIG|1|Invigilation|Sanctioned|2 copies · play only once per round|Discover a Sanctioned spell. It costs 1 less this round.
+C|1|U|Barbitos Apprentice|Barbitos|1/3|Study.
+C|1|U|Spire Page|Barbitos|1/1|On play: gain 1 Insight. Combo: draw a card.
+C|2|U|Spire Warden|Barbitos|1/4|Guard. Whenever you cast a spell, this gets Shielded 1.
+C|2|U|Chitterfolk Magic Knight|Chitterfolk|3/3|Wither. Combo: on play, this gets Shielded 2.
+C|2|U|Chitterfolk Scribe|Chitterfolk|1/4|Study.
+C|2|U|Chitterfolk Squire|Chitterfolk|2/3|Wither. Order (spend 1 Insight): this gets Shielded 2.
+C|2|U|Mana Weaver|Barbitos|1/3|Order (Cooldown 2): the next spell you cast this round costs 1 less.
+C|2|U|Barbitos Invigilator|Barbitos|2/2|Combo: on play, deal 2 damage to the enemy unit opposite this.
+C|3|U|Battle Mage|Barbitos|3/3|Spell Power 1.
+C|3|U|Chitterfolk Lancer|Chitterfolk|4/4|Wither. Whenever you cast a spell, this gets Empowered 1.
+C|3|U|Lecture Hall Golem|Construct|2/5|Immobile. Whenever you cast a spell, this gets +1 Atk this round.
+C|0|S|Spark|Sanctioned||Deal 1 damage to an enemy unit. Combo: deal 2 instead.
+C|1|S|Arcane Bolt|Sanctioned||Deal 2 damage to an enemy unit.
+C|1|S|Prismatic Barrier|Sanctioned||A friendly unit gets Shielded 2. Combo: Shielded 3 instead.
+C|1|S|Evening Study|Sanctioned||Draw a card. Gain 1 Insight.
+C|2|S|Frost Lance|Sanctioned||Deal 2 damage to an enemy unit and Stun it.
+C|2|S|Call the Apprentices|Sanctioned||Summon two 1/1 Apprentices with Study into empty spaces in your lanes.
+C|2|S|Lesson in Force|Sanctioned||A friendly unit gets Empowered 2. If it's Chitterfolk, draw a card.
+C|1|E|Ward Glyph|Sanctioned||Enchant a friendly space: the unit here gets Shielded 1 at the start of each round.
+C|2|E|Scorched Sigil|Sanctioned||Enchant an enemy space: whenever you cast a spell, deal 1 damage to the unit here.
+U|1|U|Errand Familiar|Construct|1/1|Swift. On play: gain 1 Insight.
+U|1|U|Prodigy Pupil|Barbitos|1/2|Study. Combo: on play, draw a card.
+U|2|U|Archive Clerk|Barbitos|1/3|On play: Discover a Sanctioned spell that costs 2 or less.
+U|2|U|Runescribe|Chitterfolk|2/3|Study, Wither.
+U|2|U|Chitterfolk Duelist|Chitterfolk|3/2|Wither, Nimble. Combo: on play, this gets Shielded 2.
+U|2|U|Sparkcaller|Barbitos|2/2|Order (Cooldown 1): deal 1 damage to the enemy unit opposite this. Spell Power adds to it.
+U|2|U|Apprentice Tutor|Barbitos|1/3|Your Apprentices get +1/+1.
+U|2|U|Glyphwright|Chitterfolk|1/3|Study. Your enchants cost 1 less.
+U|3|U|Archaviosan Sorcerer|Barbitos|2/3|Study. Spell Power 1.
+U|3|U|Spellblade Adept|Chitterfolk|3/3|Wither. Whenever you cast a spell, this gets Empowered 1 and Shielded 1.
+U|3|U|Lecturer of the Spires|Barbitos|2/3|Order (1): the next spell you cast this round costs 2 less.
+U|3|U|Insight Seeker|Barbitos|1/4|Study. Order (spend 3 Insight): draw 2 cards.
+U|3|U|Barrier Knight|Chitterfolk|2/5|Guard, Wither. While Shielded, this has +2 Atk.
+U|3|U|Invigilator Captain|Barbitos|3/3|Combo: on play, cancel an enemy intent with threat cost 1.
+U|3|U|Crystal Familiar|Construct|2/2|Lurk. Whenever you cast a spell, this gets +1 Atk this round.
+U|3|U|Wandering Examiner|Barbitos|2/3|Mobile 2. Combo: on play, Discover a Sanctioned spell.
+U|3|U|Scholar of the Stacks|Barbitos|2/3|Order (spend 1 Insight): look at the top 2 cards of your deck. Put one on the bottom.
+U|4|U|Mirror Adept|Barbitos|2/3|On play: the next spell you cast this round is cast a second time (same targets where possible).
+U|4|U|Magic Knight Captain|Chitterfolk|5/5|Wither. Whenever you cast a spell, friendly Chitterfolk beside this get Shielded 1.
+U|4|U|Archivist Golem|Construct|2/6|Guard, Immobile. Order (spend 2 Insight): return a spell from your Graveyard to your hand.
+U|4|U|Stormcaller|Barbitos|3/4|Spell Power 2.
+U|4|U|Chitterfolk Spellguard|Chitterfolk|3/5|Wither. Order (spend 2 Insight): friendly Chitterfolk get Shielded 2.
+U|4|U|Chitterfolk Lancer-Mage|Chitterfolk|4/3|Charge, Wither. Spell Power 1.
+U|5|U|Spire Battlemage|Barbitos|4/5|Spell Power 1. Combo: on play, deal 3 damage to an enemy unit.
+U|5|U|Runeforged Sentinel|Construct|3/7|Guard, Immobile. Whenever you cast a spell, deal 1 damage to the enemy unit opposite this.
+U|5|U|Chitterfolk Champion|Chitterfolk|5/5|Wither. Combo: on play, this gets Shielded 3 and Charge.
+U|6|U|Animated Library|Construct|4/8|Immobile. At the start of each round, Discover a Sanctioned spell.
+U|0|S|Aether Siphon|Sanctioned||Gain 1 Insight. Combo: also draw a card.
+U|1|S|Spellblade|Sanctioned||A friendly Chitterfolk gets +2 Atk this round and Shielded 1.
+U|1|S|Echo of the Lecture|Sanctioned||Return the last other spell you cast this battle from your Graveyard to your hand. It costs 1 more.
+U|1|S|Focused Study|Sanctioned||Gain 2 Insight.
+U|1|S|Disrupting Glyph|Sanctioned||An enemy unit gets Weakened 2. Combo: draw a card.
+U|2|S|Invigilator's Writ|Sanctioned||Cancel an enemy intent with threat cost 2 or less. Gain 1 Insight.
+U|2|S|Echoing Lecture|Sanctioned||Discover a Sanctioned spell. Combo: it costs 1 less.
+U|2|S|Phantasmal Knight|Sanctioned||Summon a 3/1 Phantasm with Charge and Ethereal into an empty space in your lanes.
+U|2|S|Rune of Warding|Sanctioned||Friendly units get Shielded 1. Combo: Shielded 2 instead.
+U|2|S|Mana Surge|Sanctioned||The next 2 spells you cast this round cost 1 less.
+U|2|S|Arc Barrier|Sanctioned||Friendly Chitterfolk get Shielded 2 and Empowered 1.
+U|2|S|Twin Bolts|Sanctioned||Deal 1 damage to two enemy units. Combo: 2 damage each.
+U|3|S|Arcane Torrent|Sanctioned||Deal 1 damage to each enemy unit. Combo: deal 2 instead.
+U|3|S|Chain Lightning|Sanctioned||Deal 3 damage to an enemy unit, then 2 to an enemy unit beside it, then 1 to the next unit along.
+U|3|S|Thesis Defence|Sanctioned||Draw 2 cards. You may spend 3 Insight to draw a third.
+U|3|S|Recite the Canon|Sanctioned||Discover two Sanctioned spells.
+U|4|S|Fireball of the Spires|Sanctioned||Deal 5 damage to an enemy unit. You may spend Insight as you cast it: it costs 1 less for each 2 Insight spent (up to 3 less).
+U|2|E|Crystal Spire|Sanctioned||Enchant a friendly space: the unit here has Spell Power 1.
+U|2|E|Lecture Circle|Sanctioned||Enchant a friendly space: the unit here has Study.
+U|3|E|Barrier Lattice|Sanctioned||Enchant a friendly space: whenever you cast a spell, the unit here gets Shielded 1.
+U|2|D|Edict of Study|Sanctioned||Edict. Whenever you cast your second spell each round, gain 1 Insight.
+U|3|D|Edict of the Spires|Sanctioned||Edict. While you have 5 or more Insight, your spells cost 1 less.
+U|4|D|Edict of the Barbitos|Sanctioned||Edict. You have Spell Power 1.
+R|2|U|Prodigy of the Spires|Barbitos|1/2|Study, Spell Power 1. Order (spend 4 Insight): the next spell you cast this round is cast twice.
+R|3|U|Archmage of the Lens|Barbitos|2/4|Spell Power 2. Your spells that deal damage cost 1 more.
+R|4|U|Headmistress Ilvane|Barbitos|3/4|Study. When you Discover, you choose from 4 cards instead of 3, and gain 1 Insight.
+R|5|U|Chitterfolk Magic Paladin|Chitterfolk|6/6|Wither. Whenever you cast a spell, this gets Shielded 2. Combo: on play, friendly Chitterfolk lose Wither for this battle.
+R|8|U|Spellbound Colossus|Construct|6/8|Costs 1 less for each spell you've cast this battle (up to 6 less).
+R|1|S|Arcane Recall|Sanctioned||Return up to 2 spells from your Graveyard to your hand.
+R|3|S|The Spires' Barrier|Sanctioned||Friendly units get Shielded 3. Gain 2 Insight.
+R|3|S|Dromok's Lens|Sanctioned||Spend all your Insight. Discover a Sanctioned spell for every 2 Insight spent. They cost 1 less this round.
+R|5|S|Archmage's Storm|Sanctioned||Deal 3 damage to each enemy unit. Combo: deal 4 instead.
+R|2|E|Lectern of the Spires|Sanctioned||Enchant a friendly space: the unit here has Study. At the start of each round, if you have 6 or more Insight, draw a card.
+R|4|D|Edict of the Grand Library|Sanctioned||Edict. At the start of each round, Discover a Sanctioned spell. It costs 1 less this round.
+T|Apprentice|Barbitos|1/1|Study.
+T|Phantasm|Spirit|3/1|Charge, Ethereal.

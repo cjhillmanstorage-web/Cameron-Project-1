@@ -1,0 +1,92 @@
+FAC|Idavale|Small, brave beastfolk of the Vale who go wide and fight side by side. Kin Bond with their own tribe, the leftmost unit leads as the Vanguard, and the smallest hit hardest (Underdog). Adventures double as a spell and a unit, and in co-op the party passes the Monarch's crown.|Bonded · Vanguard · Adventure · The Monarch (co-op) · Company · Underdog · going wide
+RULER|Lady Bramble Thistledown|Steward of the Vale|Your units with a friendly unit beside them get +1 Atk.|Your deck may contain 4 copies of each common Mouse.
+SIG|2|Longsword and Bow|Folk|1 copy|Summon a 2/2 Mouse Knight with Guard and a 1/2 Mouse Archer with "Order: deal 1 damage to the enemy unit opposite this" into two empty spaces beside each other.
+RULER|Old Hob Barrowmere|Badger Warden of the Hedgerows|Your leftmost unit has Guard. Whenever a friendly unit is destroyed, the friendly units beside where it stood get Shielded 2.|The Hedgerow Accord: your deck may include up to 4 units with Guard from Drakengarde.
+SIG|0|Hold the Hedgerow|Folk|2 copies · play only once per round|Your leftmost unit gets Shielded 3. If it has Guard, it also gets Retaliate this round.
+RULER|Wren Quickfeather|Herald of the Vale|At the start of each round, if you control no units, summon a 1/1 Field Mouse into the leftmost empty space in your lanes (←). Whenever you complete an Adventure, draw a card.|Your deck must contain at least 8 Adventure cards, and may contain 3 copies of each uncommon Adventure card.
+SIG|1|Rally the Vale|Folk|2 copies · play only once per round|You become the Monarch. If you already are, summon a 1/1 Hare into an empty space in your lanes.
+C|1|U|Mouse Squire|Mouse|1/2|Bonded: +1/+1.
+C|1|U|Hare Courier|Hare|1/1|Swift. Adventure (1), Errand: draw a card.
+C|1|U|Field Scout|Mouse|1/1|Vanguard: +1 Atk and Nimble.
+C|2|U|Fox Skirmisher|Fox|2/2|Underdog, Mobile 2.
+C|2|U|Mouse Longbow|Mouse|1/2|Order (Cooldown 1): deal 1 damage to the enemy unit opposite this.
+C|2|U|Shield-Mice|Mouse|1/3|Guard. Bonded: +0/+2.
+C|2|U|Village Healer|Rabbit|1/3|Adventure (1), Poultice: remove 3 damage from a friendly unit.
+C|2|U|Owl Sentinel|Bird|2/2|Lurk. On play: look at the top card of your deck. You may put it on the bottom.
+C|2|U|Hedge Hare|Hare|2/1|Charge. Bonded: +1 Atk.
+C|3|U|Badger Warden|Badger|1/5|Guard. Vanguard: Retaliate.
+C|3|U|Stag Knight|Stag|2/3|Company: +1 Atk for each friendly unit beside this.
+C|3|U|Boar Rider|Boar|3/2|Charge, Underdog.
+C|3|U|Fox Wayfarer|Fox|2/3|Adventure (2), Shortcut: a friendly unit can Mobilise again this round.
+C|1|S|Chivalrous Charge|Folk||A friendly unit gets Empowered 2. If its Atk is lower than the enemy unit opposite it, it also gets Shielded 1.
+C|1|S|Shoulder to Shoulder|Folk||Friendly units with a friendly unit beside them get Shielded 1.
+C|2|S|Call the Kin|Folk||Summon two 1/1 Field Mice into empty spaces beside each other in your lanes.
+C|2|S|Harvest Feast|Folk||Remove 2 damage from each friendly unit. Your life gains 2.
+C|2|S|Tall Tale|Folk||Draw 2 cards. If you completed an Adventure this round, draw 3 instead.
+C|1|E|Hedgerow|Folk||Enchant a friendly space: the unit here has +0/+2. If it's Bonded, it also has +1 Atk.
+C|2|E|Burrow|Folk||Enchant a friendly space: the unit here has Lurk.
+U|1|U|Mouse Errand-Runner|Mouse|1/1|Swift. Adventure (1), Fetch Water: your life gains 2.
+U|1|U|Thimble Knight|Mouse|1/2|Underdog. Vanguard: Guard.
+U|2|U|Fox Trickster|Fox|2/2|Sneak. Adventure (1), Misdirection: an enemy unit gets Weakened 2.
+U|2|U|Hawk Scout|Bird|2/1|Mobile 3. On play: if you're the Monarch, draw a card.
+U|2|U|Wandering Bard|Fox|1/3|Whenever you complete an Adventure, this gets +1/+1. Adventure (2), Ballad of the Vale: friendly units get Empowered 1.
+U|2|U|Mouse Shieldbearer|Mouse|1/4|Guard. Bonded: Retaliate.
+U|2|U|Twin Hares|Hare|2/2|On play: summon a 1/1 Hare into an empty space beside this.
+U|2|U|Hedgehog Sentry|Hedgehog|1/3|Retaliate. Bonded: +1 Atk.
+U|2|U|Rabbit Forager|Rabbit|1/3|Adventure (1), Forage: draw a card. This costs 1 less to play from its Adventure.
+U|2|U|Minstrel Mouse|Mouse|1/2|Whenever you complete an Adventure, a friendly unit gets Shielded 1.
+U|3|U|Steward's Knight|Mouse|2/3|Guard. Bonded: +1/+1.
+U|3|U|Mouse Captain|Mouse|2/3|Other friendly Mice get +1 Atk.
+U|3|U|Badger Sappers|Badger|3/3|Order (Cooldown 2): deal 2 damage to the enemy unit opposite this.
+U|3|U|Vanguard Hare|Hare|3/2|Vanguard: +1 Atk and Charge.
+U|3|U|Crown-Bearer of the Vale|Mouse|1/3|On play: you become the Monarch. While you're the Monarch, friendly units beside this get +1 Atk.
+U|3|U|Otter Ferryman|Otter|2/3|Adventure (2), River Crossing: move a friendly unit to any empty space in your lanes and draw a card.
+U|3|U|Stag Herald|Stag|2/4|Vanguard: other friendly units get +1 Atk.
+U|3|U|Fox Duelist|Fox|3/2|Underdog, Nimble.
+U|3|U|Shrew Tinkerer|Shrew|2/2|Order (1): a friendly unit gets Shielded 2.
+U|3|U|Bramble Knight|Hedgehog|2/4|Guard, Retaliate. Bonded: +1 Atk.
+U|3|U|Mole Digger|Mole|2/3|Lurk. Adventure (1), Tunnel: move a friendly unit to an empty space beside it.
+U|3|U|Courtly Hare|Hare|2/3|While you're the Monarch, this has +2 Atk.
+U|4|U|Bear Guardian|Bear|3/5|Guard. Vanguard: +2 Atk.
+U|4|U|Wayfaring Knight|Mouse|3/4|Adventure (2), Errant Quest: a friendly unit gets +2/+2. When this Adventure is completed, this enters with +1/+1.
+U|4|U|Badger Elder|Badger|2/6|Guard. At the end of each round, remove 2 damage from each friendly unit beside this.
+U|4|U|Hare Cavalry|Hare|3/3|Charge, Swift. Bonded: +1/+1.
+U|4|U|Owl Lorekeeper|Bird|2/4|Whenever you become the Monarch, draw 2 cards.
+U|4|U|Fox Captain|Fox|3/4|Underdog. Friendly Foxes have Sneak.
+U|5|U|Boar Champion|Boar|4/4|Charge, Underdog. Vanguard: Overrun.
+U|5|U|Great Bear of the Barrow|Bear|5/6|Guard. Bonded: friendly units beside this get +1/+1.
+U|1|S|Stand Together|Folk||Friendly units with a friendly unit beside them get +1/+1 this round.
+U|1|S|Into the Fray|Folk||Your leftmost unit gets Empowered 2 and Charge.
+U|1|S|Small but Mighty|Folk||A friendly unit with lower Atk than the enemy unit opposite it gets Empowered 3.
+U|1|S|Bandage and Biscuits|Folk||Remove 3 damage from a friendly unit. If it's Bonded, draw a card.
+U|2|S|Oath of the Vale|Folk||A friendly unit and each friendly unit beside it get Shielded 2.
+U|2|S|Edaghat's Blessing|Folk||A friendly unit gets +2/+2. If it's your leftmost unit, it also gets Guard.
+U|2|S|Claim the Crown|Folk||You become the Monarch. Draw a card.
+U|2|S|Bonds of Kinship|Folk||Move a friendly unit into an empty space beside another friendly unit of its tribe. Both get +1/+1.
+U|2|S|Campfire Tales|Folk||Your next Adventure this round costs 0.
+U|2|S|Pincer|Folk||Deal 2 damage to an enemy unit for each friendly unit in the lanes beside it.
+U|3|S|Muster the Vale|Folk||Summon a 1/1 Field Mouse into each empty space in your lanes that's beside a friendly unit.
+U|3|S|The Long Road|Folk||Draw a card for each of your cards on an Adventure. Playing those units costs 1 less this round.
+U|3|S|Defend the Warren|Folk||Friendly units get Shielded 2. Bonded units get Shielded 3 instead.
+U|4|S|The Great Muster|Folk||Summon a 1/1 Field Mouse into each empty space in your lanes.
+U|1|E|Muddy Lane|Folk||Enchant an enemy space: the unit here has −1 Atk while a friendly unit is opposite it.
+U|2|E|Rabbit Warren|Folk||Enchant a friendly space: when the unit here is destroyed, summon two 1/1 Hares into empty spaces beside it.
+U|2|E|Village Green|Folk||Enchant a friendly space: friendly units beside this space get +1 Atk.
+U|2|E|Watchtower of the Vale|Folk||Enchant your leftmost space: the unit here has +1/+1 and Guard.
+U|3|E|Monarch's Hall|Folk||Enchant a friendly space: at the start of each round, if you're the Monarch, the unit here gets +1/+1.
+U|3|E|Hearth of the Vale|Folk||Enchant a friendly space: at the end of each round, remove 1 damage from the units in and beside this space.
+R|2|U|Hero of the Hedgerows|Mouse|2/2|Underdog. Whenever this attacks a unit with higher Atk and survives, it gets +1/+1.
+R|3|U|Standard-Bearer of the Vale|Mouse|1/3|Friendly units beside this count as Bonded with each other, whatever their tribe.
+R|3|U|Mother Hare|Hare|2/3|At the end of each round, summon a 1/1 Hare into an empty space beside this.
+R|4|U|Wise Old Owl|Bird|2/4|On play: if you're the Monarch, draw 2 cards. Adventure (2), Riddle: look at the top 3 cards of your deck and put one in your hand.
+R|4|U|Sir Pip of the Quest|Mouse|3/3|Adventure (2), The Grand Quest: friendly units get +1/+1. When this Adventure is completed, this enters with +2/+2 and Charge.
+R|5|U|Great Stag of the Vale|Stag|4/5|Vanguard: other friendly units get +1/+1.
+R|6|U|Grizzled Bear Champion|Bear|5/7|Guard, Underdog. Bonded: Retaliate.
+R|3|S|Crown of the Vale|Folk||You become the Monarch. For the rest of this battle, the Monarch draws 2 extra cards each round instead of 1.
+R|4|S|Feast of Edaghat|Folk||Remove all damage from friendly units. They get +1/+1 this battle. Your life gains 3.
+R|5|S|The Vale's Last Light|Folk||Summon a 1/1 Field Mouse into each empty space in your lanes. Then each friendly unit gets +1 Atk this round for each friendly unit beside it.
+R|2|E|The Old Oak Inn|Folk||Enchant a friendly space: whenever you complete an Adventure, draw a card and summon a 1/1 Field Mouse into an empty space beside this.
+T|Field Mouse|Mouse|1/1|—
+T|Hare|Hare|1/1|—
+T|Mouse Knight|Mouse|2/2|Guard.
+T|Mouse Archer|Mouse|1/2|Order: deal 1 damage to the enemy unit opposite this.

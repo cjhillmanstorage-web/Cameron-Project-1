@@ -1,0 +1,90 @@
+FAC|Drakengarde|The Crown's Royal Guard and the dragon-blooded houses of Pyrulia. Knights hold the line with Guard and issue Orders; heralds Inspire their comrades; the Crown rules through Edicts; and the dragon-blooded Transform into Dragons that grow stronger with every kill (Slay).|Guard · Orders on Royal Guard units · Inspire / Inspired · Edicts (Sanctioned decrees) · Transform into Dragons · Slay · Purity
+RULER|Lord Minsabre|Commander of the Royal Guard|Your units with Guard get +1 Atk. The first Order you use each round costs 1 less.|Your deck may contain 4 copies of each common Soldier and Knight.
+SIG|3|Rescue Mission|Sanctioned|1 copy|Summon a 1/3 Royal Guard with Guard into each empty space beside a friendly unit. That unit gets Shielded 2.
+RULER|King Luthric II|the Gentle, remembered|At the end of each round, remove 2 damage from each friendly unit. Purity: your Edicts cost 1 less.|Your deck can't contain Forbidden cards. It may include up to 4 Folk spells from Idavale.
+SIG|0|The Gentle King's Peace|Sanctioned|2 copies · play only once per round|Cancel an enemy intent with threat cost 2 or less. Purity: your life gains 2.
+RULER|Prince Aldric Pyrulia|the Ember Heir|Transform costs 1 less. Your Dragons have "Slay: gets +1/+1."|Your deck is 25 cards and must contain at least 8 Drakmetamorphs.
+SIG|1|Wings of the Dragonlord|Sanctioned|2 copies · play only once per round|A friendly Drakmetamorph Transforms. If it's already a Dragon, it gets +1 Atk and Charge this round instead.
+C|1|U|Royal Recruit|Soldier|1/3|Guard.
+C|1|U|Royal Herald|Soldier|1/1|On play: Inspire a friendly unit.
+C|1|U|Smoulderscale Page|Drakmetamorph|1/2|Transform (2): becomes a 2/3 Smoulder Whelp (Dragon) with Swift.
+C|2|U|Pike Sergeant|Soldier|2/3|Retaliate.
+C|2|U|Crossbow Marksman|Soldier|2/2|On play: deal 1 damage to the enemy unit with the lowest remaining Def in your lanes.
+C|2|U|Ember-Blooded Squire|Drakmetamorph|2/2|Transform (3): becomes a 4/4 Ember Drake (Dragon) with Overrun.
+C|2|U|Castle Gatehouse|Fortification|0/6|Guard, Immobile, Can't attack. Flank: +0/+2.
+C|2|U|Chaplain of Dromok|Priest|1/3|At the end of each round, remove 1 damage from each friendly unit beside this.
+C|2|U|Gate Warden|Soldier|1/4|Guard. Order (Cooldown 2): this gets Shielded 2.
+C|2|U|Ash-Scale Hatchling|Dragon|2/1|Slay: gets +1/+1.
+C|3|U|Shieldwall Knight|Knight|2/5|Guard. Friendly units beside this get +0/+1.
+C|3|U|Cavalry Lancer|Knight|3/3|Charge. While Inspired, also Nimble.
+C|3|U|Drillmaster|Knight|2/4|Order (1): Inspire a friendly Soldier.
+C|3|U|Royal Escort|Knight|2/4|Guard. Opposed: +1 Atk.
+C|1|S|Decree of Valour|Sanctioned||Inspire a friendly unit. Purity: Inspire it again.
+C|1|S|Shield Drill|Sanctioned||A friendly unit with Guard gets Shielded 3.
+C|2|S|Dragonfire Volley|Sanctioned||Deal 2 damage to an enemy unit. If you control a Dragon, deal 3 instead.
+C|2|S|Rally the Guard|Sanctioned||Summon a 1/3 Royal Guard with Guard into an empty space in your lanes.
+C|1|E|Banner of House Pyrulia|Sanctioned||Enchant a friendly space: the unit here has +1 Atk. A Drakmetamorph here Transforms for 1 less.
+C|2|D|Edict of Muster|Sanctioned||Edict. At the start of each round, Inspire your leftmost unit.
+U|1|U|Courier of the Capital|Soldier|1/1|Swift. On play: draw a card.
+U|1|U|Pyrulia Whelp-Keeper|Priest|1/2|On play: the next Transform you use this round costs 2 less.
+U|2|U|Coronation Guard|Knight|2/3|Guard. Purity: this gets +1/+1.
+U|2|U|Royal Bannerman|Soldier|1/3|Order (Cooldown 2): a friendly unit beside this gets Shielded 2.
+U|2|U|Herald of the Crown|Soldier|1/2|Whenever you play an Edict, Inspire this and a unit beside it.
+U|2|U|Squire of the Lance|Soldier|2/2|Flank: +2 Atk.
+U|2|U|Oathsworn Shieldbearer|Soldier|1/4|Guard. Whenever a friendly unit becomes Inspired, this gets Shielded 1.
+U|2|U|Drakmetamorph Initiate|Drakmetamorph|2/3|Transform (2): becomes a 3/4 Smoulder Drake (Dragon) with Retaliate.
+U|2|U|Young Firebrand|Drakmetamorph|2/1|Charge. Transform (2): becomes a 3/3 Firebrand Drake (Dragon) with Charge.
+U|2|U|Temple Acolyte|Priest|1/3|Purity: at the end of each round, your life gains 1.
+U|3|U|Royal Guard Veteran|Knight|3/4|Guard, Retaliate.
+U|3|U|Pyrulia Duelist|Drakmetamorph|3/2|Nimble. Transform (3): becomes a 5/4 Duelist Drake (Dragon) with Nimble, Swift and "Slay: Inspire this."
+U|3|U|Wyvern Rider|Knight|3/2|Mobile 2. Slay: draw a card.
+U|3|U|Tower Watch Captain|Knight|2/4|Guard. Friendly units with Guard beside this get +1 Atk.
+U|3|U|Inspiring Marshal|Knight|2/3|On play: Inspire each friendly unit beside this.
+U|3|U|Emberscale Hunter|Dragon|3/3|Slay: gets +1/+1 and can Mobilise again this round.
+U|3|U|Scale-Sworn Templar|Drakmetamorph Knight|2/4|Guard. Purity: Transform (2): becomes a 4/6 Templar Drake (Dragon) with Guard and Retaliate.
+U|3|U|Captain of the Gate|Knight|2/5|Guard. Order: a friendly unit with Guard gets Empowered 2.
+U|3|U|Crownsguard Herald|Soldier|2/3|Order (1, Cooldown 1): Inspire a friendly unit.
+U|3|U|Crown Halberdier|Soldier|3/3|Opposed: Retaliate.
+U|3|U|Field Surgeon of Dromok|Priest|1/4|Order (Cooldown 1): remove 3 damage from a friendly unit.
+U|3|U|Ember Sentry|Drakmetamorph|1/4|Guard. Transform (3): becomes a 4/5 Ember Warden (Dragon) with Guard and Retaliate.
+U|4|U|Dragon Knight|Drakmetamorph Knight|3/5|Guard. Transform (3): becomes a 6/6 Crimson Dragon with Overrun and "Slay: Inspire each friendly unit beside this."
+U|4|U|Siege Ballista|Siege|3/4|Immobile. Order (Cooldown 1): deal 2 damage to the enemy unit opposite this or opposite a lane beside it.
+U|4|U|Knight of the Long Watch|Knight|3/5|Guard. Order (Cooldown 2): swap places with a friendly unit beside this. Both get Shielded 1.
+U|4|U|Lancer Captain|Knight|4/3|Charge. Flank: Nimble.
+U|4|U|Banner Knight of Pyrulia|Knight|3/4|Inspired friendly units beside this have Retaliate.
+U|5|U|Ashwing Drake|Dragon|4/4|Mobile 2. Slay: deal 2 damage to the enemy's life.
+U|5|U|Royal Guard Sentinel|Knight|3/7|Guard. Order (Cooldown 2): friendly units with Guard get Shielded 2.
+U|5|U|Paladin of Dromok|Knight|4/5|Guard. On play: Purity: Inspire each other friendly Knight.
+U|6|U|Elder Wyrm of the Tower|Dragon|5/6|Overrun. Slay: Inspire each friendly unit.
+U|1|S|Awaken the Blood|Sanctioned||The next Transform you use this round costs 2 less. Draw a card.
+U|1|S|Hold the Line|Sanctioned||Friendly units with Guard get Shielded 2 and Retaliate this round.
+U|1|S|Steady the Shields|Sanctioned||A friendly unit gets Shielded 2. Its Order is ready again (its cooldown ends).
+U|1|S|Rallying Horn|Sanctioned||Inspire your leftmost and rightmost units.
+U|2|S|Scales of the Dragonlord|Sanctioned||A friendly Drakmetamorph Transforms for free.
+U|2|S|Knighting Ceremony|Sanctioned||Inspire a friendly unit twice. It gains Guard.
+U|2|S|Call to Muster|Sanctioned||Summon a 1/3 Royal Guard into each empty end-lane space on your side.
+U|2|S|Dragon's Due|Sanctioned||A friendly Dragon gets +2/+2. If it destroys a unit this round, draw a card.
+U|2|S|Royal Decree|Sanctioned||Cancel an enemy intent with threat cost 2 or less. Purity: Inspire a friendly unit.
+U|3|S|Wyrmfire Breath|Sanctioned||Deal 3 damage to an enemy unit and 1 damage to each enemy unit beside it. If you control a Dragon, deal 2 to those instead.
+U|3|S|Charge of the Crown|Sanctioned||Inspired friendly units get Empowered 2 and Charge this round.
+U|2|E|Crystal Battlements|Sanctioned||Enchant a friendly space: the unit here has Guard and +0/+2.
+U|2|E|Dragon's Roost|Sanctioned||Enchant a friendly end-lane space: a Dragon here has +2 Atk.
+U|2|D|Edict of the Dragonlord|Sanctioned||Edict. Your Transforms cost 1 less.
+U|2|D|Edict of Sanctuary|Sanctioned||Edict. Purity: at the end of each round, remove 1 damage from each friendly unit and your life gains 1.
+U|3|D|Edict of the Crown|Sanctioned||Edict. Your units with Guard get +1/+1.
+U|3|D|Edict of Valour|Sanctioned||Edict. Whenever a friendly unit becomes Inspired, it also gets Shielded 1.
+U|3|D|Edict of Readiness|Sanctioned||Edict. Your Orders' cooldowns are 1 shorter (minimum 1).
+U|4|D|Edict of the Hunt|Sanctioned||Edict. Whenever a friendly Dragon destroys a unit, deal 1 damage to each enemy unit beside where it stood.
+R|2|U|Dragon Tower Pilgrim|Priest|1/3|Purity: whenever you play an Edict, draw a card.
+R|3|U|Lady Ambrel, Voice of Dromok|Priest|2/4|Whenever an Inspired friendly unit is destroyed, Inspire each friendly unit beside where it stood twice.
+R|4|U|Knight-Commander Varen|Knight|3/4|Charge. Order (Cooldown 1): Inspire each friendly Knight.
+R|5|U|Pyrulia Matriarch|Drakmetamorph|4/6|Your Transforms cost 1 less. Transform (4): becomes an 8/8 Elder Flame Dragon with Overrun and "Slay: another friendly Drakmetamorph Transforms for free."
+R|5|U|Royal Guard Phalanx|Knight|4/7|Guard. Friendly units with Guard beside this have Retaliate. Order (Cooldown 2): summon a 1/3 Royal Guard into an empty space beside this.
+R|5|U|Wyrmguard Champion|Drakmetamorph Knight|4/5|Guard. Transform (3): becomes a 7/7 Wyrmguard Dragon with Guard and "Slay: friendly units get Shielded 2."
+R|7|U|Scion of Dromok|Dragon|6/6|Overrun, Nimble. Slay: can Mobilise again this round (once per round).
+R|3|S|The Last Charge|Sanctioned||Friendly units get +2 Atk and Charge this round. Inspired units also get Nimble.
+R|4|S|Dragonlord's Mandate|Sanctioned||Each friendly Drakmetamorph Transforms for free. They get Charge this round.
+R|3|D|Edict of the Crown Treasury|Sanctioned||Edict. At the start of each round, if you control 3 or more Inspired units, you have 1 more mana this round and draw a card.
+R|4|D|The Great Charter|Sanctioned||Edict. You can have 3 Edicts instead of 2. Whenever you play an Edict, Inspire each friendly unit.
+T|Royal Guard|Soldier|1/3|Guard.
+T|Smoulder Whelp, Smoulder Drake, Firebrand Drake, Ember Drake, Ember Warden, Duelist Drake, Templar Drake, Crimson Dragon, Wyrmguard Dragon, Elder Flame Dragon|Dragon|—|Transformed forms; stats on the base card.

@@ -1,0 +1,90 @@
+FAC|Lómen|The elven forest-realm of Queen Ithilwen and the Council of Oracles. Oracles Reveal and Lock the enemy's plans, and are the only counter to a boss's hidden intents. Hunters Shift enemies into traps and spring Ambushes. The forest Grows and changes between Day and Night.|Lock · Reveal (the counter to hidden boss intents) · Ambush · Shift (push/pull) · Day/Night forms · Grow · traps on enemy spaces
+RULER|Queen Ithilwen|Monarch of Lómen|Your units grow by +2/+2 instead of +1/+1. At Night, your units with Grow also have Lurk.|Your deck may include up to 4 Folk units from Idavale.
+SIG|2|Heart of the Forest|Folk|1 copy|Friendly units gain Grow, then grow once. It becomes Night.
+RULER|Oracle Saelith|Voice of the Council of Oracles|At the start of each round, if 4 or more enemy intents are revealed for you, Lock the one with the lowest threat cost.|Your deck is 25 cards, and at least 10 must be spells.
+SIG|1|Sylmorin's Dream|Folk|2 copies · play only once per round|Reveal. Then Lock an enemy intent with threat cost 2 or less.
+RULER|Thorn of the Wild Hunt|Boar-rider of Nyphoros|Enchants you put on enemy spaces cost 1 less. Your Ambush units get +1/+1 when they flip.|Your deck may contain 3 copies of each uncommon enchant.
+SIG|3|Ride of Nyphoros|Folk|1 copy|Summon a 3/3 Wild Boar with Charge and Overrun into an empty space in your lanes. Shift the enemy unit opposite it.
+C|0|U|Dryad Sapling|Dryad|0/3|Grow.
+C|1|U|Elven Scout|Elf|1/1|On play: Reveal.
+C|1|U|Glade Sprite|Spirit|1/1|Day: Mobile 2. Night: Lurk.
+C|2|U|Wildwood Ranger|Elf|2/2|Ambush: deal 2 damage to the enemy unit that triggered this.
+C|2|U|Grove Keeper|Elf|1/2|Grow. Order (Cooldown 2): a friendly unit gains Grow.
+C|2|U|Moonlit Archer|Elf|2/1|Night: +2 Atk.
+C|2|U|Thicket Boarling|Beast|2/2|Charge. On play: Shift the enemy unit opposite this.
+C|2|U|Hedge Watcher|Elf|1/3|Ambush: Lock the enemy unit that triggered this.
+C|3|U|Sylvan Warden|Elf|2/3|Guard, Grow.
+C|3|U|Thornbriar Lurker|Treant|2/4|Grow. Ambush: this gets Shielded 3.
+C|3|U|Dusk Elk|Beast|3/3|Dayform: Charge. Nightform: Lurk and +0/+2.
+C|1|S|Prophetic Dream|Folk||Reveal. Draw a card.
+C|1|S|Wild Growth|Folk||A friendly unit gains Grow and gets +1/+1.
+C|1|S|Gust of Leaves|Folk||Shift an enemy unit. It gets Weakened 1.
+C|2|S|Glimpse of Sylmorin|Folk||Lock an enemy intent with threat cost 2 or less.
+C|2|S|Nyphoros' Rampage|Folk||A friendly Beast gets Empowered 2 and Overrun this round.
+C|1|E|Bramble Snare|Folk||Enchant an enemy space: the next unit that enters or is Shifted here takes 2 damage.
+C|1|E|Mossy Ground|Folk||Enchant a friendly space: the unit here has Grow.
+C|2|E|Thorn Pit|Folk||Enchant an enemy space: the unit here has −1 Atk. A unit Shifted into this space takes 2 damage.
+C|2|E|Moonlit Glade|Folk||Enchant a friendly space: at Night, the unit here has +2 Atk.
+U|1|U|Fen Wisp|Spirit|1/1|Ethereal. On play: Lock an enemy unit with 2 or less Atk.
+U|2|U|Acolyte of Sylmorin|Elf|1/3|Order (Cooldown 2): Reveal.
+U|2|U|Briar Hound|Beast|2/2|Ambush: deal 1 damage to the triggering unit and Shift it.
+U|2|U|Moonshade Huntress|Elf|2/2|Night: +1 Atk and Sneak.
+U|2|U|Sunleaf Dancer|Elf|2/2|Day: Nimble. Night: Lurk.
+U|2|U|Mosshide Toad|Beast|1/3|Ambush: Stun the triggering unit.
+U|2|U|Dewdrop Dryad|Dryad|1/2|Grow. Day: at the end of each round, remove 1 damage from friendly units beside this.
+U|3|U|Lómenethril Duelist|Elf|3/3|Nimble. Opposed: +1 Atk.
+U|3|U|Spirit Stag|Spirit|2/3|Dayform: Mobile 2. Nightform: Teleport and +1 Atk.
+U|3|U|Seer's Apprentice|Elf|2/3|On play: Reveal. If that revealed a hidden boss intent, Lock it.
+U|3|U|Vine Lasher|Treant|2/4|Order (Cooldown 1): Shift the enemy unit opposite this.
+U|3|U|Rootwarden|Treant|1/5|Guard, Grow, Immobile.
+U|3|U|Fae Trickster|Spirit|2/2|Order (Cooldown 2): swap the enemy unit opposite this with the enemy unit (or empty space) opposite a lane beside it.
+U|3|U|Owl of Sylmorin|Spirit|1/3|Lurk. At the start of each round, Reveal.
+U|3|U|Gloomroot Ambusher|Treant|3/3|Ambush: Lock the triggering unit. This gains Grow.
+U|3|U|Wolf of the Wild Hunt|Beast|3/2|Charge. Night: Overrun.
+U|3|U|Lantern Moth Swarm|Spirit|2/2|Night: Lurk. On play: if it's Night, Reveal and draw a card.
+U|4|U|Thornback Boar|Beast|4/4|Overrun. On play: Shift the enemy unit opposite this.
+U|4|U|Seer of the Council|Elf|2/4|Whenever an enemy intent is Locked or cancelled, draw a card (once per round).
+U|4|U|Moonblade Sentinel|Elf|3/4|Dayform: Guard. Nightform: +2 Atk and Sneak.
+U|4|U|Hunting Treant|Treant|3/5|Grow. Order (Cooldown 2): Shift an enemy unit toward this lane, into the space opposite this if it's empty.
+U|4|U|Hidden Blade of Lómen|Elf|4/2|Ambush: destroy the triggering unit if it has 3 or less Def.
+U|4|U|Mistwalker|Spirit|3/3|Teleport. Night: Lurk.
+U|5|U|Elder Treant|Treant|3/7|Guard, Grow. Order (Cooldown 2): friendly units beside this gain Grow.
+U|5|U|Stormhorn Elk|Beast|5/4|Charge. On play: Shift the enemy units opposite the lanes beside this away from it.
+U|5|U|Oracle Guard|Elf|3/5|Guard. On play: Lock an enemy intent.
+U|6|U|Moonwell Guardian|Treant|4/7|Guard, Grow. Night: Retaliate.
+U|1|S|Entangle|Folk||Lock an enemy unit with 3 or less Atk.
+U|1|S|Nightfall|Folk||It becomes Night. Draw a card.
+U|1|S|Dawnbreak|Folk||It becomes Day. A friendly unit gets Shielded 2.
+U|1|S|Shadowed Path|Folk||Your next Ambush unit this round costs 2 less. Draw a card.
+U|2|S|Bloom|Folk||Friendly units with Grow get +1/+1.
+U|2|S|Riptide of Leaves|Folk||Shift two enemy units.
+U|2|S|Second Sight|Folk||Reveal twice. Then Lock a revealed enemy intent with threat cost 1.
+U|2|S|Hunter's Lure|Folk||Shift an enemy unit into the empty space opposite a friendly unit. That friendly unit gets Empowered 2.
+U|2|S|Overgrowth|Folk||A friendly unit with Grow grows twice now.
+U|2|S|Read the Stars|Folk||Look at the top 3 cards of a foe's deck and put them back in any order. Reveal.
+U|3|S|Unweave Fate|Folk||Cancel a revealed enemy intent. Reveal.
+U|3|S|Feral Call|Folk||Summon a 3/3 Wild Boar with Charge into an empty space in your lanes. Shift the enemy unit opposite it.
+U|3|S|Binding Roots|Folk||Lock an enemy unit and Stun it.
+U|3|S|Moonlight Volley|Folk||Deal 2 damage to each enemy unit opposite a friendly Elf. Night: 3 damage instead.
+U|4|S|Stampede|Folk||Shift each enemy unit. Friendly Beasts get Empowered 2.
+U|1|E|Ferngrowth|Folk||Enchant a friendly space: the unit here has Grow. Night: it also has Lurk.
+U|2|E|Snare Line|Folk||Enchant an enemy space: the next unit that enters or is Shifted here is Locked.
+U|2|E|Spike Trench|Folk||Enchant an enemy space: whenever a unit is Shifted into this space, it takes 3 damage.
+U|2|E|Will-o'-the-Wisp Lights|Folk||Enchant an enemy space: at Night, the unit here has −2 Atk.
+U|2|E|Sylvan Shrine|Folk||Enchant a friendly space: at the start of each round, Reveal.
+U|3|E|Rootbind|Folk||Enchant an enemy space: the unit here is Immobile and can't Mobilise.
+U|3|E|Hollow Log|Folk||Enchant a friendly space: Ambush units played here cost 1 less and get +1/+1 when they flip.
+U|3|E|Tanglewood|Folk||Enchant an enemy space: the unit here can't Mobilise and takes 1 damage at the end of each round.
+R|3|U|Twin-Faced Stag|Spirit|3/3|Dayform: Guard and Grow. Nightform: becomes 5/2 with Sneak and Overrun.
+R|4|U|Thornguard Blademaster|Elf|4/4|Ambush: destroy the triggering unit. This gains Nimble.
+R|4|U|Moonsinger of Sylmorin|Elf|2/4|Whenever it becomes Night, draw a card and friendly units get Empowered 1. Whenever it becomes Day, friendly units get Shielded 1.
+R|5|U|Herald of Nyphoros|Beast|5/5|Charge, Overrun. On play: Shift up to 2 enemy units.
+R|5|U|The Oracle Council|Elf|2/5|At the start of each round, Reveal, then Lock the enemy intent with the lowest threat cost.
+R|6|U|Heartwood Ancient|Treant|4/9|Guard, Grow. Your other units with Grow grow twice.
+R|3|S|Spring Equinox|Folk||Friendly units with Grow grow twice. It becomes Day.
+R|5|S|Sylmorin's Prophecy|Folk||Reveal every hidden intent. Lock 2 enemy intents.
+R|5|S|The Boar Wakes|Folk||Summon a 6/6 Boar of Nyphoros with Charge and Overrun into an empty space in your lanes. Shift each enemy unit opposite the lanes beside it away from it.
+R|2|E|Moonwell|Folk||Enchant a friendly space: whenever it becomes Night, draw a card and the unit here grows.
+R|4|E|The Endless Hunt|Folk||Enchant an enemy space: whenever a unit enters or is Shifted here, it's Locked and takes 2 damage.
+T|Wild Boar|Beast|3/3|Charge.
+T|Boar of Nyphoros|Beast|6/6|Charge, Overrun.

@@ -1,0 +1,93 @@
+FAC|The West Reaches|Witches, liches and the monsters of the Isles. Death is a resource. Units leave Last Words behind, rise again as Risen or Undying, and are Devoured to feed bigger beasts. Wounded monsters fight harder (Bloodied). Forbidden spells come back through Flashback, and their power is paid for with Overload and with Curses shuffled into your own deck.|Last Words · Devour · Bloodied · Flashback · Curses for power · Overload (the Forbidden drawback) · Undying and Risen
+RULER|Vaelthar the Unburied|Lich-lord of the West Reaches|Whenever a friendly unit that isn't a token and doesn't have Undying is destroyed, summon a 1/1 Husk into its space. Your Husks get +0/+1. Your Flashback costs are 1 less.|Your deck may contain 3 copies of each uncommon Undead.
+SIG|2|Rise Again|Forbidden|2 copies · play only once per round|Return a unit that isn't rare from your Graveyard to an empty space in your lanes as Risen.
+RULER|Mother Gristle|Eldest of the Coven|Whenever you cast a Forbidden spell, deal 2 damage to the enemy unit with the lowest remaining Def in your lanes, and your life gains 1.|Your deck holds 3 Curses (Rot, Blood Debt and Gnawing Hunger) on top of its 30 cards. In return, you may include 2 copies of each rare.
+SIG|1|The Coven's Curse|Forbidden|2 copies · play only once per round|Deal 3 damage to an enemy unit. It gets Weakened 1. Overload 1.
+RULER|Skarrow|the Beast of the Isles|Whenever a friendly unit is destroyed, your unit with the highest Atk gets +1/+1 this battle. Your Bloodied units have +1 Atk.|Your deck may include up to 4 Beasts from Lómen.
+SIG|1|Feeding Frenzy|Forbidden|2 copies · play only once per round|A friendly unit Devours a friendly unit beside it.
+C|1|U|Shambling Corpse|Undead|1/2|Undying.
+C|1|U|Grave Rat|Monster|1/1|Last Words: deal 1 damage to the enemy unit opposite this.
+C|2|U|Bone Thrall|Undead|2/2|Last Words: a friendly Undead gets +1/+1.
+C|2|U|Coven Hag|Witch|1/3|Whenever you cast a Forbidden spell, this gets +1 Atk this battle.
+C|2|U|Ghoul|Undead|2/2|Bloodied: +2 Atk.
+C|2|U|Gravedigger|Necromancer|2/3|Last Words: draw a card.
+C|2|U|Bat Swarm|Monster|2/2|Mobile 2. Bloodied: Nimble.
+C|2|U|Marsh Ogre|Monster|4/3|On play: add a Rot to your deck.
+C|3|U|Corpse Feeder|Monster|3/3|Devour.
+C|3|U|Lich's Apprentice|Necromancer|2/3|On play: return a unit that costs 2 or less from your Graveyard to an empty space beside this as Risen.
+C|3|U|Plague Bearer|Undead|2/3|Last Words: deal 1 damage to the enemy units opposite this lane and the lanes beside it.
+C|0|S|Blood Offering|Forbidden||A friendly unit takes 2 damage. You have 2 more mana this round. Overload 1.
+C|1|S|Necrotic Bolt|Forbidden||Deal 2 damage to an enemy unit. Flashback (3).
+C|1|S|Hex of Frailty|Forbidden||An enemy unit gets Weakened 2 and Exposed 1.
+C|1|S|Grave Pact|Forbidden||Destroy a friendly unit. Draw 2 cards.
+C|2|S|Raise Dead|Forbidden||Return a unit that costs 3 or less from your Graveyard to an empty space in your lanes as Risen.
+C|2|S|Dark Bargain|Forbidden||Draw 3 cards. Add a Blood Debt to your deck.
+C|2|S|Bone Spear|Forbidden||A friendly unit takes 1 damage. Deal 3 damage to an enemy unit.
+C|1|E|Withering Curse|Forbidden||Enchant an enemy space: the unit here has Wither.
+C|2|E|Open Grave|Forbidden||Enchant a friendly space: when a unit here that isn't a token is destroyed, summon a 2/2 Ghoul here.
+U|1|U|Plague Rats|Monster|1/1|Last Words: the enemy unit opposite this gets Wither.
+U|1|U|Bone Puppet|Undead|1/1|Undying. Last Words: a friendly unit gets Shielded 1.
+U|1|U|Blood Imp|Monster|2/1|Charge. Overload 1.
+U|2|U|Shadow Hound|Monster|2/2|Sneak. Bloodied: +2 Atk.
+U|2|U|Cursed Squire|Undead|3/3|On play: add a Rot to your deck.
+U|2|U|Bloodletter Witch|Witch|1/3|Order: this takes 1 damage, and a friendly unit gets Empowered 2.
+U|2|U|Crypt Keeper|Necromancer|1/3|Order (Cooldown 2): your next Flashback this round costs 2 less.
+U|2|U|Carrion Crow|Monster|2/1|Mobile 2. Whenever a unit is destroyed, this gets +1 Atk this round.
+U|2|U|Curse Eater|Witch|2/2|On play: Cleanse your hand. This gets +1/+1 for each Curse removed.
+U|3|U|Drowned Witch|Witch|2/4|Last Words: return a Forbidden spell from your Graveyard to your hand.
+U|3|U|Death Knight|Undead|3/3|Undying. Bloodied: Overrun.
+U|3|U|Gnasher|Monster|2/2|Devour. Bloodied: +2 Atk.
+U|3|U|Hexed Champion|Undead|4/4|On play: add a Gnawing Hunger to your deck.
+U|3|U|Witch of the Barrows|Witch|2/3|Whenever you draw a Curse, deal 2 damage to an enemy unit.
+U|3|U|Gravecaller|Necromancer|2/4|Order (2, Cooldown 1): summon a 1/1 Husk as Risen into an empty space beside this.
+U|3|U|Wailing Spirit|Undead|2/2|Lurk. Last Words: enemy units get Weakened 1.
+U|3|U|Mire Leech|Monster|2/3|Bloodied: Retaliate. At the end of each round, remove 1 damage from this.
+U|3|U|Toadstool Familiar|Monster|1/3|Last Words: a friendly Witch gets +2/+2.
+U|4|U|Bone Golem|Undead|4/5|Last Words: summon a 1/1 Husk into this space and one into an empty space beside it.
+U|4|U|Manticore|Monster|4/4|Devour. Nimble.
+U|4|U|Ghast Lord|Undead|3/4|Your other Undead have "Last Words: deal 1 damage to the enemy unit opposite this."
+U|4|U|Flesh Weaver|Necromancer|2/5|Whenever a friendly unit Devours, draw a card.
+U|4|U|Coven Elder|Witch|3/4|Your Forbidden spells cost 1 less, and each has Overload 1.
+U|4|U|Blood Ogre|Monster|5/4|Bloodied: +2 Atk and Overrun.
+U|5|U|Ghoul Matron|Undead|3/5|At the end of each round, if a friendly unit was destroyed this round, summon a 2/2 Ghoul into an empty space beside this.
+U|5|U|Chimera of the Isles|Monster|5/5|Devour. If it Devours, it also gains the Devoured unit's keywords.
+U|5|U|Barrow Wight|Undead|4/4|Undying. Last Words: return a Forbidden spell from your Graveyard to your hand.
+U|6|U|Corpse Colossus|Undead|5/7|Guard. Costs 1 less for each friendly unit destroyed this battle (up to 3 less).
+U|1|S|Exhume|Forbidden||Return a unit from your Graveyard to your hand. Flashback (2).
+U|1|S|Feast of Flesh|Forbidden||A friendly unit Devours a friendly unit beside it.
+U|1|S|Death Whisper|Forbidden||A friendly unit gets +1 Atk and gains "Last Words: draw a card."
+U|1|S|Bleed|Forbidden||A friendly unit takes 1 damage and gets Empowered 3.
+U|2|S|Soul Harvest|Forbidden||Destroy a friendly unit. Deal damage equal to its Atk to an enemy unit. Flashback (4).
+U|2|S|Harvest Ritual|Forbidden||Destroy a friendly unit. You have mana equal to its cost more this round. Overload 1.
+U|2|S|Corpse Explosion|Forbidden||Destroy a friendly unit. Deal 2 damage to the enemy units opposite its lane and the lanes beside it.
+U|2|S|Blood Price|Forbidden||Your life loses 3. Draw 2 cards. You have 1 more mana this round.
+U|2|S|Necrotic Surge|Forbidden||Friendly Undead get Empowered 2. Flashback (3).
+U|2|S|Grave Rot|Forbidden||An enemy unit gets Wither and Weakened 1. Flashback (2).
+U|2|S|Cleansing Pyre|Folk||Cleanse your hand. For each Curse removed, deal 2 damage to an enemy unit.
+U|3|S|Hex of Unmaking|Forbidden||Deal 5 damage to an enemy unit. Overload 2.
+U|3|S|Curse of the Drowned|Forbidden||Deal 3 damage to each enemy unit. Add a Rot and a Blood Debt to your deck.
+U|3|S|Unholy Pact|Forbidden||Draw 3 cards. Overload 2.
+U|4|S|Mass Grave|Forbidden||Return up to 3 units that cost 2 or less from your Graveyard to empty spaces in your lanes as Risen.
+U|4|S|Night of the Dead|Forbidden||Summon a 1/1 Husk into each empty space in your lanes. Add a Rot to your deck.
+U|1|E|Coven Circle|Forbidden||Enchant a friendly space: whenever you cast a Forbidden spell, the unit here gets +1/+1.
+U|2|E|Curse of Rot|Forbidden||Enchant an enemy space: the unit here takes 1 damage at the end of each round.
+U|2|E|Bone Pit|Forbidden||Enchant a friendly space: when the unit here is destroyed, its Last Words trigger twice.
+U|2|E|Blood Altar|Forbidden||Enchant a friendly space: the unit here has +2 Atk and Wither.
+U|2|E|Hex Lantern|Forbidden||Enchant a friendly space: whenever you draw a Curse, the unit here gets +2/+2.
+U|3|E|Gibbet|Forbidden||Enchant an enemy space: when the unit here is destroyed, summon a 1/1 Husk into the friendly space opposite.
+R|3|U|The Pale Gravekeeper|Necromancer|2/4|The first time each round a friendly unit's Last Words trigger, they trigger again.
+R|4|U|Hag Matriarch|Witch|3/5|Whenever you draw a Curse, deal 3 damage to an enemy unit and draw a card.
+R|5|U|Bone Wyrm|Undead|5/5|Undying. Last Words: deal 2 damage to the enemy units opposite this lane and the lanes beside it.
+R|5|U|Brood-Mother of the Isles|Monster|4/5|Whenever a friendly unit Devours, it gets an extra +1/+1. Last Words: summon two 2/2 Ghouls into this space and an empty space beside it.
+R|6|U|Lich of the Drowned Isle|Undead|4/6|Your Forbidden spells without Flashback have Flashback (their cost + 2).
+R|6|U|Nightmare Beast|Monster|5/4|Devour. Bloodied: Nimble and Overrun.
+R|8|U|Stitched Abomination|Undead|6/7|Devour. Costs 1 less for each unit in your Graveyard (up to 6 less).
+R|3|S|Pact of the Hollow Crown|Forbidden||Add 3 Curses to your deck. For the rest of this battle, your Forbidden spells cost 2 less.
+R|4|S|Necromantic Tide|Forbidden||Return every unit that costs 3 or less from your Graveyard to empty spaces in your lanes as Risen. Overload 2.
+R|5|S|Army of the Dead|Forbidden||Summon a 2/2 Ghoul into each empty space in your lanes. Flashback (7).
+R|2|E|Witch-Queen's Cauldron|Forbidden||Enchant a friendly space: whenever you draw a Curse, draw a card and you have 1 more mana this round.
+T|Husk|Undead|1/1|—
+T|Ghoul|Undead|2/2|Bloodied: +2 Atk.
+T|Rot (Curse)|—|—|Unplayable. When you draw it, a friendly unit takes 1 damage.
+T|Blood Debt (Curse)|—|—|Costs 1 to discard. If it's still in your hand at the end of the round, your life loses 2.
+T|Gnawing Hunger (Curse)|—|—|Unplayable. While it's in your hand, your hand size is 1 smaller.
