@@ -552,24 +552,19 @@
     const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack" aria-hidden="true"><i></i><i></i><i></i></span><b>${list.length}</b><span>${label}</span></button>`;
     const passTitle = G.players.length > 1 ? 'Pass (E): the Main Phase ends once everyone has passed' : 'Pass (E): end the Main Phase';
     return `<section class="pp" style="--pc:${pc(P.i)}">
-      <div class="pdock">
-        <div class="pside pleft">
-          <div class="prow2"><span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>${pile('deck', 'Deck', P.deck)}</div>
+        <div class="pctrl">
+          <div class="pmana">
+          <div class="mana orb ${fire ? 'fire' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
+            ${fire ? flameSvg() : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
+          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
+          </div>
+          <span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
+          <div class="ppass">${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
         </div>
         <div class="hwrap"><div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
         </div>
-        <div class="pside pmana">
-          <div class="mana orb ${fire ? 'fire' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
-            ${fire ? flameSvg() : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
-          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
-        </div>
-        <div class="pside pright">
-          ${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}
-          <div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div>
-          ${pile('grave', 'Graveyard', P.grave)}
-        </div>
-      </div>
+        <div class="ppiles">${pile('deck', 'Deck', P.deck)}${pile('grave', 'Graveyard', P.grave)}</div>
     </section>`;
   }
   function canUndo() {
@@ -700,10 +695,11 @@
     const ph = G.phase === 'endmain' ? 'main' : G.phase;
     return `<main class="game table ph-${ph}">${UI.tools ? toolsBar() : ''}
       <section class="hud">${hudHTML(G, pv)}</section>
-      <aside class="lside">${lifeOrb(G, pv)}${seatTabs(G)}</aside>
+      <aside class="lside">${seatTabs(G)}${logHTML(G)}</aside>
+      <div class="lifec">${lifeOrb(G, pv)}</div>
       <div class="centre">${intentsRail(G)}
         <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}${UI.sph ? `;--sph:${UI.sph}px` : ''}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div></div>
-      <aside class="side">${queueBar(G)}${logHTML(G)}</aside>
+      <aside class="side">${queueBar(G)}</aside>
       ${playerPanel(G)}</main>
       ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
   }
@@ -1062,31 +1058,24 @@
   // neighbours stepping aside, so no card ever covers them.
   function fitHand() {
     const h = $('.pp .hand.fan'); if (!h) return;
-    const wrap = h.closest('.hwrap'), dock = h.closest('.pdock');
-    const cs = h.querySelectorAll('.card'), n = cs.length;
-    const side = matchMedia('(min-width: 900px)').matches && dock;
-    if (!n) { if (wrap) wrap.style.width = ''; return; }
+    const cs = h.querySelectorAll('.card'), n = cs.length; if (!n) return;
     const cw = cs[0].offsetWidth, chh = cs[0].offsetHeight;
-    const ext = el => { let l = Infinity, r = -Infinity; for (const c of el.children) { const b = c.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } } return r > l ? r - l : 0; };
-    let W = h.clientWidth - 24 - 40;
-    let avail = 0, A = 20;
-    if (side) {
-      const gap = parseFloat(getComputedStyle(dock).columnGap) || 0;
-      const L = $('.pp .pleft'), M = $('.pp .pmana'), R = $('.pp .pright');
-      avail = dock.clientWidth - ext(L.firstElementChild || L) - M.offsetWidth - ext(R) - gap * 3;
-      const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0, rE = ((n - 1) / 2 * step) * Math.PI / 180;
-      // how far the end card's tilt carries its edge outward at the height of the piles beside it
-      const hang = parseFloat(getComputedStyle(h.closest('.pp')).getPropertyValue('--hang')) || 0;
-      const tilt = (cw / 2) * Math.cos(rE) + (0.4 * chh + hang + 140) * Math.sin(rE) - cw / 2;
-      A = Math.ceil(Math.max(0.06 * cw, Math.max(0, tilt) + 14) + 4); // 14: neighbours of a hovered card step aside
-      W = avail - 24 - 2 * A;
-    }
+    // keep room on each side for the fan's tilt, a hovered card's growth and its neighbours stepping
+    // aside, so the hand never covers the Queue or the deck and graveyard beside it
+    const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0, rE = ((n - 1) / 2 * step) * Math.PI / 180;
+    // how much of the hand hangs below the bottom edge: the hover lift raises a card by this much more
+    h.classList.remove('scroll');
+    const hang = Math.max(0, Math.round(chh + 12 - h.clientHeight));
+    h.style.setProperty('--hang', hang + 'px');
+    const tilt = (cw / 2) * Math.cos(rE) + (0.4 * chh + hang + 140) * Math.sin(rE) - cw / 2;
+    const A = Math.ceil(Math.max(0.06 * cw, Math.max(0, tilt) + 14) + 4);
+    const W = h.clientWidth - 24 - 2 * A;
     let ov = n > 1 ? Math.min(-14, (W - n * cw) / (n - 1)) : 0, scroll = false;
-    if (cw + ov < 36) { scroll = true; ov = 6; }
+    if (cw + ov < 24) { scroll = true; ov = 6; }
     h.classList.toggle('scroll', scroll);
+    if (scroll) h.style.setProperty('--hang', '0px');
     for (const c of cs) { const t = c.querySelector('.tx'); if (t) c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
     h.style.setProperty('--ov', Math.floor(ov) + 'px');
-    if (wrap) wrap.style.width = side && !scroll ? Math.floor(Math.min(avail, Math.max(Math.min(440, avail), n * cw + (n - 1) * Math.floor(ov) + 24 + 2 * A))) + 'px' : '';
   }
   // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
   // still gets its moment before the Main Phase banner replaces it; enemy steps get a smaller ribbon.

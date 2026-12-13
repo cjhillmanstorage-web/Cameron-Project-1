@@ -864,13 +864,69 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .mana.orb.fire.noburn .flames{opacity:.35}
 @media(max-width:560px){.pp .pright{grid-template-areas:"grave pass" "grave mini";grid-template-columns:auto auto}.pp .pright .pmini{flex-direction:row}.pp .pright .pmini .b{width:44px;min-height:28px;font-size:12px}.pdock{gap:6px 4px}}
 
-/* wide screens: the hand is only as wide as its cards, with the deck, mana and graveyard against it */
-@media(min-width:900px){
-  .pdock{display:flex;align-items:flex-end;gap:0}
-  .pdock>.pleft{flex:1 1 0;min-width:max-content;align-items:stretch}
-  .pdock>.pleft .prow2{justify-content:space-between}
-  .pdock>.hwrap{flex:0 1 auto;max-width:100%}
-  .pdock>.pmana{flex:none;width:auto;min-width:calc(var(--d,84px) + 22px)}
-  .pdock>.pright{flex:1 1 0;min-width:max-content;justify-content:start}
-  .pp .hand.fan:not(.scroll) .card:hover~.card{translate:14px 0}.pp .hand.fan:not(.scroll) .card:has(~.card:hover){translate:-14px 0}
+
+/* ---------- battle layout: board on top; mana, ruler and Pass beneath it; the Queue, hand and piles along the bottom ---------- */
+.game.table{grid-template-columns:190px 250px minmax(0,1fr) 220px;grid-template-rows:auto auto minmax(400px,1fr) auto minmax(118px,max-content);
+  grid-template-areas:"tools tools tools tools" "hud hud hud hud" "lside centre centre centre" "life side ctrl ." "life side dock piles";column-gap:12px}
+.game.table .pp{display:contents}
+.game.table .lside{grid-area:lside;padding-top:4px;overflow:hidden;align-items:stretch}
+.lside .ptabs{margin-top:0}
+.lside .log{flex:1;min-height:90px;display:flex;flex-direction:column;width:100%}.lside .log ol{flex:1;min-height:0;max-height:none}
+.game.table .side{grid-area:side;padding-bottom:8px;min-height:0}
+.side .qbar{flex:1;max-height:none;min-height:0}
+.lifec{grid-area:life;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;padding:0 0 10px;min-width:0}
+.lifec .lifeorb{--d:150px}.lifec .lifeorb b{font-size:46px}
+.lifec .olab{align-self:stretch;text-align:center;max-width:150px}
+.lifec .pv{display:flex;flex-direction:column;gap:4px;text-align:center;max-width:180px;order:-1}
+.lifec .pv p{margin:0;font-size:13px;line-height:1.25}
+/* the row under the board: mana, the ruler, Pass */
+.pctrl{grid-area:ctrl;display:flex;justify-content:center;align-items:center;gap:30px;padding:4px 0 6px;position:relative;z-index:1}
+.game.table .centre{position:relative;z-index:2} /* the mana flame rises from behind the table edge */
+.pctrl .pmana{display:flex;flex-direction:column;align-items:center;padding:0;gap:0}
+.pctrl .mana.orb{--d:76px;margin:6px 0 8px}.pctrl .mana.orb>b{font-size:27px}
+.pctrl .bst{display:none}
+.pctrl .rport{position:relative;width:auto;padding:0;background:none;border:0;box-shadow:none;gap:3px;isolation:isolate}
+.pctrl .rport::before{content:"";position:absolute;left:50%;top:-4px;width:96px;height:91px;margin-left:-48px;z-index:-1;clip-path:polygon(50% 0,100% 38%,81% 100%,19% 100%,0 38%);background:linear-gradient(160deg,#f3d68e,#a87a30 55%,#5a3c14)}
+.pctrl .rport .rpa{width:88px;height:84px;border-radius:0;clip-path:polygon(50% 0,100% 38%,81% 100%,19% 100%,0 38%);box-shadow:none}
+.pctrl .rport>b{font-size:12px;max-width:120px;margin-top:4px}
+.pctrl .rport:hover::before,.pctrl .rport:focus-visible::before{background:linear-gradient(160deg,#fff2c8,#d4a54e 55%,#7a5420)}
+.pctrl .ppass{display:flex;align-items:center;gap:8px}
+.pctrl .passbtn{width:92px;height:92px;font-size:17px}.pctrl .passbtn small{font-size:10.5px}
+.pctrl .pmini{display:flex;flex-direction:column;gap:4px}.pctrl .pmini .b{min-height:30px;width:62px;padding:2px 6px;font-size:13.5px}
+/* the hand on its tray */
+.game.table .hwrap{grid-area:dock;position:relative;z-index:9;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start;min-height:0;border-radius:16px 16px 0 0;padding:4px 0 0;border:1px solid #4a3a26;border-bottom:0;
+  background:radial-gradient(ellipse 60% 120% at 50% 120%,rgba(240,162,58,.09),transparent 70%),linear-gradient(180deg,#251d16,#120e0a);box-shadow:var(--trim),0 -10px 30px rgba(0,0,0,.6)}
+.game.table .hwrap::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--pc) 70%,var(--gold)),transparent)}
+/* the hand sinks below the table edge when the screen is short; a card you point at still rises fully (fitHand sets --hang) */
+.game.table .pp .hand.fan{height:calc(var(--chh) + 12px - 46px);flex:0 1 auto;min-height:0}
+.game.table .pp .hand.fan.scroll{height:auto;flex:1 1 auto}
+.ppiles{grid-area:piles;display:flex;align-items:flex-end;justify-content:center;gap:16px;padding-bottom:12px}
+.ppiles .pile{width:90px;min-height:118px}.ppiles .pile .stack{width:64px;height:86px;margin-bottom:5px}.ppiles .pile>b{top:28px;min-width:34px;height:34px;font-size:16px}.ppiles .pile>span:last-child{font-size:13px}
+.pp .hand.fan .card:hover~.card{translate:14px 0}.pp .hand.fan .card:has(~.card:hover){translate:-14px 0}
+.pp .hand.fan.scroll .card~.card,.pp .hand.fan.scroll .card:has(~.card:hover){translate:none}
+@media(max-height:860px){.lifec .lifeorb{--d:120px}.lifec .lifeorb b{font-size:38px}.pctrl{gap:24px;padding:2px 0 4px}.pctrl .mana.orb{--d:64px}.pctrl .mana.orb>b{font-size:23px}
+  .pctrl .rport::before{width:78px;height:74px;margin-left:-39px}.pctrl .rport .rpa{width:72px;height:68px}.pctrl .passbtn{width:78px;height:78px;font-size:15px}.pctrl .passbtn small{display:none}
+  .ppiles .pile{width:74px;min-height:96px}.ppiles .pile .stack{width:52px;height:70px}.ppiles .pile>b{top:20px}}
+@media(max-width:1180px){
+  .game.table{grid-template-columns:200px minmax(0,1fr) 180px;grid-template-rows:auto auto auto minmax(300px,1fr) auto minmax(118px,max-content);
+    grid-template-areas:"tools tools tools" "hud hud hud" "centre centre life" "centre centre lside" "side ctrl ." "side dock piles"}
+  .game.table .lside{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:0}
+  .lside .ptabs{flex-direction:column}.lside .ptab{width:100%}
+  .lifec{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;padding:0}
+  .lifec .lifeorb{--d:84px}.lifec .lifeorb b{font-size:28px}.lifec .olab{display:none}.lifec .pv{order:0;max-width:none;flex:1 1 80px;text-align:left}
+  .ppiles{flex-direction:row;align-items:flex-end;gap:8px}
+  .ppiles .pile{width:70px;min-height:88px}.ppiles .pile .stack{width:48px;height:64px}.ppiles .pile>b{top:16px}
 }
+@media(max-width:760px){
+  .game.table .lside{order:7}.lifec{order:1}.centre{order:2}.pctrl{order:3}.game.table .hwrap{order:4}.ppiles{order:5}.game.table .side{order:6}
+  .pctrl{gap:14px;flex-wrap:wrap}.ppiles{flex-direction:row;padding-bottom:6px}
+  .game.table .hwrap{margin:0 -8px;border-radius:14px 14px 0 0}.game.table .pp .hand.fan{height:auto}
+  .lside .log{max-height:200px}
+}
+@media(max-height:780px){.pctrl{gap:20px;padding:0 0 2px}.pctrl .mana.orb{--d:54px;margin:4px 0 6px}.pctrl .mana.orb>b{font-size:20px}.pctrl .mana.orb .ol{font-size:9px;bottom:-9px}
+  .pctrl .rport::before{width:64px;height:61px;margin-left:-32px;top:-3px}.pctrl .rport .rpa{width:58px;height:55px}.pctrl .rport>b{font-size:10.5px;margin-top:2px}
+  .pctrl .passbtn{width:62px;height:62px;font-size:12.5px}.pctrl .pmini .b{min-height:26px;width:56px;font-size:12.5px}
+  .game.table .hwrap .abar{min-height:28px;font-size:13px;padding:1px 10px}.lifec .lifeorb{--d:104px}.lifec .lifeorb b{font-size:32px}}
+@media(max-height:780px){.lifec .olab{display:none}.ppiles{padding-bottom:6px}.ppiles .pile{width:64px;min-height:82px}.ppiles .pile .stack{width:44px;height:58px}.ppiles .pile>b{top:12px}}
+@media(max-height:780px) and (min-width:1181px){.game.table{grid-template-rows:auto auto minmax(388px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
+@media(max-height:780px) and (max-width:1180px) and (min-width:761px){.game.table{grid-template-rows:auto auto auto minmax(290px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
