@@ -2137,6 +2137,6 @@
     render();
   };
   startApp({});
-  window.DEMO = { get S() { return S; }, UI, ON, render, tick, view: () => (isHost() ? shareView() : S) };
+  window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
   startOnline();
 }
