@@ -445,7 +445,7 @@
   window.ART = function (id) {
     if (cache[id]) return cache[id];
     const d = CARDS[id] || {};
-    const spec = A[id] || [d.enemy ? 'EB' : PAL[d.fac] ? d.fac : 'D', KIND_BG[d.type] || 'hills', [['disc', 100, 62, 0.8]]];
+    const spec = A[id] || A[d.art] || [d.enemy ? 'EB' : PAL[d.fac] ? d.fac : 'D', KIND_BG[d.type] || 'hills', [['disc', 100, 62, 0.8]]];
     const [pk, bg, parts] = spec, p = PAL[pk], r = rng(hash(id));
     const body = parts.map(([k, x, y, s, rot, o]) => { const b = F[k](p, o || {}); return g(x, y, s, rot, o && o.flip ? `<g transform="scale(-1 1)">${b}</g>` : b); }).join('');
     // Each picture becomes one cached image, so cards on screen cost no more than a plain <img>.

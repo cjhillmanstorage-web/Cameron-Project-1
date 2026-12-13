@@ -1,0 +1,165 @@
+// Idavale: small, brave beastfolk of the Vale who go wide and fight side by side.
+// Bonded, Vanguard, Adventure, the Monarch, Company, Underdog.
+'use strict';
+(function () {
+  const K = CK, { U, S, N, Tk } = K.mkFac('I'), D = K.D;
+  const A = K.adv;
+  const bonded = (L) => K.self(K.bonded, L), van = (L) => K.self(K.vanguard, L);
+  const monSelf = L => K.self((G, u) => K.mon(G, E.ctl(G, u)), L);
+  const oppAtk = (G, u) => { const o = K.opp(G, u); return o ? E.stats(G, o).atk : -1; };
+  const shootOpp = (G, x, n) => { const t = K.opp(G, x.src); if (t) E.dmgUnit(G, t, n, x.src); };
+  const topBottom = (G, pi) => { const P = G.players[pi], t = P.deck[0]; if (t && (D(G.c[t].id).cost || 0) > P.max + 1) { P.deck.push(P.deck.shift()); E.log(G, `${P.name} puts the top card of their deck on the bottom.`); } };
+  const pairSummon = (G, pi, a, b) => { const [l1, l2] = K.pair(G, pi); if (l1 != null) E.summon(G, 'a', pi, a, l1, '→'); if (b && l2 != null) E.summon(G, 'a', pi, b, l2, '→'); else if (b) E.summon(G, 'a', pi, b, null, '→'); };
+  const moveTo = (G, uid, pi) => {
+    const ls = K.emptyMine(G, pi); if (!ls.length) return false;
+    const l = ls.find(x => G.enemy[x]) ?? ls[0]; E.moveUnit(G, uid, l); return true;
+  };
+  const advEnter = (a, d, kw) => K.on((G, x) => { if (K.fromAdv(G, x)) { K.buff(G, x.src, a, d, 'Adventure'); if (kw) K.give(G, x.src, kw, 'Adventure'); } });
+  const withFriend = (G, pi) => K.myUnits(G, pi).filter(u => K.beside(G, u).length);
+  const cards = [
+    // ----- commons -----
+    U('i_squire', 'C', 1, 'Mouse Squire', 'Mouse', '1/2', [], 'Bonded: +1/+1.', { aura: bonded({ atk: 1, def: 1, label: 'Bonded +1/+1' }) }),
+    U('i_courier', 'C', 1, 'Hare Courier', 'Hare', '1/1', ['Swift'], '', { adv: A(1, 'Errand', 'none', 'draw a card.', (G, x) => E.draw(G, x.who, 1)) }),
+    U('i_scout', 'C', 1, 'Field Scout', 'Mouse', '1/1', [], 'Vanguard: +1 Atk and Nimble.', { aura: van({ atk: 1, kw: ['Nimble'], label: 'Vanguard: +1 Atk, Nimble' }) }),
+    U('i_skirmisher', 'C', 2, 'Fox Skirmisher', 'Fox', '2/2', ['Underdog', 'Mobile 2'], ''),
+    U('i_longbow', 'C', 2, 'Mouse Longbow', 'Mouse', '1/2', [], '', { act: K.order(0, 1, 'none', 'Order (Cooldown 1): deal 1 damage to the enemy unit opposite this.', (G, x) => shootOpp(G, x, 1)) }),
+    U('i_shieldmice', 'C', 2, 'Shield-Mice', 'Mouse', '1/3', ['Guard'], 'Bonded: +0/+2.', { aura: bonded({ def: 2, label: 'Bonded +0/+2' }) }),
+    U('i_healer', 'C', 2, 'Village Healer', 'Rabbit', '1/3', [], '', { adv: A(1, 'Poultice', 'friendlyUnit', 'remove 3 damage from a friendly unit.', (G, x) => E.heal(G, x.tgt.uid, 3)) }),
+    U('i_owl', 'C', 2, 'Owl Sentinel', 'Bird', '2/2', ['Lurk'], 'On play: look at the top card of your deck. You may put it on the bottom.', { onPlay: K.on((G, x) => topBottom(G, x.who)) }),
+    U('i_hedgehare', 'C', 2, 'Hedge Hare', 'Hare', '2/1', ['Charge'], 'Bonded: +1 Atk.', { aura: bonded({ atk: 1, label: 'Bonded +1 Atk' }) }),
+    U('i_badger', 'C', 3, 'Badger Warden', 'Badger', '1/5', ['Guard'], 'Vanguard: Retaliate.', { aura: van({ kw: ['Retaliate'], label: 'Vanguard: Retaliate' }) }),
+    U('i_stagknight', 'C', 3, 'Stag Knight', 'Stag', '2/3', [], 'Company: +1 Atk for each friendly unit beside this.',
+      { aura: { fn(G, src, uid) { if (src === uid) { const n = K.beside(G, uid).length; if (n) return { atk: n, label: `Company +${n} Atk` }; } } } }),
+    U('i_boar', 'C', 3, 'Boar Rider', 'Boar', '3/2', ['Charge', 'Underdog'], ''),
+    U('i_wayfarer', 'C', 3, 'Fox Wayfarer', 'Fox', '2/3', [], '', { adv: A(2, 'Shortcut', 'friendlyUnit', 'a friendly unit can Mobilise again this round.', (G, x) => { G.c[x.tgt.uid].extraMob++; }) }),
+    S('i_chivalrous', 'C', 1, 'Chivalrous Charge', 'Folk', 'friendlyUnit', 'A friendly unit gets Empowered 2. If its Atk is lower than the enemy unit opposite it, it also gets Shielded 1.',
+      (G, x) => { const u = x.tgt.uid, low = E.stats(G, u).atk < oppAtk(G, u); K.emp(G, u, 2); if (low) K.shield(G, u, 1); }),
+    S('i_shoulder', 'C', 1, 'Shoulder to Shoulder', 'Folk', 'none', 'Friendly units with a friendly unit beside them get Shielded 1.', (G, x) => K.shield(G, withFriend(G, x.who), 1)),
+    S('i_callkin', 'C', 2, 'Call the Kin', 'Folk', 'none', 'Summon two 1/1 Field Mice into empty spaces beside each other in your lanes.', (G, x) => pairSummon(G, x.who, 't_fieldmouse', 't_fieldmouse')),
+    S('i_harvest', 'C', 2, 'Harvest Feast', 'Folk', 'none', 'Remove 2 damage from each friendly unit. Your life gains 2.', (G, x) => { K.heal(G, K.myUnits(G, x.who), 2); E.gainLife(G, 2); }),
+    S('i_talltale', 'C', 2, 'Tall Tale', 'Folk', 'none', 'Draw 2 cards. If you completed an Adventure this round, draw 3 instead.', (G, x) => E.draw(G, x.who, K.P(G, x.who).advRound === G.round ? 3 : 2)),
+    N('i_hedgerow', 'C', 1, 'Hedgerow', 'Folk', 'ally', 'Enchant a friendly space: the unit here has +0/+2. If it\'s Bonded, it also has +1 Atk.',
+      { spaceAura: K.on((G, en, u) => (K.bonded(G, u) ? { atk: 1, def: 2, label: '+1/+2' } : { def: 2, label: '+0/+2' })) }),
+    N('i_burrow', 'C', 2, 'Burrow', 'Folk', 'ally', 'Enchant a friendly space: the unit here has Lurk.', { spaceAura: K.on(() => ({ kw: ['Lurk'], label: 'Lurk' })) }),
+    // ----- uncommons -----
+    U('i_errand', 'U', 1, 'Mouse Errand-Runner', 'Mouse', '1/1', ['Swift'], '', { adv: A(1, 'Fetch Water', 'none', 'your life gains 2.', (G) => E.gainLife(G, 2)) }),
+    U('i_thimble', 'U', 1, 'Thimble Knight', 'Mouse', '1/2', ['Underdog'], 'Vanguard: Guard.', { aura: van({ kw: ['Guard'], label: 'Vanguard: Guard' }) }),
+    U('i_trickster', 'U', 2, 'Fox Trickster', 'Fox', '2/2', ['Sneak'], '', { adv: A(1, 'Misdirection', 'enemyUnit', 'an enemy unit gets Weakened 2.', (G, x) => E.status(G, x.tgt.uid, 'weak', 2)) }),
+    U('i_hawk', 'U', 2, 'Hawk Scout', 'Bird', '2/1', ['Mobile 3'], 'On play: if you\'re the Monarch, draw a card.', { onPlay: K.on((G, x) => { if (K.mon(G, x.who)) E.draw(G, x.who, 1); }) }),
+    U('i_bard', 'U', 2, 'Wandering Bard', 'Fox', '1/3', [], 'Whenever you complete an Adventure, this gets +1/+1.',
+      { onAdvDone: K.on((G, x) => { if (G.c[x.src].zone === 'board') K.buff(G, x.src, 1, 1, 'Wandering Bard'); }),
+        adv: A(2, 'Ballad of the Vale', 'none', 'friendly units get Empowered 1.', (G, x) => K.emp(G, K.myUnits(G, x.who), 1)) }),
+    U('i_shieldbearer', 'U', 2, 'Mouse Shieldbearer', 'Mouse', '1/4', ['Guard'], 'Bonded: Retaliate.', { aura: bonded({ kw: ['Retaliate'], label: 'Bonded: Retaliate' }) }),
+    U('i_twinhares', 'U', 2, 'Twin Hares', 'Hare', '2/2', [], 'On play: summon a 1/1 Hare into an empty space beside this.', { onPlay: K.on((G, x) => K.summonBeside(G, x.who, x.src, 't_hare')) }),
+    U('i_hedgehog', 'U', 2, 'Hedgehog Sentry', 'Hedgehog', '1/3', ['Retaliate'], 'Bonded: +1 Atk.', { aura: bonded({ atk: 1, label: 'Bonded +1 Atk' }) }),
+    U('i_forager', 'U', 2, 'Rabbit Forager', 'Rabbit', '1/3', [], 'This costs 1 less to play from its Adventure.', { advDisc: 1, adv: A(1, 'Forage', 'none', 'draw a card.', (G, x) => E.draw(G, x.who, 1)) }),
+    U('i_minstrel', 'U', 2, 'Minstrel Mouse', 'Mouse', '1/2', [], 'Whenever you complete an Adventure, a friendly unit gets Shielded 1.',
+      { onAdvDone: K.on((G, x) => { const u = K.myUnits(G, x.who).sort(K.byRem(G))[0]; if (u) K.shield(G, u, 1); }) }),
+    U('i_steward', 'U', 3, 'Steward\'s Knight', 'Mouse', '2/3', ['Guard'], 'Bonded: +1/+1.', { aura: bonded({ atk: 1, def: 1, label: 'Bonded +1/+1' }) }),
+    U('i_mcaptain', 'U', 3, 'Mouse Captain', 'Mouse', '2/3', [], 'Other friendly Mice get +1 Atk.', { aura: K.others((G, s, u) => K.tribe(G, u, 'Mouse'), { atk: 1, label: '+1 Atk' }) }),
+    U('i_sappers', 'U', 3, 'Badger Sappers', 'Badger', '3/3', [], '', { act: K.order(0, 2, 'none', 'Order (Cooldown 2): deal 2 damage to the enemy unit opposite this.', (G, x) => shootOpp(G, x, 2)) }),
+    U('i_vhare', 'U', 3, 'Vanguard Hare', 'Hare', '3/2', [], 'Vanguard: +1 Atk and Charge.', { aura: van({ atk: 1, kw: ['Charge'], label: 'Vanguard: +1 Atk, Charge' }) }),
+    U('i_crownbearer', 'U', 3, 'Crown-Bearer of the Vale', 'Mouse', '1/3', [], 'On play: you become the Monarch. While you\'re the Monarch, friendly units beside this get +1 Atk.',
+      { onPlay: K.on((G, x) => E.crown(G, x.who)), aura: K.others((G, s, u) => K.besideTest(G, s, u) && K.mon(G, E.ctl(G, s)), { atk: 1, label: '+1 Atk' }) }),
+    U('i_otter', 'U', 3, 'Otter Ferryman', 'Otter', '2/3', [], '', { adv: A(2, 'River Crossing', 'friendlyUnit', 'move a friendly unit to any empty space in your lanes and draw a card.', (G, x) => { moveTo(G, x.tgt.uid, x.who); E.draw(G, x.who, 1); }) }),
+    U('i_stagherald', 'U', 3, 'Stag Herald', 'Stag', '2/4', [], 'Vanguard: other friendly units get +1 Atk.', { aura: K.others((G, s) => K.vanguard(G, s), { atk: 1, label: '+1 Atk' }) }),
+    U('i_foxduelist', 'U', 3, 'Fox Duelist', 'Fox', '3/2', ['Underdog', 'Nimble'], ''),
+    U('i_tinkerer', 'U', 3, 'Shrew Tinkerer', 'Shrew', '2/2', [], '', { act: K.order(1, 0, 'friendlyUnit', 'Order (1): a friendly unit gets Shielded 2.', (G, x) => K.shield(G, x.tgt.uid, 2)) }),
+    U('i_brambleknight', 'U', 3, 'Bramble Knight', 'Hedgehog', '2/4', ['Guard', 'Retaliate'], 'Bonded: +1 Atk.', { aura: bonded({ atk: 1, label: 'Bonded +1 Atk' }) }),
+    U('i_mole', 'U', 3, 'Mole Digger', 'Mole', '2/3', ['Lurk'], '',
+      { adv: A(1, 'Tunnel', 'friendlyUnit', 'move a friendly unit to an empty space beside it.', (G, x) => { const l = E.adj(G, G.c[x.tgt.uid].lane).find(a => !G.ally[a] && E.lanesOf(G, x.who).includes(a)); if (l != null) E.moveUnit(G, x.tgt.uid, l); }) }),
+    U('i_courtly', 'U', 3, 'Courtly Hare', 'Hare', '2/3', [], 'While you\'re the Monarch, this has +2 Atk.', { aura: monSelf({ atk: 2, label: 'Monarch: +2 Atk' }) }),
+    U('i_bearguard', 'U', 4, 'Bear Guardian', 'Bear', '3/5', ['Guard'], 'Vanguard: +2 Atk.', { aura: van({ atk: 2, label: 'Vanguard +2 Atk' }) }),
+    U('i_wayknight', 'U', 4, 'Wayfaring Knight', 'Mouse', '3/4', [], 'When this Adventure is completed, this enters with +1/+1.',
+      { onPlay: advEnter(1, 1), adv: A(2, 'Errant Quest', 'friendlyUnit', 'a friendly unit gets +2/+2.', (G, x) => K.buff(G, x.tgt.uid, 2, 2, 'Errant Quest')) }),
+    U('i_badgerelder', 'U', 4, 'Badger Elder', 'Badger', '2/6', ['Guard'], 'At the end of each round, remove 2 damage from each friendly unit beside this.', { endRound: K.on((G, x) => K.heal(G, K.beside(G, x.src), 2)) }),
+    U('i_harecav', 'U', 4, 'Hare Cavalry', 'Hare', '3/3', ['Charge', 'Swift'], 'Bonded: +1/+1.', { aura: bonded({ atk: 1, def: 1, label: 'Bonded +1/+1' }) }),
+    U('i_lorekeeper', 'U', 4, 'Owl Lorekeeper', 'Bird', '2/4', [], 'Whenever you become the Monarch, draw 2 cards.', { onCrown: K.on((G, x) => E.draw(G, x.who, 2)) }),
+    U('i_foxcaptain', 'U', 4, 'Fox Captain', 'Fox', '3/4', ['Underdog'], 'Friendly Foxes have Sneak.',
+      { aura: { fn(G, src, uid) { const u = G.c[uid]; if (u.side === 'a' && G.c[src].side === 'a' && E.ctl(G, uid) === E.ctl(G, src) && K.tribe(G, uid, 'Fox')) return { kw: ['Sneak'], label: 'Sneak' }; } } }),
+    U('i_boarchamp', 'U', 5, 'Boar Champion', 'Boar', '4/4', ['Charge', 'Underdog'], 'Vanguard: Overrun.', { aura: van({ kw: ['Overrun'], label: 'Vanguard: Overrun' }) }),
+    U('i_greatbear', 'U', 5, 'Great Bear of the Barrow', 'Bear', '5/6', ['Guard'], 'Bonded: friendly units beside this get +1/+1.', { aura: K.others((G, s, u) => K.besideTest(G, s, u) && K.bonded(G, s), { atk: 1, def: 1, label: '+1/+1' }) }),
+    S('i_together', 'U', 1, 'Stand Together', 'Folk', 'none', 'Friendly units with a friendly unit beside them get +1/+1 this round.', (G, x) => { for (const u of withFriend(G, x.who)) K.buff(G, u, 1, 1, 'Stand Together', 'round'); }),
+    S('i_fray', 'U', 1, 'Into the Fray', 'Folk', 'none', 'Your leftmost unit gets Empowered 2 and Charge.', (G, x) => { const u = K.leftmost(G, x.who); if (u) { K.emp(G, u, 2); K.give(G, u, 'Charge', 'Into the Fray', 'round'); } }),
+    S('i_smallmighty', 'U', 1, 'Small but Mighty', 'Folk', 'friendlyUnit', 'A friendly unit with lower Atk than the enemy unit opposite it gets Empowered 3.', (G, x) => K.emp(G, x.tgt.uid, 3), { tf: (G, pi, u) => E.stats(G, u).atk < oppAtk(G, u) }),
+    S('i_bandage', 'U', 1, 'Bandage and Biscuits', 'Folk', 'friendlyUnit', 'Remove 3 damage from a friendly unit. If it\'s Bonded, draw a card.', (G, x) => { E.heal(G, x.tgt.uid, 3); if (K.bonded(G, x.tgt.uid)) E.draw(G, x.who, 1); }),
+    S('i_oath', 'U', 2, 'Oath of the Vale', 'Folk', 'friendlyUnit', 'A friendly unit and each friendly unit beside it get Shielded 2.', (G, x) => K.shield(G, [x.tgt.uid, ...K.beside(G, x.tgt.uid)], 2)),
+    S('i_blessing', 'U', 2, 'Edaghat\'s Blessing', 'Folk', 'friendlyUnit', 'A friendly unit gets +2/+2. If it\'s your leftmost unit, it also gets Guard.',
+      (G, x) => { K.buff(G, x.tgt.uid, 2, 2, 'Edaghat\'s Blessing'); if (K.leftmost(G, x.who) === x.tgt.uid) K.give(G, x.tgt.uid, 'Guard', 'Edaghat\'s Blessing'); }),
+    S('i_claim', 'U', 2, 'Claim the Crown', 'Folk', 'none', 'You become the Monarch. Draw a card.', (G, x) => { E.crown(G, x.who); E.draw(G, x.who, 1); }),
+    S('i_kinship', 'U', 2, 'Bonds of Kinship', 'Folk', 'friendlyUnit', 'Move a friendly unit into an empty space beside another friendly unit of its tribe. Both get +1/+1.',
+      (G, x) => { const u = x.tgt.uid, my = K.myUnits(G, x.who).filter(v => v !== u && (D(G.c[v].id).tribe || '').split(' ').some(w => K.tribe(G, u, w)));
+        for (const v of my) { const l = E.adj(G, G.c[v].lane).find(a => !G.ally[a] && E.lanesOf(G, x.who).includes(a)); if (l != null || K.beside(G, v).includes(u)) { if (l != null && !K.beside(G, v).includes(u)) E.moveUnit(G, u, l); K.buff(G, u, 1, 1, 'Bonds of Kinship'); K.buff(G, v, 1, 1, 'Bonds of Kinship'); return; } } }),
+    S('i_campfire', 'U', 2, 'Campfire Tales', 'Folk', 'none', 'Your next Adventure this round costs 0.', (G, x) => { E.addDisc(G, x.who, 'adv', 99); }),
+    S('i_pincer', 'U', 2, 'Pincer', 'Folk', 'enemyUnit', 'Deal 2 damage to an enemy unit for each friendly unit in the lanes beside it.',
+      (G, x) => { const n = E.adj(G, G.c[x.tgt.uid].lane).filter(l => K.vis(G, G.ally[l])).length; if (n) K.zap(G, x, x.tgt.uid, 2 * n); }),
+    S('i_mustervale', 'U', 3, 'Muster the Vale', 'Folk', 'none', 'Summon a 1/1 Field Mouse into each empty space in your lanes that\'s beside a friendly unit.',
+      (G, x) => { const ls = K.emptyMine(G, x.who).filter(l => E.adj(G, l).some(a => K.vis(G, G.ally[a]))); for (const l of ls) E.summon(G, 'a', x.who, 't_fieldmouse', l, '→'); }),
+    S('i_longroad', 'U', 3, 'The Long Road', 'Folk', 'none', 'Draw a card for each of your cards on an Adventure. Playing those units costs 1 less this round.',
+      (G, x) => { const P = K.P(G, x.who); E.draw(G, x.who, P.adv.length); for (const u of P.adv) Object.assign(G.c[u], { cmod: -1, cmodR: G.round }); }),
+    S('i_warren', 'U', 3, 'Defend the Warren', 'Folk', 'none', 'Friendly units get Shielded 2. Bonded units get Shielded 3 instead.', (G, x) => { for (const u of K.myUnits(G, x.who)) K.shield(G, u, K.bonded(G, u) ? 3 : 2); }),
+    S('i_greatmuster', 'U', 4, 'The Great Muster', 'Folk', 'none', 'Summon a 1/1 Field Mouse into each empty space in your lanes.', (G, x) => K.fill(G, x.who, 't_fieldmouse')),
+    N('i_muddy', 'U', 1, 'Muddy Lane', 'Folk', 'enemy', 'Enchant an enemy space: the unit here has −1 Atk while a friendly unit is opposite it.', { spaceAura: K.on((G, en) => (K.vis(G, G.ally[G.c[en].lane]) ? { atk: -1, label: '−1 Atk' } : null)) }),
+    N('i_rabbitwarren', 'U', 2, 'Rabbit Warren', 'Folk', 'ally', 'Enchant a friendly space: when the unit here is destroyed, summon two 1/1 Hares into empty spaces beside it.',
+      { onDie: K.on((G, x) => { const l = G.c[x.src].lane; if (x.data.side !== 'a' || x.data.lane !== l) return; for (const a of E.adj(G, l)) if (!G.ally[a] && E.lanesOf(G, x.who).includes(a)) E.summon(G, 'a', x.who, 't_hare', a, '→'); }) }),
+    N('i_green', 'U', 2, 'Village Green', 'Folk', 'ally', 'Enchant a friendly space: friendly units beside this space get +1 Atk.',
+      { aura: { fn(G, en, uid) { const c = G.c[uid]; if (c.side === 'a' && Math.abs(c.lane - G.c[en].lane) === 1 && E.ctl(G, uid) === G.c[en].owner) return { atk: 1, label: '+1 Atk' }; } } }),
+    N('i_watchtower', 'U', 2, 'Watchtower of the Vale', 'Folk', 'ally', 'Enchant your leftmost space: the unit here has +1/+1 and Guard.',
+      { where: (G, pi, l) => l === Math.min(...E.lanesOf(G, pi)), spaceAura: K.on(() => ({ atk: 1, def: 1, kw: ['Guard'], label: '+1/+1, Guard' })) }),
+    N('i_hall', 'U', 3, 'Monarch\'s Hall', 'Folk', 'ally', 'Enchant a friendly space: at the start of each round, if you\'re the Monarch, the unit here gets +1/+1.',
+      { startRound: K.on((G, x) => { const u = G.ally[G.c[x.src].lane]; if (u && K.mon(G, x.who)) K.buff(G, u, 1, 1, 'Monarch\'s Hall'); }) }),
+    N('i_hearth', 'U', 3, 'Hearth of the Vale', 'Folk', 'ally', 'Enchant a friendly space: at the end of each round, remove 1 damage from the units in and beside this space.',
+      { endRound: K.on((G, x) => { const l = G.c[x.src].lane; K.heal(G, [l, ...E.adj(G, l)].map(a => G.ally[a]).filter(Boolean), 1); }) }),
+    // ----- rares -----
+    U('i_hero', 'R', 2, 'Hero of the Hedgerows', 'Mouse', '2/2', ['Underdog'], 'Whenever this attacks a unit with higher Atk and survives, it gets +1/+1.',
+      { onAttack: K.on((G, x) => { const t = x.data.tgt; if (t && t.k === 'unit' && G.c[t.uid].zone === 'board' && E.stats(G, t.uid).atk > E.stats(G, x.src).atk) G.c[x.src].heroR = G.clock; }),
+        endMain: K.on((G, x) => { const c = G.c[x.src]; if (c.heroR && c.zone === 'board') { delete c.heroR; K.buff(G, x.src, 1, 1, 'Hero of the Hedgerows'); } }) }),
+    U('i_standard', 'R', 3, 'Standard-Bearer of the Vale', 'Mouse', '1/3', [], 'Friendly units beside this count as Bonded with each other, whatever their tribe.', { bondAll: true }),
+    U('i_motherhare', 'R', 3, 'Mother Hare', 'Hare', '2/3', [], 'At the end of each round, summon a 1/1 Hare into an empty space beside this.', { endRound: K.on((G, x) => K.summonBeside(G, x.who, x.src, 't_hare')) }),
+    U('i_wiseowl', 'R', 4, 'Wise Old Owl', 'Bird', '2/4', [], 'On play: if you\'re the Monarch, draw 2 cards.',
+      { onPlay: K.on((G, x) => { if (K.mon(G, x.who)) E.draw(G, x.who, 2); }),
+        adv: A(2, 'Riddle', 'none', 'look at the top 3 cards of your deck and put one in your hand.', (G, x) => { const P = K.P(G, x.who), top = P.deck.slice(0, 3); if (!top.length) return; const k = E.autoPick(G, x.who, top.map(u => G.c[u].id)); E.toHand(G, x.who, top[k]); }) }),
+    U('i_pip', 'R', 4, 'Sir Pip of the Quest', 'Mouse', '3/3', [], 'When this Adventure is completed, this enters with +2/+2 and Charge.',
+      { onPlay: advEnter(2, 2, 'Charge'), adv: A(2, 'The Grand Quest', 'none', 'friendly units get +1/+1.', (G, x) => { for (const u of K.myUnits(G, x.who)) K.buff(G, u, 1, 1, 'The Grand Quest'); }) }),
+    U('i_greatstag', 'R', 5, 'Great Stag of the Vale', 'Stag', '4/5', [], 'Vanguard: other friendly units get +1/+1.', { aura: K.others((G, s) => K.vanguard(G, s), { atk: 1, def: 1, label: '+1/+1' }) }),
+    U('i_grizzled', 'R', 6, 'Grizzled Bear Champion', 'Bear', '5/7', ['Guard', 'Underdog'], 'Bonded: Retaliate.', { aura: bonded({ kw: ['Retaliate'], label: 'Bonded: Retaliate' }) }),
+    S('i_crown', 'R', 3, 'Crown of the Vale', 'Folk', 'none', 'You become the Monarch. For the rest of this battle, the Monarch draws 2 extra cards each round instead of 1.', (G, x) => { E.crown(G, x.who); G.monarchDraw = 2; }),
+    S('i_feast', 'R', 4, 'Feast of Edaghat', 'Folk', 'none', 'Remove all damage from friendly units. They get +1/+1 this battle. Your life gains 3.',
+      (G, x) => { for (const u of K.myUnits(G, x.who)) { E.heal(G, u, 99); K.buff(G, u, 1, 1, 'Feast of Edaghat'); } E.gainLife(G, 3); }),
+    S('i_lastlight', 'R', 5, 'The Vale\'s Last Light', 'Folk', 'none', 'Summon a 1/1 Field Mouse into each empty space in your lanes. Then each friendly unit gets +1 Atk this round for each friendly unit beside it.',
+      (G, x) => { K.fill(G, x.who, 't_fieldmouse'); for (const u of K.myUnits(G, x.who)) { const n = K.beside(G, u).length; if (n) K.buff(G, u, n, 0, 'The Vale\'s Last Light', 'round'); } }),
+    N('i_inn', 'R', 2, 'The Old Oak Inn', 'Folk', 'ally', 'Enchant a friendly space: whenever you complete an Adventure, draw a card and summon a 1/1 Field Mouse into an empty space beside this.',
+      { onAdvDone: K.on((G, x) => { E.draw(G, x.who, 1); const l = E.adj(G, G.c[x.src].lane).find(a => !G.ally[a] && E.lanesOf(G, x.who).includes(a)); if (l != null) E.summon(G, 'a', x.who, 't_fieldmouse', l, '→'); }) }),
+  ];
+  const sigs = [
+    S('s_longsword', 'S', 2, 'Longsword and Bow', 'Folk', 'none', 'Summon a 2/2 Mouse Knight with Guard and a 1/2 Mouse Archer with "Order: deal 1 damage to the enemy unit opposite this" into two empty spaces beside each other.',
+      (G, x) => pairSummon(G, x.who, 't_mknight', 't_marcher')),
+    S('s_hedgerow', 'S', 0, 'Hold the Hedgerow', 'Folk', 'none', 'Your leftmost unit gets Shielded 3. If it has Guard, it also gets Retaliate this round.',
+      (G, x) => { const u = K.leftmost(G, x.who); if (!u) return; K.shield(G, u, 3); if (E.stats(G, u).kw.includes('Guard')) K.give(G, u, 'Retaliate', 'Hold the Hedgerow', 'round'); }),
+    S('s_rally', 'S', 1, 'Rally the Vale', 'Folk', 'none', 'You become the Monarch. If you already are, summon a 1/1 Hare into an empty space in your lanes.',
+      (G, x) => { if (K.mon(G, x.who)) E.summon(G, 'a', x.who, 't_hare', null, '→'); else E.crown(G, x.who); }),
+  ];
+  const tokens = [
+    Tk('t_fieldmouse', 'Field Mouse', 'Mouse', '1/1', []),
+    Tk('t_hare', 'Hare', 'Hare', '1/1', []),
+    Tk('t_mknight', 'Mouse Knight', 'Mouse', '2/2', ['Guard']),
+    Tk('t_marcher', 'Mouse Archer', 'Mouse', '1/2', [], { act: K.order(0, 0, 'none', 'Order: deal 1 damage to the enemy unit opposite this.', (G, x) => shootOpp(G, x, 1)) }),
+  ];
+  const rulers = [
+    { id: 'r_bramble', fac: 'I', type: 'ruler', name: 'Lady Bramble Thistledown', title: 'Steward of the Vale', sig: 's_longsword', sigN: 1,
+      passive: 'Your units with a friendly unit beside them get +1 Atk.',
+      deckRule: { text: 'Your deck may contain 4 copies of each common Mouse.', lim: d => (d.rar === 'C' && (d.tribe || '').includes('Mouse') ? 4 : null) },
+      aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.beside(G, uid).length) return { atk: 1, label: '+1 Atk' }; } },
+    { id: 'r_hob', fac: 'I', type: 'ruler', name: 'Old Hob Barrowmere', title: 'Badger Warden of the Hedgerows', sig: 's_hedgerow', sigN: 2, sigOnce: true,
+      passive: 'Your leftmost unit has Guard. Whenever a friendly unit is destroyed, the friendly units beside where it stood get Shielded 2.',
+      deckRule: { text: 'The Hedgerow Accord: your deck may include up to 4 units with Guard from Drakengarde.', extra: d => d.fac === 'D' && d.type === 'unit' && (d.kw || []).includes('Guard'), extraMax: 4 },
+      aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.leftmost(G, pi) === uid) return { kw: ['Guard'], label: 'Leftmost: Guard' }; },
+      onDie: K.on((G, x) => { if (x.data.side === 'a' && x.data.who === x.who) K.shield(G, K.besideLane(G, x.data.lane), 2); }) },
+    { id: 'r_wren', fac: 'I', type: 'ruler', name: 'Wren Quickfeather', title: 'Herald of the Vale', sig: 's_rally', sigN: 2, sigOnce: true,
+      passive: 'At the start of each round, if you control no units, summon a 1/1 Field Mouse into the leftmost empty space in your lanes (←). Whenever you complete an Adventure, draw a card.',
+      deckRule: { text: 'Your deck must contain at least 8 Adventure cards, and may contain 3 copies of each uncommon Adventure card.', req: [{ text: 'at least 8 Adventure cards', n: 8, test: d => !!d.adv }], lim: d => (d.rar === 'U' && d.adv ? 3 : null) },
+      startRound: K.on((G, x) => { if (!K.myUnits(G, x.who).length) E.summon(G, 'a', x.who, 't_fieldmouse', null, '←'); }),
+      onAdvDone: K.on((G, x) => E.draw(G, x.who, 1)) },
+  ];
+  FAC.I = { cards, sigs, tokens, rulers };
+})();
