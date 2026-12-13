@@ -1040,6 +1040,8 @@
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
     holdBoard(); fitHand(); banner(); climbCheck();
+    { const w = $('.boardwrap'); if (w) w.classList.toggle('canpan', w.scrollWidth > w.clientWidth + 2); }
+    if (ZM.on) zoomShow();
     if (S.screen === 'battle' && S.G) {
       drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs);
       const all = UI.evIn ? evs.concat(UI.evIn) : evs; UI.evIn = null;
@@ -1304,7 +1306,23 @@
     const t = $('#tip'); t.innerHTML = h; t.hidden = false; placeTip(el);
   }
   function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
+  // Hold Alt to see the card under the pointer at a large size.
+  const ZM = { on: false, el: null };
+  function zoomShow() {
+    let el = ZM.el; if (el && !el.isConnected && el.dataset) el = document.querySelector(`[data-h="${el.dataset.h}"]`);
+    let z = $('#zoom'); const tmp = document.createElement('div'); tmp.innerHTML = el && el.dataset ? tipHTML(el.dataset.h) : '';
+    const card = tmp.querySelector('.card.big');
+    if (!card) { if (z) z.remove(); return; }
+    if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
+    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); }
+  }
+  function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
+  document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
+  document.addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); zoomOff(); } });
+  window.addEventListener('blur', zoomOff);
   function onOver(e) {
+    ZM.el = e.target.closest ? e.target.closest('[data-h]') : null;
+    if (ZM.on) { zoomShow(); return; }
     if (UI.drag || Date.now() - tip.touch < 900) return;
     const el = e.target.closest('[data-h]'); clearTimeout(tip.t);
     if (!el) { if (tip.key) tip.t = setTimeout(hideTip, 120); return; }
@@ -1393,6 +1411,9 @@
     // Outside the Main Phase a hand card can still be dragged, but only to reorder the hand.
     if (card) DR.st = { kind: 'card', uid: card.dataset.uid, pi: UI.pi, x0: e.clientX, y0: e.clientY, ro: !main, sig: card.classList.contains('sig') };
     else if (main && unit && E.canMob(G, unit.dataset.uid)) DR.st = { kind: 'unit', uid: unit.dataset.uid, pi: E.ctl(G, unit.dataset.uid), x0: e.clientX, y0: e.clientY };
+    // Anywhere else on the board, click and drag scrolls it sideways.
+    const w = !DR.st && e.pointerType === 'mouse' && e.target.closest('.boardwrap');
+    if (w && w.scrollWidth > w.clientWidth + 2) DR.pan = { w, x0: e.clientX, sl: w.scrollLeft, moved: false };
   }
   function beginDrag(d) {
     const G = S.G; d.started = true; clearTimeout(DR.lp); hideTip();
@@ -1413,6 +1434,8 @@
     render();
   }
   function onMove(e) {
+    const P = DR.pan;
+    if (P) { const dx = e.clientX - P.x0; if (!P.moved && Math.abs(dx) < 5) return; if (!P.moved) { P.moved = true; P.w.classList.add('panning'); hideTip(); } e.preventDefault(); P.w.scrollLeft = P.sl - dx; return; }
     const d = DR.st; if (!d) return;
     if (!d.started) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; beginDrag(d); }
     e.preventDefault();
@@ -1426,6 +1449,7 @@
   }
   function endDrag(e, cancel) {
     clearTimeout(DR.lp);
+    if (DR.pan) { if (DR.pan.moved) { DR.quietUntil = Date.now() + 150; DR.pan.w.classList.remove('panning'); } DR.pan = null; }
     const d = DR.st; DR.st = null; if (!d || !d.started) return;
     const G = S.G, hd = cancel ? null : handDrop(e.clientX, e.clientY, d), r = cancel || hd || d.ro ? null : dropAt(e.clientX, e.clientY);
     if (DR.ghost && d.kind === 'card') { const gr = DR.ghost.getBoundingClientRect(); DR.drop = { uid: d.uid, t: performance.now(), r: { x: gr.left, y: gr.top, w: gr.width, h: gr.height } }; }

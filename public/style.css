@@ -953,3 +953,12 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 @media(max-height:860px){.pctrl .mana.orb{--d:88px}.pctrl .mana.orb>b{font-size:30px}.pctrl .passbtn{width:98px;height:98px;font-size:18px}.pctrl .passbtn small{display:block;font-size:10.5px}}
 @media(max-height:780px){.pctrl{margin-top:-14px}.pctrl .mana.orb{--d:74px;margin:4px 0 8px}.pctrl .mana.orb>b{font-size:26px}.pctrl .mana.orb .ol{font-size:10px;bottom:-10px}.pctrl .passbtn{width:84px;height:84px;font-size:15.5px}.pctrl .passbtn small{display:none}}
 @media(max-width:760px){.pctrl .mana.orb{--d:80px}.pctrl .passbtn{width:88px;height:88px;font-size:16px}}
+
+/* board: drag to scroll sideways when it is wider than the screen */
+.boardwrap.canpan{cursor:grab}.boardwrap.panning{cursor:grabbing;user-select:none}
+/* Alt: the card under the pointer, large */
+#zoom{position:fixed;inset:0;z-index:300;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.2) 70%);animation:zin .14s ease-out}
+#zoom .card.big{transform:scale(var(--zs,1.9));transform-origin:center;box-shadow:0 30px 80px rgba(0,0,0,.8)}
+@media(max-height:820px){#zoom{--zs:1.55}}@media(max-height:640px){#zoom{--zs:1.25}}
+@keyframes zin{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#zoom{animation:none}}
