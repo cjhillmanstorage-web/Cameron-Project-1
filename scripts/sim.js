@@ -91,7 +91,7 @@ function makeBot(X) {
     }
   }
   function battle(cfg, stats) {
-    const G = E.newBattle(cfg); G.sim = true; G.auto = true;
+    const G = E.newBattle({ ...cfg, ring: !!process.env.RING }); G.sim = true; G.auto = true;
     for (const P of G.players) E.mulligan(G, P.i, []);
     for (let n = 0; n < 20000; n++) {
       if (G.phase === 'won' || G.phase === 'lost') break;

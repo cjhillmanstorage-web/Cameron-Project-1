@@ -29,7 +29,7 @@
   K.weakest = (G, pi) => K.foesIn(G, pi).sort(K.byRem(G))[0];
   K.strongest = (G, us) => us.slice().sort(K.byAtk(G))[0];
   K.emptyMine = (G, pi) => E.lanesOf(G, pi).filter(l => !G.ally[l]);
-  K.leftmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => G.c[a].lane - G.c[b].lane)[0];
+  K.leftmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => E.lpos(G, pi, G.c[a].lane) - E.lpos(G, pi, G.c[b].lane))[0];
   K.rightmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => G.c[b].lane - G.c[a].lane)[0];
   K.combo = (G, x) => !!(x.combo || (x.src && G.c[x.src] && G.c[x.src].combo && G.c[x.src].entered === G.round));
   K.P = (G, pi) => G.players[pi];
@@ -38,8 +38,11 @@
   K.recall = (G, pi, uid, cmod) => { if (!uid) return; E.toHand(G, pi, uid); if (cmod) { G.c[uid].cmod = cmod; G.c[uid].cmodR = null; } };
   K.dmgSpell = d => /deal \d+ damage|deal \w+ damage/i.test(d.text || '');
   // ---------- position ----------
-  K.flank = (G, uid) => { const l = G.c[uid].lane; return l === 0 || l === G.N - 1; };
-  K.vanguard = (G, uid) => { const c = G.c[uid], arr = c.side === 'a' ? G.ally : G.enemy; for (let l = 0; l < c.lane; l++) if (arr[l] && !E.hidden(G, arr[l])) return false; return true; };
+  // On a ring there are no end lanes: the shared lanes at the edges of a player's lanes count as their flanks.
+  K.flank = (G, uid) => { const l = G.c[uid].lane; return G.wrap ? G.lanes[l].owners.length > 1 : l === 0 || l === G.N - 1; };
+  K.vanguard = (G, uid) => { const c = G.c[uid], arr = c.side === 'a' ? G.ally : G.enemy;
+    if (G.wrap) { const pi = c.side === 'a' ? E.ctl(G, uid) : (c.for != null ? c.for : G.lanes[c.lane].owners[0]), ls = E.lanesOf(G, pi), k = ls.indexOf(c.lane); return ls.slice(0, Math.max(0, k)).every(l => !arr[l] || E.hidden(G, arr[l])); }
+    for (let l = 0; l < c.lane; l++) if (arr[l] && !E.hidden(G, arr[l])) return false; return true; };
   K.alone = (G, uid) => K.beside(G, uid).length === 0;
   K.opposed = (G, uid) => !!K.opp(G, uid);
   const words = t => (t || '').split(' ').filter(Boolean);

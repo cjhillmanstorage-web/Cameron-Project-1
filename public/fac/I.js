@@ -103,7 +103,7 @@
     N('i_rabbitwarren', 'U', 2, 'Rabbit Warren', 'Folk', 'ally', 'Enchant a friendly space: when the unit here is destroyed, summon two 1/1 Hares into empty spaces beside it.',
       { onDie: K.on((G, x) => { const l = G.c[x.src].lane; if (x.data.side !== 'a' || x.data.lane !== l) return; for (const a of E.adj(G, l)) if (!G.ally[a] && E.lanesOf(G, x.who).includes(a)) E.summon(G, 'a', x.who, 't_hare', a, '→'); }) }),
     N('i_green', 'U', 2, 'Village Green', 'Folk', 'ally', 'Enchant a friendly space: friendly units beside this space get +1 Atk.',
-      { aura: { fn(G, en, uid) { const c = G.c[uid]; if (c.side === 'a' && Math.abs(c.lane - G.c[en].lane) === 1 && E.ctl(G, uid) === G.c[en].owner) return { atk: 1, label: '+1 Atk' }; } } }),
+      { aura: { fn(G, en, uid) { const c = G.c[uid]; if (c.side === 'a' && E.dist(G, c.lane, G.c[en].lane) === 1 && E.ctl(G, uid) === G.c[en].owner) return { atk: 1, label: '+1 Atk' }; } } }),
     N('i_watchtower', 'U', 2, 'Watchtower of the Vale', 'Folk', 'ally', 'Enchant your leftmost space: the unit here has +1/+1 and Guard.',
       { where: (G, pi, l) => l === Math.min(...E.lanesOf(G, pi)), spaceAura: K.on(() => ({ atk: 1, def: 1, kw: ['Guard'], label: '+1/+1, Guard' })) }),
     N('i_hall', 'U', 3, 'Monarch\'s Hall', 'Folk', 'ally', 'Enchant a friendly space: at the start of each round, if you\'re the Monarch, the unit here gets +1/+1.',

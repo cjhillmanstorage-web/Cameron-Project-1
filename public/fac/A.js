@@ -91,7 +91,7 @@
       (G, x) => { const n = x.combo ? 2 : 1; K.zap(G, x, x.tgt.uid, n); if (x.tgt.uid2 && G.c[x.tgt.uid2].zone === 'board') K.zap(G, x, x.tgt.uid2, n); }, { two: true }),
     S('a_torrent', 'U', 3, 'Arcane Torrent', 'Sanctioned', 'none', 'Deal 1 damage to each enemy unit. Combo: deal 2 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 2 : 1); }),
     S('a_chain', 'U', 3, 'Chain Lightning', 'Sanctioned', 'enemyUnit', 'Deal 3 damage to an enemy unit, then 2 to an enemy unit beside it, then 1 to the next unit along.',
-      (G, x) => { const l = G.c[x.tgt.uid].lane; K.zap(G, x, x.tgt.uid, 3); const dir = G.enemy[l + 1] ? 1 : -1; if (G.enemy[l + dir]) K.zap(G, x, G.enemy[l + dir], 2); if (G.enemy[l + 2 * dir]) K.zap(G, x, G.enemy[l + 2 * dir], 1); }),
+      (G, x) => { const l = G.c[x.tgt.uid].lane; K.zap(G, x, x.tgt.uid, 3); const dir = G.enemy[E.step(G, l, 1)] ? 1 : -1, l1 = E.step(G, l, dir), l2 = E.step(G, l, 2 * dir); if (G.enemy[l1]) K.zap(G, x, G.enemy[l1], 2); if (l2 !== l && G.enemy[l2]) K.zap(G, x, G.enemy[l2], 1); }),
     S('a_thesis', 'U', 3, 'Thesis Defence', 'Sanctioned', 'none', 'Draw 2 cards. You may spend 3 Insight to draw a third.', (G, x) => { E.draw(G, x.who, 2); if (E.spendIns(G, x.who, 3)) E.draw(G, x.who, 1); }),
     S('a_recite', 'U', 3, 'Recite the Canon', 'Sanctioned', 'none', 'Discover two Sanctioned spells.', (G, x) => { disc(G, x.who); disc(G, x.who); }),
     S('a_fireball', 'U', 4, 'Fireball of the Spires', 'Sanctioned', 'enemyUnit', 'Deal 5 damage to an enemy unit. You may spend Insight as you cast it: it costs 1 less for each 2 Insight spent (up to 3 less).', (G, x) => K.zap(G, x, x.tgt.uid, 5), { insDisc: true }),

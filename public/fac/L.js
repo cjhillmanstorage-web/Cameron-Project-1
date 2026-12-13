@@ -110,7 +110,7 @@
     U('l_moonsinger', 'R', 4, 'Moonsinger of Sylmorin', 'Elf', '2/4', [], 'At the start of each round, draw a card and your Rooted units get Shielded 1.',
       { startRound: K.on((G, x) => { E.draw(G, x.who, 1); K.shield(G, K.myUnits(G, x.who).filter(u => rooted(G, u)), 1); }) }),
     U('l_herald', 'R', 5, 'Herald of Nyphoros', 'Beast', '5/5', ['Charge', 'Overrun'], 'On play: Shift up to 2 enemy units.',
-      { onPlay: K.on((G, x) => { const l = G.c[x.src].lane; const ts = K.foes(G).sort((a, b) => Math.abs(G.c[a].lane - l) - Math.abs(G.c[b].lane - l)).slice(0, 2); for (const u of ts) E.shift(G, u); }) }),
+      { onPlay: K.on((G, x) => { const l = G.c[x.src].lane; const ts = K.foes(G).sort((a, b) => E.dist(G, G.c[a].lane, l) - E.dist(G, G.c[b].lane, l)).slice(0, 2); for (const u of ts) E.shift(G, u); }) }),
     U('l_council', 'R', 5, 'The Oracle Council', 'Elf', '2/5', [], 'At the start of each round, Reveal, then Lock the enemy intent with the lowest threat cost.', { startRound: K.on((G, x) => { E.revealOne(G, x.who); E.lockIntent(G, x.who, 99, true); }) }),
     U('l_heartwood', 'R', 6, 'Heartwood Ancient', 'Treant', '4/9', ['Guard', 'Grow'], 'Your other units with Grow grow twice.', { growTwice: true }),
     S('l_equinox', 'R', 3, 'Spring Equinox', 'Folk', 'none', 'Friendly units with Grow grow twice. Your units become Rooted.', (G, x) => { for (const u of K.myUnits(G, x.who)) { if (hasGrow(G, u)) E.grow(G, u, 2); G.c[u].rooted = true; } }),

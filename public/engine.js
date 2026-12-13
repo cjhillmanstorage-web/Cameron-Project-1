@@ -16,9 +16,18 @@
   E.cname = (G, uid) => D(G.c[uid].id).name;
   E.who = (G, o) => (E.isP(o) ? G.players[o].name : G.foes[o] ? G.foes[o].name : 'Enemy');
   E.mk = (G, id, owner) => { const uid = 'c' + (G.nid++); G.c[uid] = { uid, id, owner, zone: 'new' }; return uid; };
-  E.lanesOf = (G, pi) => { const o = []; for (let l = 0; l < G.N; l++) if (G.lanes[l].owners.includes(pi)) o.push(l); return o; };
-  E.adj = (G, l) => (l == null ? [] : [l - 1, l + 1].filter(x => x >= 0 && x < G.N));
-  E.threat = (G, l) => [l - 1, l, l + 1].filter(x => x >= 0 && x < G.N);
+  // On a ring board (G.wrap) the last lane sits beside the first, so every seat has a neighbour on both sides.
+  // A player's lanes are listed left to right from their own seat, which on a ring can run across lane 0.
+  E.lanesOf = (G, pi) => { const o = []; for (let l = 0; l < G.N; l++) if (G.lanes[l].owners.includes(pi)) o.push(l);
+    if (G.wrap && o.length < G.N) { const k = o.findIndex(l => !o.includes((l - 1 + G.N) % G.N)); if (k > 0) return [...o.slice(k), ...o.slice(0, k)]; } return o; };
+  E.step = (G, l, d) => { const x = l + d; if (G.wrap) return ((x % G.N) + G.N) % G.N; return x >= 0 && x < G.N ? x : null; };
+  E.dist = (G, a, b) => { const d = Math.abs(a - b); return G.wrap ? Math.min(d, G.N - d) : d; };
+  // Which way from one lane to another: 1 to the right, -1 to the left (the short way round on a ring).
+  E.sdir = (G, from, to) => { if (!G.wrap) return Math.sign(to - from); const d = (((to - from) % G.N) + G.N) % G.N; return d === 0 ? 0 : d <= G.N / 2 ? 1 : -1; };
+  // Where a lane comes in a player's left-to-right order.
+  E.lpos = (G, pi, l) => { if (!G.wrap) return l; const o = E.lanesOf(G, pi), i = o.indexOf(l); return i < 0 ? G.N + l : i; };
+  E.adj = (G, l) => (l == null ? [] : [...new Set([E.step(G, l, -1), E.step(G, l, 1)])].filter(x => x != null && x !== l));
+  E.threat = (G, l) => [...new Set([E.step(G, l, -1), l, E.step(G, l, 1)])].filter(x => x != null);
   E.units = (G, side) => (side === 'a' ? G.ally : G.enemy).filter(Boolean);
   E.ln = l => 'lane ' + (l + 1);
   const tieSort = tie => (a, b) => (tie === '→' ? b - a : a - b);
@@ -30,10 +39,12 @@
       queue: [], pend: [], log: [], ev: [], intents: [], gauras: [], acted: {}, enc: cfg.enc, sim: false, eDeckOuts: 0, chain: 0, phased: false, monarch: null, monarchDraw: 1, hits: {} };
     const enc = ENCOUNTERS.find(e => e.id === cfg.enc);
     G.seats = E.shuffle(G, [...Array(n).keys()]); // seat s holds player G.seats[s]
-    G.N = n === 1 ? 7 : 7 * n - 1;
+    // A ring board joins the last seat to the first with one more shared lane.
+    G.ring = !!cfg.ring; G.wrap = G.ring && n > 1;
+    G.N = n === 1 ? 7 : 7 * n - (G.wrap ? 0 : 1);
     G.lanes = Array.from({ length: G.N }, () => ({ owners: [] }));
     if (n === 1) G.lanes.forEach(L => (L.owners = [0]));
-    else G.seats.forEach((p, s) => { for (let k = 0; k < 6; k++) G.lanes[s * 7 + k].owners = [p]; if (s < n - 1) G.lanes[s * 7 + 6].owners = [p, G.seats[s + 1]]; });
+    else G.seats.forEach((p, s) => { for (let k = 0; k < 6; k++) G.lanes[s * 7 + k].owners = [p]; if (s < n - 1 || G.wrap) G.lanes[s * 7 + 6].owners = [p, G.seats[(s + 1) % n]]; });
     for (const k of ['ally', 'enemy', 'aen', 'een']) G[k] = Array(G.N).fill(null);
     G.life = cfg.life; G.lifeMax = cfg.lifeMax;
     cfg.players.forEach((pc, i) => {
@@ -307,6 +318,11 @@
   const nearestEmpty = (G, arr, allowed, from, tie) => {
     const c = allowed.filter(l => !arr[l]);
     if (!c.length) return null;
+    if (G.wrap) { // from off the board means the player's first (←) or last (→) lane
+      if (from < 0 || from >= G.N) return from < 0 ? c[0] : c[c.length - 1];
+      c.sort((a, b) => E.dist(G, a, from) - E.dist(G, b, from) || (tie === '→' ? E.sdir(G, from, b) - E.sdir(G, from, a) : E.sdir(G, from, a) - E.sdir(G, from, b)));
+      return c[0];
+    }
     c.sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || tieSort(tie)(a, b));
     return c[0];
   };
@@ -332,28 +348,28 @@
   E.shiftOpts = (G, uid, n = 1) => {
     const c = G.c[uid]; if (!c || c.zone !== 'board') return [];
     const arr = c.side === 'a' ? G.ally : G.enemy, o = [];
-    for (const dir of [-1, 1]) for (let k = 1; k <= n; k++) { const l = c.lane + dir * k; if (l < 0 || l >= G.N || arr[l]) break; o.push(l); }
+    for (const dir of [-1, 1]) for (let k = 1; k <= n; k++) { const l = E.step(G, c.lane, dir * k); if (l == null || arr[l] || l === c.lane || o.includes(l)) break; o.push(l); }
     return o.sort((a, b) => a - b);
   };
   E.shiftTo = (G, uid, to) => {
     const c = G.c[uid]; if (!c || c.zone !== 'board') return false;
-    const n = Math.abs(to - c.lane) || 1;
+    const n = E.dist(G, to, c.lane) || 1;
     if (!E.shiftOpts(G, uid, n).includes(to)) return E.shift(G, uid, Math.sign(to - c.lane));
     E.moveUnit(G, uid, to, { shift: true }); return true;
   };
   E.shift = (G, uid, dir, pi) => {
     const c = G.c[uid]; if (!c || c.zone !== 'board') return false;
     const arr = c.side === 'a' ? G.ally : G.enemy, en = c.side === 'a' ? G.aen : G.een;
-    let opts = [c.lane + 1, c.lane - 1].filter(l => l >= 0 && l < G.N && !arr[l]);
-    if (dir) opts = opts.filter(l => Math.sign(l - c.lane) === dir);
+    let opts = [...new Set([E.step(G, c.lane, 1), E.step(G, c.lane, -1)])].filter(l => l != null && l !== c.lane && !arr[l]);
+    if (dir) opts = opts.filter(l => E.sdir(G, c.lane, l) === dir);
     if (!opts.length) { log(G, `${E.cname(G, uid)} can't be Shifted: no empty space beside it.`); return false; }
     const trap = opts.find(l => en[l] && E.isP(G.c[en[l]].owner));
     E.moveUnit(G, uid, trap != null ? trap : opts[0], { shift: true });
     return true;
   };
-  E.shiftToward = (G, uid, lane) => { const c = G.c[uid]; if (!c || c.lane === lane) return false; return E.shift(G, uid, Math.sign(lane - c.lane)); };
+  E.shiftToward = (G, uid, lane) => { const c = G.c[uid]; if (!c || c.lane === lane) return false; return E.shift(G, uid, E.sdir(G, c.lane, lane)); };
   E.swapEnemy = (G, l1, l2) => {
-    if (l2 < 0 || l2 >= G.N) return false; const a = G.enemy[l1], b = G.enemy[l2]; if (!a && !b) return false;
+    if (G.wrap) l2 = ((l2 % G.N) + G.N) % G.N; if (l2 < 0 || l2 >= G.N) return false; const a = G.enemy[l1], b = G.enemy[l2]; if (!a && !b) return false;
     G.enemy[l1] = b; G.enemy[l2] = a;
     for (const [u, l] of [[a, l2], [b, l1]]) if (u) { G.c[u].lane = l; ev(G, { k: 'move', uid: u, to: l }); }
     log(G, `Enemy positions in ${E.ln(l1)} and ${E.ln(l2)} are swapped.`);
@@ -554,7 +570,7 @@
     if (d.shiftTo) T = T.flatMap(t => E.shiftOpts(G, t.uid, d.shiftTo).map(to => ({ ...t, to })));
     return T;
   };
-  E.nearLanes = (G, pi) => { const ls = E.lanesOf(G, pi); return [...new Set(ls.flatMap(l => [l - 1, l, l + 1]))].filter(l => l >= 0 && l < G.N).sort((a, b) => a - b); };
+  E.nearLanes = (G, pi) => { const ls = E.lanesOf(G, pi); return [...new Set(ls.flatMap(l => E.threat(G, l)))].sort((a, b) => a - b); };
   E.cost = (G, pi, uid, tgt) => {
     const cd = G.c[uid], d = D(cd.id), P = G.players[pi], z = E.zoneOf(G, pi, uid);
     if (tgt && tgt.adv) { const c = d.adv.cost - discOf(G, pi, 'adv') + E.passSum(G, pi, 'advMod', uid); return Math.max(0, c); }
@@ -632,6 +648,7 @@
     const o = [];
     if (s.kw.includes('Teleport')) { for (let l = 0; l < G.N; l++) if (!arr[l]) o.push(l); return o; }
     const X = mobileX(s.kw);
+    if (G.wrap) { for (let k = -X; k <= X; k++) { const l = E.step(G, c.lane, k); if (l !== c.lane && !arr[l] && !o.includes(l)) o.push(l); } return o.sort((a, b) => a - b); }
     for (let l = Math.max(0, c.lane - X); l <= Math.min(G.N - 1, c.lane + X); l++) if (l !== c.lane && !arr[l]) o.push(l);
     return o;
   };

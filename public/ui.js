@@ -482,7 +482,7 @@
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
-    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${acct}${btn('help', 'Rules and help')}`;
+    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span><a class="b quiet" href="/3d/" title="The same game on a 3D ring table">3D table</a>${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
