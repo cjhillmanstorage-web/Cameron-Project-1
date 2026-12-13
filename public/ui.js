@@ -522,6 +522,21 @@
   function seatTabs(G) {
     return G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
   }
+  // One flame rising from the mana orb while this round's burn is unused. Its outline undulates (SMIL, so
+  // it runs everywhere); the start is offset by the clock so re-renders don't restart it mid-flicker.
+  const FLAME = [[46, 2, 26, 30, 34, 82, 68, 62], [54, 6, 30, 34, 40, 78, 66, 66], [50, 0, 22, 28, 38, 84, 72, 64], [42, 8, 28, 32, 34, 80, 64, 58]];
+  const flamePath = ([tx, ty, l1, l2, l3, r1, r2, r3]) => `M50,140C22,140 8,120 10,98C12,74 ${l1},62 ${l2},46C${l3},32 ${tx - 8},${ty + 16} ${tx},${ty}C${tx + 8},${ty + 18} ${r3},34 ${r2},50C${r1},64 90,76 90,98C92,120 78,140 50,140Z`;
+  function flameSvg() {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, dur = 1.8, ph = ((performance.now() / 1000) % dur).toFixed(2);
+    const vals = [...FLAME, FLAME[0]].map(flamePath).join(';');
+    const anim = still ? '' : `<animate attributeName="d" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1" values="${vals}"/>`;
+    const lay = (sc, g, op) => `<use href="#mflame" fill="url(#${g})" opacity="${op}" transform="translate(50 122) scale(${sc}) translate(-50 -122)"/>`;
+    return `<svg class="flames" viewBox="0 0 100 140" aria-hidden="true" style="--ph:-${(performance.now() / 1000 % 2.6).toFixed(2)}s"><defs>
+      <linearGradient id="mfo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a2a" stop-opacity=".2"/><stop offset=".3" stop-color="#ff6a14"/><stop offset="1" stop-color="#b8220a"/></linearGradient>
+      <linearGradient id="mfm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd24a" stop-opacity=".3"/><stop offset=".35" stop-color="#ffab2e"/><stop offset="1" stop-color="#f06a18"/></linearGradient>
+      <linearGradient id="mfi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0" stop-opacity=".4"/><stop offset=".4" stop-color="#fff0a8"/><stop offset="1" stop-color="#ffc848"/></linearGradient>
+      <path id="mflame" d="${flamePath(FLAME[0])}">${anim}</path></defs>${lay(1, 'mfo', .92)}${lay(.76, 'mfm', .95)}${lay(.52, 'mfi', 1)}</svg>`;
+  }
   function playerPanel(G) {
     const P = G.players[UI.pi], main = G.phase === 'main';
     const me = mySeat(P.i);
@@ -546,7 +561,7 @@
         </div>
         <div class="pside pmana">
           <div class="mana orb ${fire ? 'fire' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
-            <span class="flames" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
+            ${fire ? flameSvg() : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
           <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
         </div>
         <div class="pside pright">

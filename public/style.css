@@ -721,7 +721,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .mana.orb.orb-fill{animation:orbfill .6s ease-out}
 @keyframes orbfill{40%{filter:brightness(1.5) saturate(1.2)}}
 @media (prefers-reduced-motion:reduce){.flight,.impact{display:none}.h-wait{visibility:visible}.float{animation:fade 1.25s forwards}.u.strike{animation:none}.card,.u,.b{transition:none}
-  body::after,.u.hitfx,.mana.orb.canburn,.mana.orb.fire .flames i,.mana.orb .flames::before,.mana.orb.fire,.mana.orb::before,.passbtn.primary:not(:disabled),.aim .tail,.sp.t-play,.sp.t-spell,.sp.t-atk,.sp.t-move,.qi.now{animation:none}
+  body::after,.u.hitfx,.mana.orb.canburn,.mana.orb .flames,.mana.orb.fire,.mana.orb::before,.passbtn.primary:not(:disabled),.aim .tail,.sp.t-play,.sp.t-spell,.sp.t-atk,.sp.t-move,.qi.now{animation:none}
   .hand button.card:hover,.dlg button.card:hover,.card.sel,.u.a.can:hover{transform:none}@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}}
 .game.table{overflow:clip}
 /* narrower screens: the party's life moves above the Queue; phones get a single scrolling column */
@@ -852,26 +852,14 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .u.ready.hitfx{animation:hitfx .5s ease-out,ufloat 1.8s ease-in-out infinite}
 
 /* ---------- mana orb burning: the burn for this round is still unused ---------- */
-.mana.orb .flames{position:absolute;inset:-46px;z-index:-2;pointer-events:none;opacity:0;transition:opacity .3s;
-  -webkit-mask:radial-gradient(circle,transparent calc(var(--d) / 2 - 3px),#000 calc(var(--d) / 2 + 3px));mask:radial-gradient(circle,transparent calc(var(--d) / 2 - 3px),#000 calc(var(--d) / 2 + 3px))}
-.mana.orb .flames::before{content:"";position:absolute;inset:26px;border-radius:50%;background:radial-gradient(circle,rgba(255,150,40,.55) 50%,rgba(255,90,20,0) 70%);animation:corona 1.3s ease-in-out infinite alternate}
-@keyframes corona{to{transform:scale(1.06);opacity:.75}}
-.mana.orb .flames i{position:absolute;left:50%;top:50%;width:20px;height:50px;margin:-50px 0 0 -10px;transform-origin:50% 100%;
-  transform:rotate(var(--a)) translateY(calc(var(--d) / -2 + 12px));border-radius:50% 50% 40% 40% / 80% 80% 20% 20%;
-  background:radial-gradient(ellipse 60% 70% at 50% 85%,#fff7d0 0 20%,#ffc23e 42%,#f2621a 70%,rgba(190,30,10,0) 100%);filter:blur(.4px);
-  animation:flick var(--t) ease-in-out infinite alternate;animation-delay:var(--dl)}
-.mana.orb .flames i:nth-child(1){--a:-120deg;--t:.42s;--dl:-.1s;height:34px;margin-top:-34px}
-.mana.orb .flames i:nth-child(2){--a:-80deg;--t:.5s;--dl:-.3s;height:44px;margin-top:-44px}
-.mana.orb .flames i:nth-child(3){--a:-42deg;--t:.38s;--dl:-.2s;height:56px;margin-top:-56px}
-.mana.orb .flames i:nth-child(4){--a:-4deg;--t:.46s;--dl:0s;height:64px;margin-top:-64px;width:24px;margin-left:-12px}
-.mana.orb .flames i:nth-child(5){--a:34deg;--t:.4s;--dl:-.35s;height:56px;margin-top:-56px}
-.mana.orb .flames i:nth-child(6){--a:74deg;--t:.52s;--dl:-.15s;height:44px;margin-top:-44px}
-.mana.orb .flames i:nth-child(7){--a:116deg;--t:.44s;--dl:-.25s;height:34px;margin-top:-34px}
-@keyframes flick{0%{scale:.85 .75;rotate:-4deg;opacity:.8}50%{scale:1.05 1.1;rotate:3deg;opacity:1}100%{scale:.9 1.3;rotate:-2deg;opacity:.85}}
-.mana.orb.fire .flames{opacity:1}
+.mana.orb .flames{position:absolute;left:50%;top:calc(var(--d) * -1.05);width:calc(var(--d) * 1.55);height:calc(var(--d) * 2.17);margin-left:calc(var(--d) * -.775);z-index:-2;pointer-events:none;overflow:visible;
+  transform-origin:50% 71.4%;filter:drop-shadow(0 0 6px rgba(255,120,30,.6));
+  -webkit-mask:radial-gradient(circle at 50% 71.43%,transparent calc(var(--d) / 2 - 3px),#000 calc(var(--d) / 2 + 2px));mask:radial-gradient(circle at 50% 71.43%,transparent calc(var(--d) / 2 - 3px),#000 calc(var(--d) / 2 + 2px));
+  animation:fsway 2.6s ease-in-out infinite;animation-delay:var(--ph,0s)}
+@keyframes fsway{0%,100%{transform:skewX(0deg) scaleY(1)}25%{transform:skewX(-4deg) scaleY(1.06)}50%{transform:skewX(1deg) scaleY(.96)}75%{transform:skewX(4deg) scaleY(1.04)}}
 .mana.orb.fire{box-shadow:inset 0 -8px 16px rgba(0,0,20,.6),inset 0 4px 10px rgba(200,230,255,.35),0 0 0 3px #1a120a,0 0 0 5px #e08a2e,0 0 0 6px #3a2810,0 0 26px 6px rgba(240,120,30,.5),0 6px 14px rgba(0,0,0,.6);animation:orbheat 1.6s ease-in-out infinite alternate}
 @keyframes orbheat{to{box-shadow:inset 0 -8px 16px rgba(0,0,20,.6),inset 0 4px 10px rgba(255,210,160,.4),0 0 0 3px #1a120a,0 0 0 5px #ffb24a,0 0 0 6px #3a2810,0 0 38px 12px rgba(255,140,40,.55),0 6px 14px rgba(0,0,0,.6)}}
 .mana.orb.fire.canburn{animation:orbpulse 1.1s ease-in-out infinite alternate}
-.mana.orb.fire.canburn .flames i{--t:.28s}
+.mana.orb.fire.canburn .flames{animation-duration:1.3s;filter:drop-shadow(0 0 10px rgba(255,150,40,.85))}
 .mana.orb.fire.noburn .flames{opacity:.35}
 @media(max-width:560px){.pp .pright{grid-template-areas:"grave pass" "grave mini";grid-template-columns:auto auto}.pp .pright .pmini{flex-direction:row}.pp .pright .pmini .b{width:44px;min-height:28px;font-size:12px}.pdock{gap:6px 4px}}
