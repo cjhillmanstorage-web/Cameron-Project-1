@@ -172,7 +172,8 @@
     E.advance(G); changed();
     if (G.phase === 'main') { UI.undo = []; UI.sel = null; }
     render(); save();
-    schedule(G.queue.length ? delay() / 2 : before === G.phase + G.stage ? delay() / 2 : delay() / 3);
+    const into = before !== G.phase + G.stage;
+    schedule(into && G.phase === 'enemy' && G.queue.length ? delay() * 1.4 : G.queue.length ? delay() / 2 : !into ? delay() / 2 : delay() / 3);
   }
   function startCountdown() {
     if (UI.cd || isClient()) return;
@@ -349,28 +350,40 @@
     if (G.phase === 'endmain') return 'End of Main Phase';
     return { recoup: 'Recoup Phase', main: 'Main Phase', end: 'End Phase', won: 'Victory', lost: 'Defeat' }[G.phase] || G.phase;
   }
-  function statusBar(G, pv) {
+  // The top of the table: the foe's crest with enemy life as a ring, the round medallion, and any special rule.
+  const FOEART = { scrappers: 'e_ringleader', hexers: 'e_warlock', swarm: 'e_brood', warband: 'e_warlord', colossus: 'e_golem' };
+  const PHASEHINT = { recoup: 'Draw a card and refill your mana.', main: 'Play cards, move and attack. Pass when you\'re done.', enemy: 'Fast intents, then enemy units act, then slow intents.', end: 'End-of-round effects resolve.' };
+  function hudHTML(G, pv) {
+    const enc = ENCOUNTERS.find(e => e.id === G.enc) || {}, foes = Object.values(G.foes), multi = G.players.length > 1;
+    const pct = Math.max(0, Math.min(100, (100 * G.elife) / G.emax));
+    const thr = f => (f.boss && multi ? G.seats.map(pi => `${esc(G.players[pi].name)} <b>${E.threatOf(G, f.k, pi)}</b>`).join(' · ') : `<b>${E.threatOf(G, f.k, f.facing != null ? f.facing : G.seats[0])}</b>`);
+    const chips = foes.map(f => `<span class="thr" data-h="f:${f.k}" tabindex="0">${foes.length > 1 && f.facing != null ? `<i style="--pc:${pc(f.facing)}">vs ${esc(G.players[f.facing].name)}</i>` : ''}Threat ${thr(f)}<small>Deck ${f.deck.length}</small></span>`).join('');
+    const after = pv && pv.elife ? `<span class="pvl good" title="If everyone passes now">→ ${Math.max(0, pv.elifeAfter)} if all pass</span>` : '';
+    const peek = UI.peek ? `<span class="peek">Next: ${foes.map(f => f.deck.slice(0, 4).map(u => esc(E.cname(G, u))).join(', ') || 'empty').join(' | ')}</span>` : '';
+    const crest = `<div class="foecrest"><div class="crest lifebox enemy" style="--p:${pct}"><span class="face">${art(FOEART[G.enc] || 'e_grunt', 'fa')}</span><b>${Math.max(0, G.elife)}</b></div>
+      <div class="fbox"><h2>${esc(enc.foe || foes[0].name)}</h2><span class="emax">Enemy life ${Math.max(0, G.elife)} / ${G.emax}</span>${after}<div class="chips">${chips}</div>${peek}</div></div>`;
     const ph = G.phase === 'endmain' ? 'main' : G.phase;
     const steps = PHASES.map(([k, n]) => `<li class="${ph === k ? 'now' : ''}">${n}</li>`).join('');
-    const lifeBox = (cls, label, v, m) => `<div class="lifebox ${cls}"><span>${label}</span><b>${v}</b><small>/ ${m}</small><span class="bar"><i style="width:${Math.max(0, Math.min(100, (100 * v) / m))}%"></i></span></div>`;
+    const medal = `<div class="medal ph"><div class="mring" aria-label="Round ${G.round}"><small>Round</small><b>${G.round}</b></div><span class="pl">${esc(phaseLabel(G))}</span><ol class="steps">${steps}</ol></div>`;
+    const cdn = isClient() ? (S.M && S.M.cd) || 0 : UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0;
+    const right = `${cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : ''}
+      ${enc.rule ? `<span class="rulechip" data-h="x:rule" tabindex="0"><b>Special rule</b>${G.phased ? '<i>Phase 2</i>' : ''}</span>` : ''}`;
+    return `${crest}${medal}<div class="hudr">${right}</div>`;
+  }
+  // The players' shared life, as a flask of light, and what passing now would cost.
+  function lifeOrb(G, pv) {
+    const pct = Math.max(0, Math.min(100, (100 * G.life) / G.lifeMax));
     let pvt = '';
     if (pv) {
       const names = us => us.map(u => esc(E.cname(G, u))).join(', ');
-      const bits = [];
-      bits.push(pv.life ? `your life ${G.life} → <b class="bad">${pv.lifeAfter}</b>` : 'your life is safe');
-      if (pv.elife) bits.push(`enemy life ${G.elife} → <b class="good">${pv.elifeAfter}</b>`);
-      if (pv.lost.length) bits.push(`you lose <b class="bad">${names(pv.lost)}</b>`);
-      if (pv.killed.length) bits.push(`enemies lose <b class="good">${names(pv.killed)}</b>`);
-      pvt = `<p class="pv ${pv.outcome || ''}"><span>If everyone passes now:</span> ${pv.outcome === 'lose' ? '<b class="bad">the players lose this round.</b> ' : pv.outcome === 'win' ? '<b class="good">the players win this round.</b> ' : ''}${bits.join(' · ')}</p>`;
+      if (pv.outcome === 'lose') pvt += '<p class="pvo lose">If everyone passes now, <b>the players lose</b> this round.</p>';
+      else if (pv.outcome === 'win') pvt += '<p class="pvo win">If everyone passes now, <b>the players win</b> this round.</p>';
+      pvt += pv.life ? `<p class="pvl bad">→ <b>${pv.lifeAfter}</b> if all pass</p>` : '<p class="pvl good">Safe if all pass</p>';
+      if (pv.lost.length) pvt += `<p class="pvx bad">You lose ${names(pv.lost)}</p>`;
+      if (pv.killed.length) pvt += `<p class="pvx good">Enemies lose ${names(pv.killed)}</p>`;
     }
-    const cdn = isClient() ? (S.M && S.M.cd) || 0 : UI.cd ? Math.max(0, Math.ceil((UI.cd - Date.now()) / 1000)) : 0;
-    const cd = cdn ? `<p class="cdown">Everyone has passed. The Main Phase ends in <b id="cd">${cdn}</b>. Any player can withdraw.</p>` : '';
-    return `<section class="status">
-      ${lifeBox('enemy', 'Enemy life', G.elife, G.emax)}
-      <div class="ph"><span>Round <b>${G.round}</b></span><ol class="steps">${steps}</ol>${['enemy', 'endmain', 'mull', 'won', 'lost'].includes(G.phase) ? `<span class="pl">${esc(phaseLabel(G))}</span>` : ''}</div>
-      ${lifeBox('ally', 'Your life', G.life, G.lifeMax)}
-      ${pvt}${cd}
-    </section>${UI.tools ? toolsBar() : ''}`;
+    return `<div class="lifeorb lifebox ally" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}"><span class="liq" aria-hidden="true"></span><span class="lv"><b>${G.life}</b><small>/ ${G.lifeMax}</small></span></div>
+      <span class="olab">Party life</span>${pv ? `<div class="pv">${pvt}</div>` : ''}`;
   }
   function toolsBar() {
     return `<section class="tools" aria-label="Testing tools">
@@ -380,26 +393,20 @@
       ${btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : '')}
       <span class="muted">Tools act for the selected player.</span></section>`;
   }
-  function foeStrip(G) {
-    const multi = G.players.length > 1;
-    return `<section class="foes">${Object.values(G.foes).map(f => {
-      const its = G.intents.map((I, i) => [I, i]).filter(([I]) => I.foe === f.k);
-      const thr = f.boss && multi ? G.seats.map(pi => `${esc(G.players[pi].name)} <b>${E.threatOf(G, f.k, pi)}</b>`).join(' · ') : `<b>${E.threatOf(G, f.k, f.facing != null ? f.facing : G.seats[0])}</b>`;
-      return `<div class="foe"><div class="fh"><b>${esc(f.name)}</b><span class="thr" data-h="f:${f.k}" tabindex="0">Threat ${thr}</span><span class="grow"></span><span class="muted">Deck ${f.deck.length}</span></div>
-        <div class="its">${its.length ? its.map(([I, i]) => intentCard(G, I, i)).join('') : '<span class="muted">No intents this round.</span>'}</div>
-        ${UI.peek ? `<div class="peek">Next: ${f.deck.slice(0, 4).map(u => esc(E.cname(G, u))).join(', ') || 'empty'}</div>` : ''}</div>`;
-    }).join('')}
-    ${f0rule(G)}</section>`;
+  // Enemy intents for this round, as a row of tokens over the board.
+  function intentsRail(G) {
+    const its = G.intents.map((I, i) => intentCard(G, I, i)).join('');
+    return `<section class="rail" aria-label="Enemy intents">${its || '<span class="muted">No intents this round.</span>'}</section>`;
   }
-  const f0rule = G => { const enc = ENCOUNTERS.find(e => e.id === G.enc); return enc.rule ? `<div class="foe rule"><b>Special rule</b><span>${esc(enc.rule)}</span>${G.phased ? '<span class="bad">Phase 2 has begun.</span>' : ''}</div>` : ''; };
-  // An intent says everything it will do, and why it chose what it chose.
+  // An intent says what it will do, and why it chose what it chose; the hover card has the rest.
   function intentCard(G, I, i) {
     const d = D(G.c[I.uid].id), now = E.intentNow(G, I), q = G.queue[0];
     const front = q && q.type === 'intent' && q.idx === i;
     const line = I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
-    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" tabindex="0" style="--pc:${pc(I.for)}">
-      <div class="ih"><span class="tcost" title="Threat cost">${d.tc || 1}</span><b>${esc(d.name)}</b><span class="mini">${d.type === 'unit' ? `${d.atk}/${d.def}` : cap(d.type)}</span>${d.kw.length ? `<span class="ikws">${d.kw.map(k => esc(kwName(k))).join(' · ')}</span>` : ''}<span class="grow"></span>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>
-      <p class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</p></div>`;
+    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}">
+      <span class="ic">${art(d.id, 'ia')}<span class="tcost" title="Threat cost">${d.tc || 1}</span></span>
+      <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
+      <span class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
   }
   // What the front item of the Queue acts from and on, so the board can show it.
   function frontRefs(G) {
@@ -510,9 +517,11 @@
     const P = S.G.players[pi], cur = handOrder(P).filter(u => u !== uid);
     cur.splice(Math.max(0, Math.min(cur.length, to)), 0, uid); UI.order[pi] = cur;
   }
+  function seatTabs(G) {
+    return G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
+  }
   function playerPanel(G) {
     const P = G.players[UI.pi], main = G.phase === 'main';
-    const tabs = G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name)}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
     const me = mySeat(P.i);
     const pn = Math.max(P.max, P.mana, 1), pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}" style="--k:${k};--n:${pn}"></i>`).join('');
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
@@ -524,7 +533,7 @@
     const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.2).toFixed(1)}px;--z:${i + 1}`); }).join('');
     const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack" aria-hidden="true"><i></i><i></i><i></i></span><b>${list.length}</b><span>${label}</span></button>`;
     const passTitle = G.players.length > 1 ? 'Pass (E): the Main Phase ends once everyone has passed' : 'Pass (E): end the Main Phase';
-    return `<section class="pp" style="--pc:${pc(P.i)}"><div class="pptop">${tabs}<div class="abar">${actionBar(G)}</div></div>
+    return `<section class="pp" style="--pc:${pc(P.i)}">
       <div class="pdock">
         <div class="pside pleft">
           <div class="mana orb ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
@@ -532,11 +541,11 @@
           <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
           <div class="prow2"><span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>${pile('deck', 'Deck', P.deck)}</div>
         </div>
-        <div class="hwrap">
+        <div class="hwrap"><div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
         </div>
         <div class="pside pright">
-          ${btn('pass', P.passed ? 'Withdraw<small>pass</small>' : 'Pass<small>end your turn · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}
+          ${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}
           <div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div>
           ${pile('grave', 'Graveyard', P.grave)}
         </div>
@@ -575,13 +584,15 @@
     if (s.k === 'abil') return `<b>${esc(D(G.c[s.uid].id).name)}</b> <span class="muted">Choose a target for its ability.</span> ${btn('cancel', 'Cancel')}`;
     return '';
   }
+  // The Queue: a column of tokens; the top one resolves next.
   function queueBar(G) {
-    const shown = G.queue.slice(0, 8);
-    const items = shown.map((it, i) => { const who = E.isP(it.who) ? pc(it.who) : 'var(--enemy)';
-      return `<li class="qi ${it.kind} ${i === 0 ? 'now' : ''}" style="--pc:${who}" data-h="q:${i}" tabindex="0"><span class="qk">${i === 0 ? 'Next · ' : ''}${it.kind === 'trig' ? 'Trigger' : 'Action'}</span><span class="qd">${esc(it.desc)}</span></li>`; }).join('');
+    const shown = G.queue.slice(0, 14);
+    const items = shown.map((it, i) => { const p = E.isP(it.who), who = p ? pc(it.who) : 'var(--enemy)';
+      return `<li class="qi ${it.kind} ${p ? '' : 'foe'} ${i === 0 ? 'now' : ''}" style="--pc:${who}" data-q="${it.q}" data-h="q:${i}" tabindex="0"><span class="qb" aria-hidden="true">${p ? 'P' + (it.who + 1) : '☠'}</span>
+        <span class="qt"><span class="qk">${i === 0 ? 'Resolves next' : it.kind === 'trig' ? 'Trigger' : 'Then'}</span><span class="qd">${esc(it.desc)}</span></span></li>`; }).join('');
     const more = G.queue.length > shown.length ? `<li class="qmore">+${G.queue.length - shown.length} more</li>` : '';
-    return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue <span class="qn">${G.queue.length}</span></h3>
-      ${G.queue.length ? `<ol>${items}${more}</ol>` : '<span class="qempty">Empty. Played cards, moves and enemy intents wait here and resolve from the left.</span>'}${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</section>`;
+    return `<section class="qbar ${G.queue.length ? 'busy' : ''}" aria-label="Queue"><h3>Queue <span class="qn">${G.queue.length}</span>${(isClient() ? S.M && S.M.paused : UI.paused) ? '<span class="paused">Paused</span>' : ''}</h3>
+      ${G.queue.length ? `<ol>${items}${more}</ol>` : '<p class="qempty">Empty. Played cards, moves and enemy intents wait here, then resolve from the top.</p>'}</section>`;
   }
   function logHTML(G) {
     const rows = G.log.slice(-120).map(e => `<li class="${e.c}">${esc(e.m)}</li>`).join('');
@@ -605,6 +616,7 @@
       return `<p class="tl"><b>${+a === 0 ? 'Resolves next' : `Number ${+a + 1} in the Queue`}:</b> ${esc(it.desc)}.</p>${d ? big(d) : ''}`;
     }
     if (k === 'r' && G.players[+a]) return big(D(G.players[+a].ruler));
+    if (k === 'x' && a === 'rule') { const enc = ENCOUNTERS.find(e => e.id === G.enc); return enc && enc.rule ? `<p class="tl"><b>Special rule</b></p><p>${esc(enc.rule)}</p>${G.phased ? '<p class="why now">Phase 2 has begun.</p>' : ''}` : ''; }
     if (k === 'f' && G.foes[a]) {
       const f = G.foes[a];
       return `<p class="tl"><b>Threat</b></p><p>Each round, ${esc(f.name)} reveals cards for ${f.boss ? 'each player' : esc(G.players[f.facing].name)} from the top of its deck until the next card's threat cost won't fit in its Threat. It always reveals at least one.</p><p>Escalate cards raise its Threat by 1 when they resolve${f.boss ? ', for the player they were revealed for' : ''}.</p><p class="muted">Deck ${f.deck.length} · Graveyard ${f.grave.length}</p>`;
@@ -665,10 +677,14 @@
   }
   function battleView() {
     const G = S.G, pv = preview(), T = selTargets(), anywhere = T.length === 1 && T[0].k === 'none';
-    return `<main class="game"><div class="maincol">${statusBar(G, pv)}${foeStrip(G)}${queueBar(G)}
-      <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}${UI.sph ? `;--sph:${UI.sph}px` : ''}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div>
-      ${playerPanel(G)}</div>
-      <aside class="side">${logHTML(G)}</aside></main>
+    const ph = G.phase === 'endmain' ? 'main' : G.phase;
+    return `<main class="game table ph-${ph}">${UI.tools ? toolsBar() : ''}
+      <section class="hud">${hudHTML(G, pv)}</section>
+      <aside class="lside">${lifeOrb(G, pv)}${seatTabs(G)}</aside>
+      <div class="centre">${intentsRail(G)}
+        <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board" style="--n:${G.N}${UI.sph ? `;--sph:${UI.sph}px` : ''}">${lanesHTML(G, pv)}<svg class="arrows" aria-hidden="true"></svg></div></div></div>
+      <aside class="side">${queueBar(G)}${logHTML(G)}</aside>
+      ${playerPanel(G)}</main>
       ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
   }
   // ---------- event screen ----------
@@ -791,6 +807,174 @@
     if (on && UI.climbStop != null && R.stop > UI.climbStop) climb(R);
     UI.climbStop = R ? R.stop : null;
   }
+  // ---------- motion: show what changed between two screens ----------
+  // Before each redraw we note where things were; after it we compare and animate the difference:
+  // cards drawn from the deck, played into the Queue, Queue items resolving onto the board, and phase changes.
+  const MO = { prev: null, live: [], quiet: false, bq: [], bt: 0, tw: {} };
+  const motionOff = () => UI.speed === 'instant' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MK = () => ({ slow: 1.15, normal: .85, fast: .5 }[UI.speed] || .85);
+  const rectOf = el => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+  const ctr = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  // What the last drawn screen showed: the game state may already have moved on by the time we look.
+  function moModel() {
+    const G = S.G; if (S.screen !== 'battle' || !G || G.phase === 'mull' || !G.players[UI.pi]) return null;
+    const P = G.players[UI.pi];
+    return { G, pi: UI.pi, round: G.round, phase: G.phase, stage: G.stage, life: G.life, elife: G.elife, lifeMax: G.lifeMax, emax: G.emax, mana: P.mana, max: P.max,
+      front: G.queue[0] ? G.queue[0].q : null, queue: G.queue.map(it => ({ q: it.q, type: it.type, uid: it.uid, who: it.who, idx: it.idx })), intKey: (G.intents || []).map(I => I.id + ':' + I.for).join(',') };
+  }
+  function moSnap() {
+    const M = MO.model; MO.model = null;
+    if (!M || S.screen !== 'battle' || S.G !== M.G || motionOff()) return null;
+    const m = Object.assign({}, M, { hand: {}, units: {}, q: {}, ints: {} });
+    document.querySelectorAll('.pp .hand [data-a="hand"][data-uid]').forEach(el => { m.hand[el.dataset.uid] = { r: rectOf(el), html: el.outerHTML }; });
+    document.querySelectorAll('.board .u[data-uid]').forEach(el => { m.units[el.dataset.uid] = { r: rectOf(el), html: el.outerHTML, side: el.classList.contains('e') ? 'e' : 'a' }; });
+    for (const it of M.queue) { const el = document.querySelector(`.qbar [data-q="${it.q}"]`); m.q[it.q] = Object.assign({ r: rectOf(el), html: el ? el.outerHTML : '' }, it); }
+    document.querySelectorAll('.rail [data-ii]').forEach(el => { m.ints[el.dataset.ii] = { r: rectOf(el), html: el.outerHTML }; });
+    m.deck = rectOf($('.pp .pile.deck .stack')); m.grave = rectOf($('.pp .pile.grave .stack')); m.orb = rectOf($('.pp .mana.orb'));
+    return m;
+  }
+  // A class that must outlive redraws: re-applied after each one, with the clock carried over.
+  function moLive(sel, cls, dur, wait = 0, prep = null) {
+    const t0 = performance.now() + wait, L = { sel, cls, t0, end: t0 + dur, prep }; MO.live.push(L); moApply();
+    setTimeout(() => { if (!MO.live.includes(L)) return; MO.live.splice(MO.live.indexOf(L), 1); document.querySelectorAll(sel).forEach(el => { el.classList.remove(cls); el.style.animationDelay = ''; }); }, wait + dur + 20);
+  }
+  function moApply() {
+    const now = performance.now();
+    MO.live = MO.live.filter(L => now < L.end + 30);
+    for (const L of MO.live) for (const el of document.querySelectorAll(L.sel)) {
+      if (!el.classList.contains(L.cls)) { if (L.prep) L.prep(el); el.style.animationDelay = Math.round(L.t0 - now) + 'ms'; el.classList.add(L.cls); }
+    }
+  }
+  // Something flying over the page, from one box to another.
+  function moFly(html, from, to, { dur = 420, wait = 0, cls = '', flip = false, arc = -40, scaleTo = null, fade = false } = {}) {
+    const layer = $('#fx'); if (!layer || !from || !to) return;
+    const f = document.createElement('div'); f.className = 'flight ' + cls; f.innerHTML = moClean(html);
+    Object.assign(f.style, { left: from.x + 'px', top: from.y + 'px', width: from.w + 'px', height: from.h + 'px' });
+    f.style.setProperty('--fd', dur + 'ms'); f.style.setProperty('--fw', wait + 'ms');
+    layer.appendChild(f);
+    const a = ctr(from), b = ctr(to), sx = scaleTo != null ? scaleTo : to.w / from.w, sy = scaleTo != null ? scaleTo : to.h / from.h;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const k = [
+      { transform: `translate(0,0) scale(1)${flip ? ' rotateY(180deg)' : ''}`, opacity: 1 },
+      { transform: `translate(${dx * .5}px,${dy * .5 + arc}px) scale(${(1 + sx) / 2 * 1.08},${(1 + sy) / 2 * 1.08})${flip ? ' rotateY(90deg)' : ''}`, opacity: 1, offset: .5 },
+      { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, opacity: fade ? 0 : 1 }];
+    f.animate(k, { duration: dur, delay: wait, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' }).onfinish = () => f.remove();
+    setTimeout(() => f.remove(), dur + wait + 400);
+  }
+  function moRing(r, cls = '', wait = 0) {
+    const layer = $('#fx'); if (!layer || !r) return; const c = ctr(r);
+    const f = document.createElement('div'); f.className = 'impact ' + cls; f.style.left = c.x + 'px'; f.style.top = c.y + 'px'; f.style.animationDelay = wait + 'ms';
+    layer.appendChild(f); setTimeout(() => f.remove(), wait + 900);
+  }
+  function moGhost(html, r, cls, dur) {
+    const layer = $('#fx'); if (!layer || !r) return;
+    const f = document.createElement('div'); f.className = 'flight ' + cls; f.innerHTML = moClean(html);
+    Object.assign(f.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    layer.appendChild(f); setTimeout(() => f.remove(), dur);
+  }
+  const backHTML = '<div class="cback"><i></i></div>';
+  // A copy for the effects layer: no data attributes (so nothing mistakes it for the real thing) and no motion classes.
+  const MOCLS = new Set(['h-wait', 'q-in', 'u-enter', 'i-deal', 'lunge-a', 'lunge-e', 'hitfx', 'healfx', 'strike', 'now', 'sel', 'aiming', 'dragging', 'qsrc', 'qtgt', 'tg']);
+  const moClean = html => html.replace(/ (data-[a-z]+|id|tabindex|role|aria-[a-z]+)="[^"]*"/g, '').replace(/ class="([^"]*)"/g, (m, c) => ` class="${c.split(/\s+/).filter(x => !MOCLS.has(x)).join(' ')}"`).replace(/animation-delay:[^;"]*;?/g, '');
+  function moTween(key, sel, from, to, dur) {
+    if (from === to) return; const t0 = performance.now(); MO.tw[key] = t0;
+    const step = () => { if (MO.tw[key] !== t0) return; const p = Math.min(1, (performance.now() - t0) / dur), v = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      const el = document.querySelector(sel); if (el) el.textContent = v; if (p < 1) requestAnimationFrame(step); else delete MO.tw[key]; };
+    requestAnimationFrame(step);
+  }
+  function moAfter(evs) {
+    const p = MO.prev, G = S.G; MO.prev = null;
+    const quiet = MO.quiet; MO.quiet = false;
+    if (!p || quiet || !G || S.screen !== 'battle' || motionOff() || G.round < p.round) { moApply(); MO.model = moModel(); return 0; }
+    const K = MK(), P = G.players[UI.pi], sameSeat = p.pi === UI.pi;
+    const T = { fly: 460 * K, draw: 520 * K, res: 420 * K };
+    let resWait = 0;
+    // 1. The front of the Queue resolved: it flies at what it changed.
+    const qNow = new Set(G.queue.map(it => it.q));
+    if (p.front != null && !qNow.has(p.front) && p.q[p.front] && p.q[p.front].r) {
+      const old = p.q[p.front], tgts = [];
+      const add = el => { const r = rectOf(el); if (r && !tgts.some(t => Math.abs(t.x - r.x) < 2 && Math.abs(t.y - r.y) < 2)) tgts.push(r); };
+      for (const e of evs) {
+        if (['enter', 'ench', 'dmg', 'heal', 'shield', 'status', 'move'].includes(e.k)) add(document.querySelector(`.board [data-uid="${e.uid}"]`) || document.querySelector(`.board [data-sp="${e.side}-${e.lane}"]`));
+        else if (e.k === 'die') add(document.querySelector(`.board [data-sp="${e.side}-${e.lane}"]`));
+        else if (e.k === 'life') add($(e.side === 'a' ? '.lifeorb' : '.crest'));
+        else if (e.k === 'atk' && e.tgt) add(e.tgt.k === 'unit' ? document.querySelector(`.board [data-uid="${e.tgt.uid}"]`) : document.querySelector(`.board [data-sp="${e.side === 'e' ? 'a' : 'e'}-${e.tgt.lane}"]`));
+      }
+      const foe = typeof old.who !== 'number';
+      moGhost(old.html, old.r, 'qgone', T.res + 200);
+      for (const r of tgts.slice(0, 4)) { moFly('<i class="spark"></i>', { x: old.r.x + 8, y: old.r.y + old.r.h / 2 - 9, w: 18, h: 18 }, { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }, { dur: T.res, cls: 'sparkf' + (foe ? ' foe' : ''), arc: -60 }); moRing(r, foe ? 'foe' : '', T.res - 40); }
+      if (tgts.length) resWait = T.res - 60;
+      // attackers lunge at their target
+      for (const e of evs) if (e.k === 'atk') { const a = document.querySelector(`.board .u[data-uid="${e.uid}"]`); if (a) moLive(`.board .u[data-uid="${e.uid}"]`, e.side === 'e' ? 'lunge-e' : 'lunge-a', 420 * K + 100); }
+    }
+    // 2. Units: new ones drop in, moved ones slide, gone ones crumble.
+    const unitsNow = {};
+    document.querySelectorAll('.board .u[data-uid]').forEach(el => { unitsNow[el.dataset.uid] = el; });
+    for (const uid in unitsNow) {
+      const was = p.units[uid], el = unitsNow[uid];
+      if (!was) moLive(`.board .u[data-uid="${uid}"]`, 'u-enter', 520 * K + 80, resWait);
+      else if (was.r) { const r = rectOf(el); if (r && (Math.abs(r.x - was.r.x) > 4 || Math.abs(r.y - was.r.y) > 4)) el.animate([{ transform: `translate(${was.r.x - r.x}px,${(was.r.y - r.y) * 1.03}px)` }, { transform: 'none' }], { duration: 380 * K, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
+    }
+    for (const uid in p.units) if (!unitsNow[uid] && p.units[uid].r) moGhost(p.units[uid].html, p.units[uid].r, 'crumble', 900 * K + resWait + 100), void 0;
+    // 3. The hand, if we're still looking at the same player's.
+    const qNew = G.queue.filter(it => !p.q[it.q]);
+    const handNow = {}; document.querySelectorAll('.pp .hand [data-a="hand"][data-uid]').forEach(el => { handNow[el.dataset.uid] = el; });
+    const claimed = new Set();
+    if (sameSeat) {
+      // cards that left the hand
+      for (const uid in p.hand) {
+        if (handNow[uid]) continue;
+        const was = p.hand[uid], from = (DR.drop && DR.drop.uid === uid && performance.now() - DR.drop.t < 900) ? DR.drop.r : was.r; if (!from) continue;
+        const it = qNew.find(x => x.uid === uid && x.type === 'play');
+        const qel = it && document.querySelector(`.qbar [data-q="${it.q}"]`);
+        if (qel) { claimed.add(it.q); const qr = rectOf(qel); moFly(was.html, from, qr, { dur: T.fly, cls: 'cardf', arc: -50, fade: true, scaleTo: Math.max(.3, qr.h / from.h * 1.5) }); moLive(`.qbar [data-q="${it.q}"]`, 'q-in', 300 * K, T.fly * .75); continue; }
+        const c = G.c[uid];
+        if (c && c.burned) { moFly(was.html, from, p.orb || rectOf($('.pp .mana.orb')), { dur: T.fly, cls: 'cardf burnf', fade: true, scaleTo: .3 }); moRing(rectOf($('.pp .mana.orb')), 'mana', T.fly - 60); continue; }
+        if (P.grave.includes(uid)) { moFly(was.html, from, rectOf($('.pp .pile.grave .stack')), { dur: T.fly, cls: 'cardf', fade: true, scaleTo: .25 }); continue; }
+        if (unitsNow[uid]) moFly(was.html, from, rectOf(unitsNow[uid]), { dur: T.fly, cls: 'cardf', fade: true });
+      }
+      // cards that arrived: from the deck, or back from the Queue when they fizzled
+      let n = 0;
+      for (const uid in handNow) {
+        if (p.hand[uid]) continue;
+        const el = handNow[uid], to = rectOf(el); if (!to) continue;
+        const back = Object.values(p.q).find(x => x.uid === uid && x.type === 'play' && x.r);
+        const wait = n++ * 110 * K;
+        moLive(`.pp .hand [data-uid="${uid}"]`, 'h-wait', T.draw + wait);
+        if (back) moFly(el.outerHTML, back.r, to, { dur: T.draw, wait, cls: 'cardf', arc: -30 });
+        else { const d = p.deck || rectOf($('.pp .pile.deck .stack')); if (d) moFly(`<div class="flipper"><div class="fb">${backHTML}</div><div class="ff">${el.outerHTML}</div></div>`, { x: d.x + d.w / 2 - to.w / 2 * .3, y: d.y + d.h / 2 - to.h / 2 * .3, w: to.w * .3, h: to.h * .3 }, to, { dur: T.draw, wait, cls: 'drawf', arc: -80 }); }
+      }
+    }
+    // 4. Other new Queue items: an orb from the unit, or the intent's token.
+    for (const it of qNew) {
+      if (claimed.has(it.q)) continue;
+      const sel = `.qbar [data-q="${it.q}"]`, to = rectOf(document.querySelector(sel)); if (!to) continue;
+      let from = null, html = '<i class="spark"></i>', cls = 'sparkf';
+      if (it.type === 'intent' && p.ints[it.idx]) { from = p.ints[it.idx].r; html = p.ints[it.idx].html; cls = 'intf'; }
+      else if (it.uid && (unitsNow[it.uid] || p.units[it.uid])) { const r = rectOf(unitsNow[it.uid]) || p.units[it.uid].r; if (r) from = { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }; }
+      if (from) { const t = cls === 'intf' ? to : { x: to.x + 8, y: to.y + to.h / 2 - 9, w: 18, h: 18 }; moFly(html, from, t, { dur: T.fly * .9, cls, arc: -30, fade: cls !== 'intf' ? false : true }); moLive(sel, 'q-in', 300 * K, T.fly * .7); }
+      else moLive(sel, 'q-in', 300 * K);
+    }
+    // Queue items that stayed slide up as the front one leaves.
+    G.queue.forEach(it => { const was = p.q[it.q]; if (!was || !was.r) return; const el = document.querySelector(`.qbar [data-q="${it.q}"]`), r = rectOf(el); if (r && Math.abs(r.y - was.r.y) > 2) el.animate([{ transform: `translateY(${was.r.y - r.y}px)` }, { transform: 'none' }], { duration: 300 * K, easing: 'ease-out' }); });
+    // 5. A new round: the medallion turns, intents are dealt from the foe's crest.
+    if (G.round !== p.round) moLive('.medal .mring', 'mflip', 700 * K);
+    const intKey = (G.intents || []).map(I => I.id + ':' + I.for).join(',');
+    if (intKey !== p.intKey && intKey) {
+      const prep = el => { const c = rectOf($('.crest')), r = rectOf(el); if (c && r) { el.style.setProperty('--fx', Math.round(c.x + c.w / 2 - r.x - r.w / 2) + 'px'); el.style.setProperty('--fy', Math.round(c.y + c.h / 2 - r.y - r.h / 2) + 'px'); } };
+      document.querySelectorAll('.rail [data-ii]').forEach((el, i) => moLive(`.rail [data-ii="${el.dataset.ii}"]`, 'i-deal', 560 * K + 40, 160 * K + i * 150 * K, prep));
+    }
+    // 6. Phases and steps.
+    if (G.phase !== p.phase || G.stage !== p.stage) { moLive('.steps li.now', 'step-on', 600); moLive('.medal .pl', 'pl-swap', 500); }
+    if (G.phase !== p.phase && (G.phase === 'enemy' || G.phase === 'main' || G.phase === 'recoup')) moLive('.board', G.phase === 'enemy' ? 'sweep-e' : 'sweep', 1100 * K);
+    // 7. Numbers: life and mana count to their new values.
+    const lifeEl = $('.lifeorb'), crestEl = $('.crest');
+    if (G.life !== p.life && lifeEl) { moTween('life', '.lifeorb .lv b', p.life, G.life, 700); lifeEl.style.setProperty('--p', Math.max(0, p.life) / p.lifeMax * 100); requestAnimationFrame(() => requestAnimationFrame(() => { const e2 = $('.lifeorb'); if (e2) e2.style.setProperty('--p', Math.max(0, G.life) / G.lifeMax * 100); })); if (G.life < p.life) moLive('.lifeorb', 'hurt', 520); }
+    if (G.elife !== p.elife && crestEl) { moTween('elife', '.crest>b', Math.max(0, p.elife), Math.max(0, G.elife), 700); crestEl.style.setProperty('--p', Math.max(0, p.elife) / p.emax * 100); requestAnimationFrame(() => requestAnimationFrame(() => { const e2 = $('.crest'); if (e2) e2.style.setProperty('--p', Math.max(0, G.elife) / G.emax * 100); })); if (G.elife < p.elife) moLive('.crest', 'hurt', 520); }
+    if (sameSeat && P.mana > p.mana) { const pips = document.querySelectorAll('.pp .mana.orb .ring i.on'); pips.forEach((el, k) => { if (k >= p.mana) moLive(`.pp .mana.orb .ring i:nth-child(${k + 1})`, 'pip-on', 400 + (k - p.mana) * 90 * K, (k - p.mana) * 90 * K); }); moLive('.pp .mana.orb', 'orb-fill', 600); }
+    moApply(); MO.model = moModel();
+    return resWait;
+  }
   // ---------- render ----------
   let lastEvs = [];
   function render() {
@@ -807,6 +991,7 @@
     else if (S.screen === 'pack') html += packView();
     if (UI.pile && S.screen === 'battle' && S.G) html += pileView();
     if (UI.help) html += helpView();
+    MO.prev = moSnap();
     app.innerHTML = html;
     for (const s in keep) { const el = $(s); if (el) { el.scrollLeft = keep[s][0]; el.scrollTop = keep[s][1]; } }
     if (UI.focusLanes && S.screen === 'battle' && S.G) { UI.focusLanes = false; const ls = E.lanesOf(S.G, UI.pi), w = $('.boardwrap'), a = w && w.querySelector(`[data-sp="a-${ls[0]}"]`), b = w && w.querySelector(`[data-sp="a-${ls[ls.length - 1]}"]`); if (a && b) w.scrollLeft = Math.max(0, (a.offsetLeft + b.offsetLeft + b.offsetWidth) / 2 - w.clientWidth / 2); }
@@ -814,7 +999,11 @@
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
     holdBoard(); fitHand(); banner(); climbCheck();
-    if (S.screen === 'battle' && S.G) { drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs); fxEvents(evs); }
+    if (S.screen === 'battle' && S.G) {
+      drawArrows(); const evs = (S.G.ev || []).splice(0); if (isHost() && ON.link) ON.link.events(evs);
+      const all = UI.evIn ? evs.concat(UI.evIn) : evs; UI.evIn = null;
+      const w = moAfter(all); if (w) setTimeout(() => fxEvents(all), w); else fxEvents(all);
+    } else { MO.prev = null; moApply(); }
     if (isHost()) { if (ON.link) ON.link.dirty(); advertise(); }
     if (tip.key) { const el = document.querySelector(`[data-h="${tip.key}"]`); if (el) { tip.el = el; const h = tipHTML(tip.key); if (h) { $('#tip').innerHTML = h; placeTip(el); } else hideTip(); } else hideTip(); }
     if (UI.drag) { const r = DR.over; markOver(r ? dropAt(r.x, r.y) : null); }
@@ -846,20 +1035,36 @@
     for (const c of cs) { const t = c.querySelector('.tx'); if (t) c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
     h.style.setProperty('--ov', Math.floor(ov) + 'px');
   }
-  // A short banner when a new Main Phase or Enemy Phase begins.
+  // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
+  // still gets its moment before the Main Phase banner replaces it; enemy steps get a smaller ribbon.
+  const STAGEHINT = { fast: ['Fast intents', 'Fast enemy cards resolve first.'], units: ['Enemy units act', 'Each enemy unit attacks or moves, left to right.'], slow: ['Slow intents', 'Slow enemy cards resolve last.'] };
   function banner() {
     const G = S.G;
-    if (S.screen !== 'battle' || !G) { UI.bkey = ''; document.querySelectorAll('#fx .banner').forEach(x => x.remove()); return; }
-    const key = G.round + ':' + G.phase; if (key === UI.bkey) return;
+    if (S.screen !== 'battle' || !G) { UI.bkey = ''; MO.bq = []; document.querySelectorAll('#fx .banner').forEach(x => x.remove()); return; }
+    const key = G.round + ':' + G.phase + ':' + (G.phase === 'enemy' ? G.stage : ''); if (key === UI.bkey) return;
     const was = UI.bkey; UI.bkey = key;
-    if (G.phase !== 'main' && G.phase !== 'enemy') return;
+    if (G.phase === 'mull' || G.phase === 'won' || G.phase === 'lost') return;
     if (was === '' && G.phase !== 'main') return;
-    if (UI.speed === 'instant' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const layer = $('#fx'); if (!layer) return;
+    if (motionOff()) return;
+    const ph = G.phase === 'endmain' ? null : G.phase, wasPh = was.split(':')[1];
+    const r = G.round, st = G.stage;
+    if (ph === 'recoup') MO.bq.push({ cls: 'recoup', small: 'A new round', big: 'Round ' + r, hint: PHASEHINT.recoup, dur: 1000, ok: g => g.round === r && g.phase === 'recoup' });
+    else if (ph === 'main') { MO.bq = MO.bq.filter(B => B.cls === 'recoup'); MO.bq.push({ cls: 'main', small: 'Round ' + r, big: 'Main Phase', hint: PHASEHINT.main, dur: 1500, ok: g => g.round === r && g.phase === 'main' }); }
+    else if (ph === 'enemy' && wasPh !== 'enemy') MO.bq.push({ cls: 'enemy', small: 'Round ' + r, big: 'Enemy Phase', hint: PHASEHINT.enemy, dur: 1200, ok: g => g.round === r && g.phase === 'enemy' });
+    if (ph === 'enemy' && STAGEHINT[st] && G.queue.length) { const [b, h] = STAGEHINT[st]; MO.bq.push({ cls: 'enemy stage', small: 'Enemy Phase', big: b, hint: h, dur: 900, ok: g => g.round === r && g.phase === 'enemy' && g.stage === st }); }
+    if (MO.bq.length > 3) MO.bq.splice(0, MO.bq.length - 3);
+    pumpBanner();
+  }
+  function pumpBanner() {
+    const now = performance.now(); if (now < MO.bt || !MO.bq.length) return;
+    const layer = $('#fx'); if (!layer) { MO.bq = []; return; }
+    let B = MO.bq.shift(); while (B && B.ok && !(S.G && B.ok(S.G))) B = MO.bq.shift(); if (!B) return;
+    const K = Math.max(.6, MK()), dur = B.dur * K * (MO.bq.length ? .7 : 1);
     layer.querySelectorAll('.banner').forEach(x => x.remove());
-    const b = document.createElement('div'); b.className = 'banner ' + G.phase;
-    b.innerHTML = G.phase === 'main' ? `<small>Round ${G.round}</small><b>Main Phase</b>` : `<small>Round ${G.round}</small><b>Enemy Phase</b>`;
-    layer.appendChild(b); setTimeout(() => b.remove(), 1300);
+    const b = document.createElement('div'); b.className = 'banner ' + B.cls; b.style.animationDuration = Math.round(dur + 250) + 'ms';
+    b.innerHTML = `<small>${B.small}</small><b>${B.big}</b><span class="bh">${B.hint}</span>`;
+    layer.appendChild(b); setTimeout(() => b.remove(), dur + 300);
+    MO.bt = now + dur; setTimeout(pumpBanner, dur + 10);
   }
   function pileView() {
     const G = S.G, P = G.players[UI.pile.pi]; if (!P) { UI.pile = null; return ''; }
@@ -876,7 +1081,8 @@
   }
   function drawArrows() {
     const svg = $('.board svg.arrows'), pv = UI.pv; if (!svg) return;
-    const board = svg.parentElement, br = board.getBoundingClientRect();
+    const board = svg.parentElement;
+    const off = el => { let x = 0, y = 0, n = el; while (n && n !== board) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
     svg.setAttribute('width', board.scrollWidth); svg.setAttribute('height', board.scrollHeight);
     svg.setAttribute('viewBox', `0 0 ${board.scrollWidth} ${board.scrollHeight}`);
     if (!pv) { svg.innerHTML = ''; return; }
@@ -885,9 +1091,10 @@
       if (e.k !== 'atk' || e.side !== 'e') continue;
       const key = e.uid + ':' + (e.tgt.k === 'unit' ? e.tgt.uid : 'l' + e.tgt.lane); if (seen.has(key)) continue; seen.add(key);
       const a = board.querySelector(`[data-sp="e-${e.lane}"]`), b = board.querySelector(`[data-sp="a-${e.tgt.lane}"]`); if (!a || !b) continue;
-      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      const x1 = ra.left - br.left + ra.width / 2 + (e.tgt.lane - e.lane) * 10, y1 = ra.bottom - br.top - 8;
-      const x2 = rb.left - br.left + rb.width / 2, y2 = rb.top - br.top + 10;
+      // Layout offsets, not screen boxes: the board is tilted, and the arrows tilt with it.
+      const ra = off(a), rb = off(b);
+      const x1 = ra.x + ra.w / 2 + (e.tgt.lane - e.lane) * 10, y1 = ra.y + ra.h - 8;
+      const x2 = rb.x + rb.w / 2, y2 = rb.y + 10;
       const my = (y1 + y2) / 2;
       paths += `<path d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" class="${e.tgt.k === 'lane' ? 'life' : ''}" marker-end="url(#ah)"/>`;
     }
@@ -1166,6 +1373,7 @@
     clearTimeout(DR.lp);
     const d = DR.st; DR.st = null; if (!d || !d.started) return;
     const G = S.G, hd = cancel ? null : handDrop(e.clientX, e.clientY, d), r = cancel || hd || d.ro ? null : dropAt(e.clientX, e.clientY);
+    if (DR.ghost && d.kind === 'card') { const gr = DR.ghost.getBoundingClientRect(); DR.drop = { uid: d.uid, t: performance.now(), r: { x: gr.left, y: gr.top, w: gr.width, h: gr.height } }; }
     if (DR.ghost) DR.ghost.remove(); if (DR.aim) DR.aim.remove(); DR.ghost = null; DR.aim = null; DR.over = null; UI.drag = null; DR.quietUntil = Date.now() + 250;
     if (hd && G) moveInHand(d.pi, d.uid, hd.idx);
     else if (r && G && G.phase === 'main') {
@@ -1250,7 +1458,7 @@
       case 'mull': { if (!G || G.phase !== 'mull' || !may(c.pi, from) || !G.players[c.pi] || G.players[c.pi].mull) return; const P = G.players[c.pi];
         E.mulligan(G, c.pi, Array.isArray(c.uids) ? [...new Set(c.uids)].filter(u => P.hand.includes(u)) : []); changed(); if (G.phase !== 'mull') schedule(300); break; }
       case 'undo': { const top = UI.undo[UI.undo.length - 1]; if (!G || G.phase !== 'main' || !top || (online() && !may(top.pi, from))) return;
-        UI.undo.pop(); S.G = JSON.parse(top.snap); UI.cd = null; changed(); fixSel(); break; }
+        UI.undo.pop(); S.G = JSON.parse(top.snap); UI.cd = null; MO.quiet = true; changed(); fixSel(); break; }
       case 'next': if (!G || S.screen !== 'battle' || (G.phase !== 'won' && G.phase !== 'lost') || !seated(from)) return; finishBattle(); return;
       case 'echoose': { if (S.screen !== 'event' || !V || V.stage !== 'choose' || !may(c.i, from)) return; const ev = EVENTS.find(e => e.id === V.id); if (!ev.opts.some(o => o.id === c.v)) return;
         V.choice[c.i] = c.v;
@@ -1492,8 +1700,8 @@
     if (S.G && S.screen === 'battle' && (was !== 'battle' || (wasPhase === 'mull' && S.G.phase !== 'mull') || !S.G.players[UI.pi])) { UI.pi = firstMine(S.G); UI.focusLanes = true; UI.sel = null; if (was !== 'battle') UI.mull = {}; }
     if (S.evt && S.evt.stage === 'deck' && wasStage !== 'deck' && S.run) { const i = S.run.players.findIndex((p, k) => mySeat(k)); UI.deckPi = i >= 0 ? i : 0; }
     fixSel();
+    UI.evIn = evs && evs.length ? evs : null;
     try { render(); } catch (e) { console.warn('Render failed', e); }
-    if (evs && evs.length) fxEvents(evs);
   }
   function endLink() {
     if (ON.link) ON.link.close(); ON.link = null;
