@@ -528,6 +528,7 @@
     const pn = Math.max(P.max, P.mana, 1), pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}" style="--k:${k};--n:${pn}"></i>`).join('');
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
+    const fire = main && me && !P.burnedRound && P.hand.length > 0;
     const sig = P.rz[0];
     const order = [...(sig ? [sig] : []), ...handOrder(P)], n = order.length;
     // Fan: each card turns a little around a point below the hand, like cards held in a hand.
@@ -538,13 +539,15 @@
     return `<section class="pp" style="--pc:${pc(P.i)}">
       <div class="pdock">
         <div class="pside pleft">
-          <div class="mana orb ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
-            <span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
-          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
           <div class="prow2"><span class="rport" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>${pile('deck', 'Deck', P.deck)}</div>
         </div>
         <div class="hwrap"><div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
+        </div>
+        <div class="pside pmana">
+          <div class="mana orb ${fire ? 'fire' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
+            <span class="flames" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
+          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
         </div>
         <div class="pside pright">
           ${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}
