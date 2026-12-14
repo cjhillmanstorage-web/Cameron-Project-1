@@ -1754,7 +1754,7 @@
     const card = tmp.querySelector('.card.big');
     if (!card) { if (z) z.remove(); return; }
     if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
-    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); }
+    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); for (const tx of card.querySelectorAll('.tx')) tx.style.zoom = fitText(tx); }
   }
   function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
   document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
