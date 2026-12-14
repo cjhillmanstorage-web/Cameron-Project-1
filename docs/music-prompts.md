@@ -189,6 +189,46 @@ cozy fantasy campfire instrumental, D minor to F major, 76 bpm, fingerpicked lut
 [Loop]
 ```
 
+### 5a. Event, camp (travelling-folk version): *The Wagon Road*
+
+A lighter, more pastoral option for the camp. It could also play between nodes of the run. It is a small acoustic folk band on a country road, warm and a little wistful. Only the chip music box links it to the rest of the soundtrack.
+
+**Style of Music**
+```
+pastoral european folk instrumental, D major, 96 bpm, lilting 6/8, warm strummed acoustic guitar, solo fiddle melody, wooden recorder and tin whistle answer it, button accordion, plucked mandolin, light hand drum and tambourine, soft upright bass, wistful and warm, journey by wagon on a sunny country road, faint music-box chip echo, steady, loopable
+```
+
+**Lyrics**
+```
+[Instrumental]
+[Intro - guitar strum, immediate]
+[Verse - fiddle melody]
+[Chorus - recorder and accordion join]
+[Verse - whistle takes the melody]
+[Chorus]
+[Loop]
+```
+
+### 5a-ii. Variant, more bittersweet: *Two Travellers*
+
+Slower, in a minor key, and led by the accordion. Try it if the first version comes out too cheerful.
+
+**Style of Music**
+```
+wistful european folk waltz instrumental, D minor, 88 bpm, 3/4 time, button accordion lead, solo fiddle countermelody, fingerpicked nylon guitar, soft recorder, plucked mandolin, gentle tambourine, upright bass, bittersweet and warm, quiet companionship on a long road, faint music-box chip echo, steady, loopable
+```
+
+**Lyrics**
+```
+[Instrumental]
+[Intro - guitar and accordion, short]
+[Verse - accordion melody]
+[Chorus - fiddle answers]
+[Verse - recorder melody]
+[Chorus]
+[Loop]
+```
+
 ### 5b. Event, old shrine: *The Old Shrine*
 
 Uncanny and sacred: worn stone, offerings, a choice with a price.
