@@ -229,6 +229,26 @@ wistful european folk waltz instrumental, D minor, 88 bpm, 3/4 time, button acco
 [Loop]
 ```
 
+### 5a-iii. Variant, moonlit night: *Moon Over the Embers*
+
+A quiet, nocturnal folk piece for a camp late at night. It could also suit the main menu, which is set in a moonlit room, or a slow moment after defeat. It is gentle and lonely but warm: one or two instruments carry a slow melody over soft guitar.
+
+**Style of Music**
+```
+gentle nocturnal european folk instrumental, D minor, 72 bpm, slow 3/4, solo fiddle with soft vibrato carries a long melancholy melody, fingerpicked nylon guitar, soft recorder answers, hushed button accordion pad, warm cello underneath, sparse harp, no drums, lonely yet tender, moonlit night on the road, faint music-box chip echo, steady, loopable
+```
+
+**Lyrics**
+```
+[Instrumental]
+[Intro - fingerpicked guitar alone, immediate]
+[Verse - fiddle melody, quiet]
+[Chorus - cello and accordion swell gently]
+[Verse - recorder takes the melody]
+[Chorus]
+[Loop]
+```
+
 ### 5b. Event, old shrine: *The Old Shrine*
 
 Uncanny and sacred: worn stone, offerings, a choice with a price.
