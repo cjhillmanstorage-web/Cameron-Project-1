@@ -46,7 +46,7 @@
     Adventure: 'Play it as a spell for its Adventure cost first. The card then waits on its Adventure, and you can play it as a unit later this battle.',
     Monarch: 'One player holds the crown. The Monarch draws an extra card in each Recoup Phase. The crown passes on when an enemy hits the Monarch\'s life.',
     Rooted: 'A unit is Rooted once it has been on the board since an earlier round. Some cards make a unit Rooted early.',
-    Lock: 'A Locked unit loses its abilities and keywords until the end of the next round. A Locked intent doesn\'t resolve this round and returns next round.',
+    Lock: 'A Locked unit can\'t attack this round, and loses its abilities and keywords until the end of the next round. A Locked intent doesn\'t resolve this round and returns next round.',
     Reveal: 'Turn a hidden enemy intent face up. If none is hidden, look at the top card of the foe\'s deck.',
     Ambush: 'Played face down. It flips when an enemy enters or attacks its lane, and its Ambush text resolves. Face down, the enemy treats its space as empty.',
     Shift: 'Push an enemy unit one lane into an empty space: onto your trap if it can, otherwise right, then left.',

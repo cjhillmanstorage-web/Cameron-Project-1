@@ -393,8 +393,8 @@
     for (const u of [a, b]) if (u) spaceEnter(G, u, { shift: true });
     return true;
   };
-  // Lock: a unit loses its abilities and keywords until the end of next round. An intent doesn't resolve this round.
-  E.lock = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return; c.lock = G.round + 1; ev(G, { k: 'status', uid, s: 'lock' }); log(G, `${E.cname(G, uid)} is Locked.`, c.side === 'e' ? 'good' : 'bad'); };
+  // Lock: a unit loses its abilities and keywords until the end of next round, and can't attack this round. An intent doesn't resolve this round.
+  E.lock = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return; c.lock = G.round + 1; c.noAtkR = G.round; ev(G, { k: 'status', uid, s: 'lock' }); log(G, `${E.cname(G, uid)} is Locked.`, c.side === 'e' ? 'good' : 'bad'); };
   E.lockIntent = (G, pi, maxTc = 99, low = false) => {
     const tc = I => D(G.c[I.uid].id).tc || 1;
     const its = G.intents.filter(I => !I.done && !I.locked && I.for === pi && tc(I) <= maxTc).sort((a, b) => (low ? tc(a) - tc(b) : tc(b) - tc(a)) || (a.speed === b.speed ? 0 : a.speed === 'fast' ? -1 : 1));
@@ -710,7 +710,7 @@
   E.mobOptions = (G, uid) => {
     if (!E.canMob(G, uid)) return { atk: [], mv: [] };
     const c = G.c[uid];
-    return { atk: c.atks < E.maxAtk(G, uid) ? E.atkTargets(G, uid) : [], mv: E.moveOpts(G, uid) };
+    return { atk: c.atks < E.maxAtk(G, uid) && c.noAtkR !== G.round ? E.atkTargets(G, uid) : [], mv: E.moveOpts(G, uid) };
   };
   const tdesc = (G, t) => (t.k === 'unit' ? `${E.cname(G, t.uid)} (${E.ln(G.c[t.uid].lane)})` : `the empty ${E.ln(t.lane)}`);
   const attackTriggers = (G, uid, tgt) => {
@@ -1066,7 +1066,8 @@
       if (a >= 1 && !(a === 1 && c.lastMove && has(G, uid, 'Swift'))) continue;
       if (c.entered === G.round && !has(G, uid, 'Charge')) { G.acted[uid] = 9; continue; }
       if (c.st.stun) { c.st.stun = 0; G.acted[uid] = 9; log(G, `${D(c.id).name} (${E.ln(l)}) is Stunned and skips its Mobilise.`); ev(G, { k: 'skip', uid }); return true; }
-      const ch = enemyChoice(G, uid);
+      let ch = enemyChoice(G, uid);
+      if (ch && ch.act === 'atk' && c.noAtkR === G.round) { log(G, `${D(c.id).name} (${E.ln(l)}) is Locked and can't attack this round.`); ch = null; }
       G.acted[uid] = a + 1;
       if (!ch) continue;
       c.mob++; c.lastMove = ch.act === 'move'; if (ch.act === 'atk') c.atks++;

@@ -123,7 +123,7 @@
       { onPlay: advEnter(2, 2, 'Charge'), adv: A(2, 'The Grand Quest', 'none', 'friendly units get +1/+1.', (G, x) => { for (const u of K.myUnits(G, x.who)) K.buff(G, u, 1, 1, 'The Grand Quest'); }) }),
     U('i_greatstag', 'R', 5, 'Great Stag of the Vale', 'Stag', '4/5', [], 'Vanguard: other friendly units get +1/+1.', { aura: K.others((G, s) => K.vanguard(G, s), { atk: 1, def: 1, label: '+1/+1' }) }),
     U('i_grizzled', 'R', 6, 'Grizzled Bear Champion', 'Bear', '5/7', ['Guard', 'Underdog'], 'Bonded: Retaliate.', { aura: bonded({ kw: ['Retaliate'], label: 'Bonded: Retaliate' }) }),
-    S('i_crown', 'R', 3, 'Crown of the Vale', 'Folk', 'none', 'You become the Monarch. For the rest of this battle, the Monarch draws 2 extra cards each round instead of 1.', (G, x) => { E.crown(G, x.who); G.monarchDraw = 2; }),
+    S('i_crown', 'R', 4, 'Crown of the Vale', 'Folk', 'none', 'You become the Monarch. For the rest of this battle, the Monarch draws 2 extra cards each round instead of 1.', (G, x) => { E.crown(G, x.who); G.monarchDraw = 2; }),
     S('i_feast', 'R', 4, 'Feast of Edaghat', 'Folk', 'none', 'Remove all damage from friendly units. They get +1/+1 this battle. You gain 3 life.',
       (G, x) => { for (const u of K.myUnits(G, x.who)) { E.heal(G, u, 99); K.buff(G, u, 1, 1, 'Feast of Edaghat'); } E.gainLife(G, 3); }),
     S('i_lastlight', 'R', 5, 'The Vale\'s Last Light', 'Folk', 'none', 'Summon a 1/1 Field Mouse into each empty space in your lanes. Then each friendly unit gets +1 Atk this round for each friendly unit beside it.',
