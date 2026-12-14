@@ -2,7 +2,7 @@
 // Usage: node scripts/sim.js [options]
 //   --games N        games per ruler (default 20)
 //   --mode run|battle   full runs (default) or single battles against every encounter
-//   --players N      players at the table (default 1)
+//   --players N      players at the table, 2 to 4 (default 2)
 //   --ruler ID       only this ruler (repeatable, comma-separated)
 //   --deck random    give each player a random legal deck from the whole faction pool, not the starter deck
 //   --cards          print per-card statistics
@@ -75,7 +75,7 @@ function worker(job) {
 if (!isMainThread) { parentPort.postMessage(worker(workerData)); return; }
 
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; }, flag = k => args.includes('--' + k);
-const games = +(opt('games') || 20), mode = opt('mode') || 'run', np = +(opt('players') || 1), deck = opt('deck') || 'starter', seed0 = +(opt('seed') || 7);
+const games = +(opt('games') || 20), mode = opt('mode') || 'run', np = Math.max(2, +(opt('players') || 2)), deck = opt('deck') || 'starter', seed0 = +(opt('seed') || 7);
 const X = load();
 let rulers = X.RULERS.map(r => r.id);
 if (opt('ruler')) rulers = opt('ruler').split(',');

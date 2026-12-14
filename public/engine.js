@@ -36,9 +36,9 @@
   E.seatSort = seatSort;
   // Which player a lane faces when reading ties: the given player if the lane is theirs, otherwise its first owner.
   E.laneSeat = (G, l, pi) => { const o = G.lanes[l] ? G.lanes[l].owners : []; return pi != null && o.includes(pi) ? pi : o[0]; };
-  // Your shared lanes: lanes you share with the next player. With one player, your 7th lane counts as shared.
-  E.sharedLanes = (G, pi) => (G.players.length === 1 ? [6].filter(l => l < G.N) : E.lanesOf(G, pi).filter(l => G.lanes[l].owners.length > 1));
-  E.isShared = (G, l) => (G.players.length === 1 ? l === 6 : !!(G.lanes[l] && G.lanes[l].owners.length > 1));
+  // Your shared lanes: lanes you share with a neighbouring player.
+  E.sharedLanes = (G, pi) => E.lanesOf(G, pi).filter(l => G.lanes[l].owners.length > 1);
+  E.isShared = (G, l) => !!(G.lanes[l] && G.lanes[l].owners.length > 1);
 
   // ---------- setup ----------
   E.newBattle = cfg => {

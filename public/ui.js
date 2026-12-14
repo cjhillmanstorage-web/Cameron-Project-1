@@ -56,7 +56,7 @@
     Cleanse: 'Remove the Curses from your hand.',
     Vanguard: 'Applies while this is your leftmost unit.',
     Bonded: 'Applies while a friendly unit of the same tribe is beside this.',
-    Flank: 'Applies while this is in a shared lane (a lane two players share). With one player, the 7th lane counts as shared.',
+    Flank: 'Applies while this is in a shared lane (a lane two players share).',
     Opposed: 'Applies while an enemy unit is opposite this.',
     Signature: 'Your ruler\'s own spell. Its copies wait in your Ruler Zone, and some can be played only once per round.',
   };
@@ -69,7 +69,7 @@
   // ---------- app state ----------
   const FACS = ['D', 'A', 'I', 'L', 'W'];
   const defaultsP = i => { const f = FACS[i % FACS.length]; return { faction: f, ruler: RULERS.find(r => r.fac === f).id }; };
-  let S = { screen: 'setup', setup: { n: 1, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
+  let S = { screen: 'setup', setup: { n: 2, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
   const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
@@ -167,7 +167,7 @@
   function gateView() {
     const f = ACC.tab !== 'in';
     return `<main class="setup gate"><section class="hero"><div class="hcopy"><h1>The Dragon Tower</h1>
-      <p>A co-op lane battler for one to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do.</p>
+      <p>A co-op lane battler for two to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do.</p>
       <p>You need an account to play. It keeps your unlocked cards, rulers and decks on any device. A new account starts with every common card and <b>3 random rulers</b>, each from a different faction; you find the rest in packs.</p></div></section>
       <section class="cfg acc"><div class="seg" role="tablist">${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}</div>
         <p class="muted">${f ? 'No email needed: pick a name and a password.' : 'Sign in to load your cards, rulers and decks.'}</p>
@@ -236,6 +236,8 @@
       opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
   function newRun() {
+    // Two to four players: there is no one-player mode.
+    S.setup.n = Math.max(2, Math.min(4, S.setup.n || 2));
     const st = S.setup, n = st.n;
     const players = st.players.slice(0, n).map((p, i) => {
       // This page's seats play from this page's collection; a follower's seat from the collection its page sent.
@@ -448,6 +450,7 @@
     const st = S.setup, saved = isClient() ? null : loadSaved(), dis = isClient() ? 'disabled' : '';
     const canResume = saved && saved.screen && saved.screen !== 'setup' && saved.run;
     const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+    if (st.n < 2) st.n = 2;
     const pl = st.players.slice(0, st.n).map((p, i) => {
       const rulers = RULERS.filter(r => r.fac === p.faction), dd = mySeat(i) ? '' : 'disabled';
       const locked = r => mySeat(i) && !ownsRuler(r.id);
@@ -466,14 +469,14 @@
     return `<main class="setup">
       ${online() ? '' : tablesBanner()}<section class="hero">
         <div class="hcopy"><h1>The Dragon Tower</h1>
-        <p>A co-op lane battler for one to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
+        <p>A co-op lane battler for two to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
         <p class="muted">Playtest build: names, numbers and art can still change.</p></div>
         <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
       <section class="cfg">
-        <div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[1, 2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
-          <p class="muted">${online() ? `Online: each player plays on their own screen, and the host plays any open seat. ${st.n === 1 ? '7 lanes.' : `${7 * st.n - 1} lanes.`}` : st.n === 1 ? 'Solo: 7 lanes.' : `Hot-seat: you control all ${st.n} players, switching hands with the tabs. ${7 * st.n - 1} lanes.`}</p></div>
+        <div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
+          <p class="muted">${online() ? `Online: each player plays on their own screen, and the host plays any open seat. ${7 * st.n - 1} lanes.` : `Hot-seat: you control all ${st.n} players, switching hands with the tabs. ${7 * st.n - 1} lanes. To play solo with AI teammates, use the 3D table.`}</p></div>
         <div class="psets">${pl}</div>
         <div class="row"><h2>Mode</h2>
           <div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
@@ -1906,7 +1909,7 @@
     if (!c || typeof c.k !== 'string') return;
     const G = S.G, st = S.setup, V = S.evt, R = S.run, local = from == null;
     switch (c.k) {
-      case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
+      case 'sn': if (!local || S.screen !== 'setup' || ![2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
       case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
       case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
       case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; const r0 = RULERS.find(r => r.id === c.r && r.fac === c.v); p.ruler = (r0 || RULERS.find(r => r.fac === c.v)).id; p.deck = null; p.deckId = ''; p.deckName = ''; takeColl(p, c, from); break; }
@@ -1995,7 +1998,7 @@
       const st = seats[i], p = S.setup.players[i];
       if (!st) return `<li class="seat open" style="--pc:${pc(i)}">
         <button type="button" class="seatbtn" data-a="n-invite" data-i="${i}"><b>P${i + 1}</b><span>Open seat</span><small>Click to copy an invite link</small></button>
-        ${watcher || (host && i === n - 1 && i > 0) ? `<div class="seatx">${watcher ? btn('n-seat', 'Sit here', `data-i="${i}"`, 'primary') : ''}${host && i === n - 1 && i > 0 ? btn('sn', 'Remove seat', `data-v="${n - 1}"`) : ''}</div>` : ''}</li>`;
+        ${watcher || (host && i === n - 1 && n > 2) ? `<div class="seatx">${watcher ? btn('n-seat', 'Sit here', `data-i="${i}"`, 'primary') : ''}${host && i === n - 1 && n > 2 ? btn('sn', 'Remove seat', `data-v="${n - 1}"`) : ''}</div>` : ''}</li>`;
       const me = mySeat(i) && (host ? !!st.host : st.peer === ON.peer), r = RULERS.find(x => x.id === p.ruler);
       return `<li class="seat" style="--pc:${pc(i)}"><div class="seatbtn"><b>P${i + 1}</b><span>${esc(nm(st.name) || 'Player')}${st.host ? ' <i class="tag">Host</i>' : ''}${me ? ' <i class="tag you">You</i>' : ''}</span>
         <small>${esc(FACTIONS[p.faction].name)}${r ? ` · ${esc(r.name)}` : ''}${host && st.peer && ON.miss[st.peer] ? ' · reconnecting…' : ''}</small></div>

@@ -29,7 +29,7 @@ These rules appear in more than one faction or need engine support. Existing key
 - **Cooldown N.** After the Order is used, it can't be used again for N rounds. The unit shows a countdown badge.
 
 **Position (templated text, not keywords).** Each gives its bonus only while the condition holds.
-- **Flank:** while this is in a shared lane (with one player, the 7th lane counts as shared).
+- **Flank:** while this is in a shared lane.
 - **Vanguard:** while no friendly unit is to its left.
 - **Alone:** while neither lane beside it has a friendly unit.
 - **Opposed:** while an enemy unit is directly opposite.

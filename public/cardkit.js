@@ -40,7 +40,7 @@
   K.recall = (G, pi, uid, cmod) => { if (!uid) return; E.toHand(G, pi, uid); if (cmod) { G.c[uid].cmod = cmod; G.c[uid].cmodR = null; } };
   K.dmgSpell = d => /deal \d+ damage|deal \w+ damage/i.test(d.text || '');
   // ---------- position ----------
-  // Flank: the unit is in a shared lane (with one player, the 7th lane counts as shared).
+  // Flank: the unit is in a shared lane.
   K.flank = (G, uid) => E.isShared(G, G.c[uid].lane);
   K.shared = (G, pi) => E.sharedLanes(G, pi);
   K.vanguard = (G, uid) => { const c = G.c[uid], arr = c.side === 'a' ? G.ally : G.enemy;
