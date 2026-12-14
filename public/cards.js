@@ -7,10 +7,11 @@
   const mine = (G, pi) => E.lanesOf(G, pi);
   const foesIn = (G, pi) => mine(G, pi).map(l => G.enemy[l]).filter(Boolean);
   const friends = G => G.ally.filter(Boolean);
-  const byRem = G => (a, b) => E.stats(G, a).rem - E.stats(G, b).rem || G.c[a].lane - G.c[b].lane;
-  const byAtk = G => (a, b) => E.stats(G, b).atk - E.stats(G, a).atk || G.c[a].lane - G.c[b].lane;
-  const weakest = (G, pi) => foesIn(G, pi).sort(byRem(G))[0];
-  const strongest = (G, us) => us.slice().sort(byAtk(G))[0];
+  const lr = (G, pi) => (a, b) => (pi == null ? G.c[a].lane - G.c[b].lane : E.lpos(G, pi, G.c[a].lane) - E.lpos(G, pi, G.c[b].lane));
+  const byRem = (G, pi) => (a, b) => E.stats(G, a).rem - E.stats(G, b).rem || lr(G, pi)(a, b);
+  const byAtk = (G, pi) => (a, b) => E.stats(G, b).atk - E.stats(G, a).atk || lr(G, pi)(a, b);
+  const weakest = (G, pi) => foesIn(G, pi).sort(byRem(G, pi))[0];
+  const strongest = (G, us, pi) => us.slice().sort(byAtk(G, pi))[0];
   const facing = (G, uid) => (G.c[uid] && G.c[uid].zone === 'board' ? G.enemy[G.c[uid].lane] : null);
   const beside = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return []; const arr = c.side === 'a' ? G.ally : G.enemy; return E.adj(G, c.lane).map(l => arr[l]).filter(Boolean); };
   const besideE = (G, uid) => { const c = G.c[uid]; return E.adj(G, c.lane).map(l => G.enemy[l]).filter(Boolean); };

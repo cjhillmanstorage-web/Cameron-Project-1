@@ -22,7 +22,7 @@
     // ----- commons -----
     U('w_corpse', 'C', 1, 'Shambling Corpse', 'Undead', '1/2', ['Undying'], ''),
     U('w_rat', 'C', 1, 'Grave Rat', 'Monster', '1/1', [], '', LW('deal 1 damage to the enemy unit opposite this.', (G, x) => oppL(G, x.data.lane, 1, x.src))),
-    U('w_thrall', 'C', 2, 'Bone Thrall', 'Undead', '2/2', [], '', LW('a friendly Undead gets +1/+1.', (G, x) => { const u = K.strongest(G, K.myUnits(G, x.who).filter(v => undead(G, v))); if (u) K.buff(G, u, 1, 1, 'Bone Thrall'); })),
+    U('w_thrall', 'C', 2, 'Bone Thrall', 'Undead', '2/2', [], '', LW('a friendly Undead gets +1/+1.', (G, x) => { const u = K.strongest(G, K.myUnits(G, x.who).filter(v => undead(G, v)), x.who); if (u) K.buff(G, u, 1, 1, 'Bone Thrall'); })),
     U('w_hag', 'C', 2, 'Coven Hag', 'Witch', '1/3', [], 'Whenever you cast a Forbidden spell, this gets +1 Atk this battle.', { onCast: K.on((G, x) => { if (forb(x)) K.buff(G, x.src, 1, 0, 'Coven Hag'); }) }),
     U('w_ghoul', 'C', 2, 'Ghoul', 'Undead', '2/2', [], 'Bloodied: +2 Atk.', { aura: blood({ atk: 2, label: 'Bloodied +2 Atk' }) }),
     U('w_digger', 'C', 2, 'Gravedigger', 'Necromancer', '2/3', [], '', LW('draw a card.', (G, x) => E.draw(G, x.who, 1))),
@@ -38,13 +38,13 @@
     S('w_pact', 'C', 1, 'Grave Pact', 'Forbidden', 'friendlyUnit', 'Destroy a friendly unit. Draw 2 cards.', (G, x) => { sacrifice(G, x.who, x.tgt.uid); E.draw(G, x.who, 2); }),
     S('w_raise', 'C', 2, 'Raise Dead', 'Forbidden', 'mySpace', 'Return a unit that costs 3 or less from your Graveyard to an empty space in your lanes as Risen.', (G, x) => rise(G, x.who, d => (d.cost || 0) <= 3, x.tgt.lane)),
     S('w_bargain', 'C', 2, 'Dark Bargain', 'Forbidden', 'none', 'Draw 3 cards. Add a Blood Debt to your deck.', (G, x) => { E.draw(G, x.who, 3); curse(G, x.who, 'cu_debt'); }),
-    S('w_spear', 'C', 2, 'Bone Spear', 'Forbidden', 'enemyUnit', 'A friendly unit takes 1 damage. Deal 3 damage to an enemy unit.', (G, x) => { hurt(G, K.myUnits(G, x.who).sort(K.byRem(G)).reverse()[0], 1); K.zap(G, x, x.tgt.uid, 3); }),
+    S('w_spear', 'C', 2, 'Bone Spear', 'Forbidden', 'enemyUnit', 'A friendly unit takes 1 damage. Deal 3 damage to an enemy unit.', (G, x) => { hurt(G, K.myUnits(G, x.who).sort(K.byRem(G, x.who)).reverse()[0], 1); K.zap(G, x, x.tgt.uid, 3); }),
     N('w_withering', 'C', 1, 'Withering Curse', 'Forbidden', 'enemy', 'Enchant an enemy space: the unit here has Wither.', { spaceAura: K.on(() => ({ kw: ['Wither'], label: 'Wither' })) }),
     N('w_opengrave', 'C', 2, 'Open Grave', 'Forbidden', 'ally', 'Enchant a friendly space: when a unit here that isn\'t a token is destroyed, summon a 2/2 Ghoul here.',
       { onDie: K.on((G, x) => { const l = G.c[x.src].lane; if (x.data.side === 'a' && x.data.lane === l && !x.data.token) E.summon(G, 'a', x.who, 't_ghoul', l, '→'); }) }),
     // ----- uncommons -----
     U('w_plaguerats', 'U', 1, 'Plague Rats', 'Monster', '1/1', [], '', LW('the enemy unit opposite this gets Wither.', (G, x) => { const t = G.enemy[x.data.lane]; if (t) K.give(G, t, 'Wither', 'Plague Rats'); })),
-    U('w_puppet', 'U', 1, 'Bone Puppet', 'Undead', '1/1', ['Undying'], '', LW('a friendly unit gets Shielded 1.', (G, x) => { const u = K.myUnits(G, x.who).sort(K.byRem(G))[0]; if (u) K.shield(G, u, 1); })),
+    U('w_puppet', 'U', 1, 'Bone Puppet', 'Undead', '1/1', ['Undying'], '', LW('a friendly unit gets Shielded 1.', (G, x) => { const u = K.myUnits(G, x.who).sort(K.byRem(G, x.who))[0]; if (u) K.shield(G, u, 1); })),
     U('w_imp', 'U', 1, 'Blood Imp', 'Monster', '2/1', ['Charge', 'Overload 1'], ''),
     U('w_hound', 'U', 2, 'Shadow Hound', 'Monster', '2/2', ['Sneak'], 'Bloodied: +2 Atk.', { aura: blood({ atk: 2, label: 'Bloodied +2 Atk' }) }),
     U('w_cursedsquire', 'U', 2, 'Cursed Squire', 'Undead', '3/3', [], 'On play: add a Rot to your deck.', { onPlay: K.on((G, x) => curse(G, x.who, 'cu_rot')) }),
@@ -80,7 +80,7 @@
     S('w_whisper', 'U', 1, 'Death Whisper', 'Forbidden', 'friendlyUnit', 'A friendly unit gets +1 Atk and gains "Last Words: draw a card."', (G, x) => E.mod(G, x.tgt.uid, { atk: 1, lw: 'draw', until: 'battle', label: '+1 Atk, Last Words: draw a card' }, 'Death Whisper')),
     S('w_bleed', 'U', 1, 'Bleed', 'Forbidden', 'friendlyUnit', 'A friendly unit takes 1 damage and gets Empowered 3.', (G, x) => { hurt(G, x.tgt.uid, 1); K.emp(G, x.tgt.uid, 3); }),
     S('w_harvest', 'U', 2, 'Soul Harvest', 'Forbidden', 'friendlyUnit', 'Destroy a friendly unit. Deal damage equal to its Atk to an enemy unit. Flashback (4).',
-      (G, x) => { const r = sacrifice(G, x.who, x.tgt.uid), t = K.foesIn(G, x.who).sort(K.byAtk(G)).find(u => E.stats(G, u).rem <= r.atk + E.sp(G, x.who)) || K.foesIn(G, x.who).sort(K.byAtk(G))[0]; if (t) K.zap(G, x, t, r.atk); }, { fb: 4 }),
+      (G, x) => { const r = sacrifice(G, x.who, x.tgt.uid), t = K.foesIn(G, x.who).sort(K.byAtk(G, x.who)).find(u => E.stats(G, u).rem <= r.atk + E.sp(G, x.who)) || K.foesIn(G, x.who).sort(K.byAtk(G, x.who))[0]; if (t) K.zap(G, x, t, r.atk); }, { fb: 4 }),
     S('w_ritual', 'U', 2, 'Harvest Ritual', 'Forbidden', 'friendlyUnit', 'Destroy a friendly unit. You have mana equal to its cost more this round.', (G, x) => { const r = sacrifice(G, x.who, x.tgt.uid); E.gainMana(G, x.who, r.cost); }, { kw: ['Overload 1'] }),
     S('w_explosion', 'U', 2, 'Corpse Explosion', 'Forbidden', 'friendlyUnit', 'Destroy a friendly unit. Deal 2 damage to the enemy units opposite its lane and the lanes beside it.',
       (G, x) => { const r = sacrifice(G, x.who, x.tgt.uid); for (const a of [r.lane, ...E.adj(G, r.lane)]) { const t = G.enemy[a]; if (t) K.zap(G, x, t, 2); } }),
@@ -123,7 +123,7 @@
     Tk('t_husk', 'Husk', 'Undead', '1/1', []),
     Tk('t_ghoul', 'Ghoul', 'Undead', '2/2', [], { text: 'Bloodied: +2 Atk.', aura: blood({ atk: 2, label: 'Bloodied +2 Atk' }) }),
     { id: 'cu_rot', fac: 'W', type: 'curse', token: true, noBurn: true, name: 'Rot', cost: 0, kw: [], text: 'Curse. Unplayable. When you draw it, a friendly unit takes 1 damage.',
-      onDraw: K.on((G, x) => { const u = K.myUnits(G, x.who).sort(K.byRem(G)).reverse()[0]; if (u) hurt(G, u, 1); }) },
+      onDraw: K.on((G, x) => { const u = K.myUnits(G, x.who).sort(K.byRem(G, x.who)).reverse()[0]; if (u) hurt(G, u, 1); }) },
     { id: 'cu_debt', fac: 'W', type: 'curse', token: true, noBurn: true, name: 'Blood Debt', cost: 1, kw: [], debt: 2, discard: true, text: 'Curse. Costs 1 to discard. If it\'s still in your hand at the end of the round, your life loses 2.' },
     { id: 'cu_hunger', fac: 'W', type: 'curse', token: true, noBurn: true, name: 'Gnawing Hunger', cost: 0, kw: [], shrink: true, text: 'Curse. Unplayable. While it\'s in your hand, your hand size is 1 smaller.' },
   ];
@@ -143,7 +143,7 @@
       passive: 'Whenever a friendly unit is destroyed, your unit with the highest Atk gets +1/+1 this battle. Your Bloodied units have +1 Atk.',
       deckRule: { text: 'Your deck may include up to 4 Beasts from Lómen.', extra: d => d.fac === 'L' && (d.tribe || '').includes('Beast'), extraMax: 4 },
       aura(G, pi, uid) { if (G.c[uid].side === 'a' && E.ctl(G, uid) === pi && K.bloodied(G, uid)) return { atk: 1, label: 'Bloodied +1 Atk' }; },
-      onDie: K.on((G, x) => { const d = x.data; if (d.side !== 'a' || d.who !== x.who) return; const u = K.strongest(G, K.myUnits(G, x.who)); if (u) K.buff(G, u, 1, 1, 'Skarrow'); }) },
+      onDie: K.on((G, x) => { const d = x.data; if (d.side !== 'a' || d.who !== x.who) return; const u = K.strongest(G, K.myUnits(G, x.who), x.who); if (u) K.buff(G, u, 1, 1, 'Skarrow'); }) },
   ];
   FAC.W = { cards, sigs, tokens, rulers };
 })();

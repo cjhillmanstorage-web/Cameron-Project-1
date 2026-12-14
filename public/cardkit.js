@@ -17,20 +17,22 @@
   K.beside = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return []; const arr = c.side === 'a' ? G.ally : G.enemy; return E.adj(G, c.lane).map(l => arr[l]).filter(u => u && !E.hidden(G, u)); };
   K.besideLane = (G, l, side = 'a') => E.adj(G, l).map(x => (side === 'a' ? G.ally : G.enemy)[x]).filter(u => u && !E.hidden(G, u));
   K.opp = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return null; return c.side === 'a' ? G.enemy[c.lane] : E.visA(G, c.lane); };
-  K.oppLanes = (G, l) => [l - 1, l, l + 1].filter(x => x >= 0 && x < G.N);
+  K.oppLanes = (G, l) => E.threat(G, l);
   K.tribe = (G, uid, t) => ((D(G.c[uid].id).tribe || '') + ' ').includes(t);
   K.pure = (G, pi) => !G.players[pi].n.forb;
   K.insp = (G, uid) => (G.c[uid].insp || 0) > 0;
   K.bloodied = (G, uid) => (G.c[uid].dmg || 0) > 0;
   K.isDragon = (G, uid) => K.tribe(G, uid, 'Dragon');
   K.mon = (G, pi) => G.monarch === pi;
-  K.byRem = G => (a, b) => E.stats(G, a).rem - E.stats(G, b).rem || G.c[a].lane - G.c[b].lane;
-  K.byAtk = G => (a, b) => E.stats(G, b).atk - E.stats(G, a).atk || G.c[a].lane - G.c[b].lane;
-  K.weakest = (G, pi) => K.foesIn(G, pi).sort(K.byRem(G))[0];
-  K.strongest = (G, us) => us.slice().sort(K.byAtk(G))[0];
+  // Ties go to the leftmost, as player pi sees their lanes (looking in from the outside of the board).
+  K.lr = (G, pi) => (a, b) => (pi == null ? G.c[a].lane - G.c[b].lane : E.lpos(G, pi, G.c[a].lane) - E.lpos(G, pi, G.c[b].lane));
+  K.byRem = (G, pi) => (a, b) => E.stats(G, a).rem - E.stats(G, b).rem || K.lr(G, pi)(a, b);
+  K.byAtk = (G, pi) => (a, b) => E.stats(G, b).atk - E.stats(G, a).atk || K.lr(G, pi)(a, b);
+  K.weakest = (G, pi) => K.foesIn(G, pi).sort(K.byRem(G, pi))[0];
+  K.strongest = (G, us, pi) => us.slice().sort(K.byAtk(G, pi))[0];
   K.emptyMine = (G, pi) => E.lanesOf(G, pi).filter(l => !G.ally[l]);
   K.leftmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => E.lpos(G, pi, G.c[a].lane) - E.lpos(G, pi, G.c[b].lane))[0];
-  K.rightmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => G.c[b].lane - G.c[a].lane)[0];
+  K.rightmost = (G, pi) => K.myUnits(G, pi).sort((a, b) => E.lpos(G, pi, G.c[b].lane) - E.lpos(G, pi, G.c[a].lane))[0];
   K.combo = (G, x) => !!(x.combo || (x.src && G.c[x.src] && G.c[x.src].combo && G.c[x.src].entered === G.round));
   K.P = (G, pi) => G.players[pi];
   // Spells in your Graveyard, most recent first.
@@ -38,8 +40,9 @@
   K.recall = (G, pi, uid, cmod) => { if (!uid) return; E.toHand(G, pi, uid); if (cmod) { G.c[uid].cmod = cmod; G.c[uid].cmodR = null; } };
   K.dmgSpell = d => /deal \d+ damage|deal \w+ damage/i.test(d.text || '');
   // ---------- position ----------
-  // On a ring there are no end lanes: the shared lanes at the edges of a player's lanes count as their flanks.
-  K.flank = (G, uid) => { const l = G.c[uid].lane; return G.wrap ? G.lanes[l].owners.length > 1 : l === 0 || l === G.N - 1; };
+  // Flank: the unit is in a shared lane (with one player, the 7th lane counts as shared).
+  K.flank = (G, uid) => E.isShared(G, G.c[uid].lane);
+  K.shared = (G, pi) => E.sharedLanes(G, pi);
   K.vanguard = (G, uid) => { const c = G.c[uid], arr = c.side === 'a' ? G.ally : G.enemy;
     if (G.wrap) { const pi = c.side === 'a' ? E.ctl(G, uid) : (c.for != null ? c.for : G.lanes[c.lane].owners[0]), ls = E.lanesOf(G, pi), k = ls.indexOf(c.lane); return ls.slice(0, Math.max(0, k)).every(l => !arr[l] || E.hidden(G, arr[l])); }
     for (let l = 0; l < c.lane; l++) if (arr[l] && !E.hidden(G, arr[l])) return false; return true; };
@@ -71,13 +74,13 @@
   K.self = (cond, L) => ({ fn(G, src, uid) { if (src === uid && G.c[uid].zone === 'board' && cond(G, uid)) return L; } });
   // An aura on other friendly units (same controller) that pass test.
   K.others = (test, L) => ({ fn(G, src, uid) { const s = G.c[src], u = G.c[uid]; if (src !== uid && s.side === 'a' && u.side === 'a' && E.ctl(G, uid) === E.ctl(G, src) && test(G, src, uid)) return typeof L === 'function' ? L(G, src, uid) : L; } });
-  K.besideTest = (G, src, uid) => Math.abs(G.c[src].lane - G.c[uid].lane) === 1;
+  K.besideTest = (G, src, uid) => E.dist(G, G.c[src].lane, G.c[uid].lane) === 1;
   K.on = fn => ({ fn });
   K.order = (cost, cd, tgt, text, fn, x = {}) => ({ order: true, cost, cd, tgt, text, fn, ...x });
   K.T = (cost, into, text) => ({ cost, tgt: 'none', into, text: `Transform (${cost}): becomes ${text}`, fn(G, x) { E.transform(G, x.src, into); } });
   K.adv = (cost, name, tgt, desc, fn, x = {}) => ({ cost, name, tgt, fn, text: `Adventure (${cost}), ${name}: ${desc}`, ...x });
   // Two empty spaces beside each other in your lanes (or the best you can get), left first.
-  K.pair = (G, pi) => { const ls = E.lanesOf(G, pi).filter(l => !G.ally[l]); for (const l of ls) if (ls.includes(l + 1)) return [l, l + 1]; return ls.slice(0, 2); };
+  K.pair = (G, pi) => { const ls = E.lanesOf(G, pi).filter(l => !G.ally[l]); for (const l of ls) { const r = E.step(G, l, 1); if (r != null && ls.includes(r)) return [l, r]; } return ls.slice(0, 2); };
   K.fill = (G, pi, id) => { for (const l of K.emptyMine(G, pi)) E.summon(G, 'a', pi, id, l, '→'); };
   K.fromAdv = (G, x) => !!(G.c[x.src] && G.c[x.src].fromAdv);
   // ---------- card constructors ----------

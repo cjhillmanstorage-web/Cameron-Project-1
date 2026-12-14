@@ -7,7 +7,7 @@
   const knight = (G, u) => K.tribe(G, u, 'Knight'), soldier = (G, u) => K.tribe(G, u, 'Soldier');
   const guard = (G, u) => E.baseKw(G, u).includes('Guard');
   const drak = (G, u) => K.tribe(G, u, 'Drakmetamorph') && !G.c[u].base && D(G.c[u].id).act && D(G.c[u].id).act.into;
-  const bestOther = (G, pi, uid) => K.strongest(G, K.myUnits(G, pi).filter(u => u !== uid));
+  const bestOther = (G, pi, uid) => K.strongest(G, K.myUnits(G, pi).filter(u => u !== uid), pi);
   const swap = (G, a, b) => { const ca = G.c[a], cb = G.c[b], la = ca.lane, lb = cb.lane; G.ally[la] = b; G.ally[lb] = a; ca.lane = lb; cb.lane = la; E.log(G, `${E.cname(G, a)} and ${E.cname(G, b)} swap places.`); };
   const formNow = (G, u) => { const A = D(G.c[u].id).act; if (A && A.into && !G.c[u].base) E.transform(G, u, A.into); };
   const cards = [
@@ -48,7 +48,7 @@
     U('d_bannerman', 'U', 2, 'Royal Bannerman', 'Soldier', '1/3', [], '',
       { act: K.order(0, 2, 'friendlyUnit', 'Order (Cooldown 2): a friendly unit beside this gets Shielded 2.', (G, x) => K.shield(G, x.tgt.uid, 2), { tf: (G, src, u) => K.beside(G, src).includes(u) }) }),
     U('d_crownherald', 'U', 2, 'Herald of the Crown', 'Soldier', '1/2', [], 'Whenever you play an Edict, Inspire this and the unit beside it with the highest Atk.',
-      { onEdict: K.on((G, x) => { if (G.c[x.src].zone !== 'board') return; E.inspire(G, x.src); const b = K.strongest(G, K.beside(G, x.src)); if (b) E.inspire(G, b); }) }),
+      { onEdict: K.on((G, x) => { if (G.c[x.src].zone !== 'board') return; E.inspire(G, x.src); const b = K.strongest(G, K.beside(G, x.src), x.who); if (b) E.inspire(G, b); }) }),
     U('d_lancesquire', 'U', 2, 'Squire of the Lance', 'Soldier', '2/2', [], 'Flank: +2 Atk.', { aura: K.self(K.flank, { atk: 2, label: 'Flank +2 Atk' }) }),
     U('d_oathsworn', 'U', 2, 'Oathsworn Shieldbearer', 'Soldier', '1/4', ['Guard'], 'Whenever a friendly unit becomes Inspired, this gets Shielded 1.',
       { onInspire: K.on((G, x) => K.shield(G, x.src, 1)) }),
@@ -76,7 +76,7 @@
     U('d_dragonknight', 'U', 4, 'Dragon Knight', 'Drakmetamorph Knight', '3/5', ['Guard'], '', { act: K.T(3, 'f_crimson', 'a 6/6 Crimson Dragon with Overrun and "Slay: Inspire each friendly unit beside this."') }),
     U('d_ballista', 'U', 4, 'Siege Ballista', 'Siege', '3/4', ['Immobile'], '',
       { act: K.order(0, 1, 'enemyUnit', 'Order (Cooldown 1): deal 2 damage to the enemy unit opposite this or opposite a lane beside it.', (G, x) => E.dmgUnit(G, x.tgt.uid, 2, x.src),
-        { tf: (G, src, u) => Math.abs(G.c[u].lane - G.c[src].lane) <= 1 }) }),
+        { tf: (G, src, u) => E.dist(G, G.c[u].lane, G.c[src].lane) <= 1 }) }),
     U('d_longwatch', 'U', 4, 'Knight of the Long Watch', 'Knight', '3/5', ['Guard'], '',
       { act: K.order(0, 2, 'friendlyUnit', 'Order (Cooldown 2): swap places with a friendly unit beside this. Both get Shielded 1.', (G, x) => { swap(G, x.src, x.tgt.uid); K.shield(G, [x.src, x.tgt.uid], 1); },
         { tf: (G, src, u) => K.beside(G, src).includes(u) }) }),
@@ -98,19 +98,19 @@
       (G, x) => { const a = K.leftmost(G, x.who), b = K.rightmost(G, x.who); if (a) E.inspire(G, a); if (b && b !== a) E.inspire(G, b); }),
     S('d_scales', 'U', 2, 'Scales of the Dragonlord', 'Sanctioned', 'friendlyUnit', 'A friendly Drakmetamorph Transforms for free.', (G, x) => formNow(G, x.tgt.uid), { tf: (G, pi, u) => drak(G, u) }),
     S('d_knighting', 'U', 2, 'Knighting Ceremony', 'Sanctioned', 'friendlyUnit', 'Inspire a friendly unit twice. It gains Guard.', (G, x) => { E.inspire(G, x.tgt.uid, 2); K.give(G, x.tgt.uid, 'Guard', 'Knighting Ceremony'); }),
-    S('d_muster', 'U', 2, 'Call to Muster', 'Sanctioned', 'none', 'Summon a 1/3 Royal Guard into each empty end-lane space on your side.',
-      (G, x) => { for (const l of [0, G.N - 1]) if (!G.ally[l] && E.lanesOf(G, x.who).includes(l)) E.summon(G, 'a', x.who, 't_guard', l, '→'); }),
+    S('d_muster', 'U', 2, 'Call to Muster', 'Sanctioned', 'none', 'Summon a 1/3 Royal Guard into each of your empty shared lanes.',
+      (G, x) => { for (const l of K.shared(G, x.who)) if (!G.ally[l]) E.summon(G, 'a', x.who, 't_guard', l, '→'); }),
     S('d_due', 'U', 2, 'Dragon\'s Due', 'Sanctioned', 'friendlyUnit', 'A friendly Dragon gets +2/+2. If it destroys a unit this round, draw a card.',
       (G, x) => { K.buff(G, x.tgt.uid, 2, 2, 'Dragon\'s Due'); G.c[x.tgt.uid].dueDraw = G.round; }, { tf: (G, pi, u) => K.isDragon(G, u) }),
     S('d_decree', 'U', 2, 'Royal Decree', 'Sanctioned', 'intent', 'Cancel an enemy intent with threat cost 2 or less. Purity: Inspire your unit with the highest Atk.',
-      (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); if (K.pure(G, x.who)) { const u = K.strongest(G, K.myUnits(G, x.who)); if (u) E.inspire(G, u); } }, { tf: tc2 }),
+      (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); if (K.pure(G, x.who)) { const u = K.strongest(G, K.myUnits(G, x.who), x.who); if (u) E.inspire(G, u); } }, { tf: tc2 }),
     S('d_wyrmfire', 'U', 3, 'Wyrmfire Breath', 'Sanctioned', 'enemyUnit', 'Deal 3 damage to an enemy unit and 1 damage to each enemy unit beside it. If you control a Dragon, deal 2 to those instead.',
       (G, x) => { const side = K.beside(G, x.tgt.uid), n = K.myUnits(G, x.who).some(u => K.isDragon(G, u)) ? 2 : 1; K.zap(G, x, x.tgt.uid, 3); for (const u of side) K.zap(G, x, u, n); }),
     S('d_crowncharge', 'U', 3, 'Charge of the Crown', 'Sanctioned', 'none', 'Inspired friendly units get Empowered 2 and Charge this round.',
       (G) => { for (const u of K.friends(G)) if (K.insp(G, u)) { K.emp(G, u, 2); K.give(G, u, 'Charge', 'Charge of the Crown', 'round'); } }),
     N('d_battlements', 'U', 2, 'Crystal Battlements', 'Sanctioned', 'ally', 'Enchant a friendly space: the unit here has Guard and +0/+2.', { spaceAura: K.on(() => ({ def: 2, kw: ['Guard'], label: 'Guard, +0/+2' })) }),
-    N('d_roost', 'U', 2, 'Dragon\'s Roost', 'Sanctioned', 'ally', 'Enchant a friendly end-lane space: a Dragon here has +2 Atk.',
-      { where: (G, pi, l) => l === 0 || l === G.N - 1, spaceAura: K.on((G, en, uid) => (K.isDragon(G, uid) ? { atk: 2, label: '+2 Atk' } : null)) }),
+    N('d_roost', 'U', 2, 'Dragon\'s Roost', 'Sanctioned', 'ally', 'Enchant one of your shared lanes: a Dragon here has +2 Atk.',
+      { where: (G, pi, l) => K.shared(G, pi).includes(l), spaceAura: K.on((G, en, uid) => (K.isDragon(G, uid) ? { atk: 2, label: '+2 Atk' } : null)) }),
     Ed('d_eddragonlord', 'U', 2, 'Edict of the Dragonlord', 'Edict. Your Transforms cost 1 less.', { actMod: (G, pi, uid) => (D(G.c[uid].id).act.into ? -1 : 0) }),
     Ed('d_edsanctuary', 'U', 2, 'Edict of Sanctuary', 'Edict. Purity: at the end of each round, remove 1 damage from each friendly unit and your life gains 1.',
       { endRound: K.on((G, x) => { if (!K.pure(G, x.who)) return; K.heal(G, K.myUnits(G, x.who), 1); E.gainLife(G, 1); }) }),

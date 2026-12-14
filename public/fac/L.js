@@ -12,12 +12,18 @@
   const by = x => { const u = x.data && x.data.by; return u && x.G.c[u] && x.G.c[u].zone === 'board' ? u : null; };
   const withG = f => K.on((G, x) => { x.G = G; f(G, x); });
   const shiftOpp = (G, uid) => { const t = K.opp(G, uid); if (t) E.shift(G, t); };
-  const shiftAway = (G, uid) => { const l = G.c[uid].lane; for (const a of E.adj(G, l)) { const t = G.enemy[a]; if (t) E.shift(G, t, Math.sign(a - l)); } };
+  const shiftAway = (G, uid) => { const l = G.c[uid].lane; for (const a of E.adj(G, l)) { const t = G.enemy[a]; if (t) E.shift(G, t, E.sdir(G, l, a)); } };
+  // Shift order for Stampede: units shift right where they can, so go leftward from an empty space, each unit's right side already cleared.
+  const stampOrder = G => {
+    const us = K.foes(G); if (!G.wrap) return us.sort((a, b) => G.c[b].lane - G.c[a].lane);
+    let g = 0; while (g < G.N && G.enemy[g]) g++; if (g === G.N) return us;
+    const o = []; for (let k = 1; k < G.N; k++) { const u = G.enemy[E.step(G, g, -k)]; if (u) o.push(u); } return o;
+  };
   const gainGrow = (G, u, src) => K.give(G, u, 'Grow', src || 'Grow');
   const boar = (G, pi, lane, id, over) => { const u = E.summon(G, 'a', pi, id, lane, '→'); if (u && over) K.give(G, u, 'Overrun', 'Ride of Nyphoros'); return u; };
   const trap = (G, x) => { const l = G.c[x.src].lane; return x.data.uid && G.c[x.data.uid].side === 'e' && G.c[x.data.uid].lane === l ? x.data.uid : null; };
   const spend = (G, en) => { E.log(G, `${E.cname(G, en)} is used up.`); E.toGrave(G, en); };
-  const lockFoe = (G, pi, maxAtk) => { const t = K.foesIn(G, pi).filter(u => !E.locked(G, u) && E.stats(G, u).atk <= maxAtk).sort(K.byAtk(G))[0]; if (t) E.lock(G, t); };
+  const lockFoe = (G, pi, maxAtk) => { const t = K.foesIn(G, pi).filter(u => !E.locked(G, u) && E.stats(G, u).atk <= maxAtk).sort(K.byAtk(G, pi))[0]; if (t) E.lock(G, t); };
   const cards = [
     // ----- commons -----
     U('l_sapling', 'C', 0, 'Dryad Sapling', 'Dryad', '0/3', ['Grow'], ''),
@@ -56,7 +62,7 @@
     U('l_lasher', 'U', 3, 'Vine Lasher', 'Treant', '2/4', [], '', { act: K.order(0, 1, 'none', 'Order (Cooldown 1): Shift the enemy unit opposite this.', (G, x) => shiftOpp(G, x.src)) }),
     U('l_rootwarden', 'U', 3, 'Rootwarden', 'Treant', '1/5', ['Guard', 'Grow', 'Immobile'], ''),
     U('l_fae', 'U', 3, 'Fae Trickster', 'Spirit', '2/2', [], '',
-      { act: K.order(0, 2, 'none', 'Order (Cooldown 2): swap the enemy unit opposite this with the enemy unit (or empty space) opposite a lane beside it.', (G, x) => { const l = G.c[x.src].lane; E.swapEnemy(G, l, l + 1 < G.N ? l + 1 : l - 1); }) }),
+      { act: K.order(0, 2, 'none', 'Order (Cooldown 2): swap the enemy unit opposite this with the enemy unit (or empty space) opposite a lane beside it.', (G, x) => { const l = G.c[x.src].lane; { const r = E.step(G, l, 1); E.swapEnemy(G, l, r != null ? r : E.step(G, l, -1)); } }) }),
     U('l_owl', 'U', 3, 'Owl of Sylmorin', 'Spirit', '1/3', ['Lurk'], 'At the start of each round, Reveal.', { startRound: K.on((G, x) => E.revealOne(G, x.who)) }),
     U('l_gloomroot', 'U', 3, 'Gloomroot Ambusher', 'Treant', '3/3', [], '', amb('Lock the triggering unit. This gains Grow.', withG((G, x) => { const u = by(x); if (u) E.lock(G, u); gainGrow(G, x.src, 'Gloomroot Ambusher'); }))),
     U('l_wolf', 'U', 3, 'Wolf of the Wild Hunt', 'Beast', '3/2', ['Charge'], 'Rooted: Overrun.', { aura: whenRooted({ kw: ['Overrun'], label: 'Rooted: Overrun' }) }),
@@ -92,7 +98,7 @@
     S('l_volley', 'U', 3, 'Moonlight Volley', 'Folk', 'none', 'Deal 2 damage to each enemy unit opposite a friendly Elf. Rooted Elves deal 3 instead.',
       (G, x) => { for (const u of K.myUnits(G, x.who)) if (K.tribe(G, u, 'Elf')) { const t = K.opp(G, u); if (t) K.zap(G, x, t, rooted(G, u) ? 3 : 2); } }),
     S('l_stampede', 'U', 4, 'Stampede', 'Folk', 'none', 'Shift each enemy unit. Friendly Beasts get Empowered 2.',
-      (G, x) => { for (const u of K.foes(G).sort((a, b) => G.c[b].lane - G.c[a].lane)) E.shift(G, u); K.emp(G, K.myUnits(G, x.who).filter(u => K.tribe(G, u, 'Beast')), 2); }),
+      (G, x) => { for (const u of stampOrder(G)) E.shift(G, u); K.emp(G, K.myUnits(G, x.who).filter(u => K.tribe(G, u, 'Beast')), 2); }),
     N('l_fern', 'U', 1, 'Ferngrowth', 'Folk', 'ally', 'Enchant a friendly space: the unit here has Grow, and Lurk while it\'s Rooted.', { spaceAura: K.on((G, en, u) => (u && rooted(G, u) ? { kw: ['Grow', 'Lurk'], label: 'Grow, Lurk' } : { kw: ['Grow'], label: 'Grow' })) }),
     N('l_snareline', 'U', 2, 'Snare Line', 'Folk', 'enemy', 'Enchant an enemy space: the unit here has −1 Atk. Whenever an enemy unit enters or is Shifted here, it\'s Stunned.',
       { spaceAura: K.on(() => ({ atk: -1, label: 'Snare Line: −1 Atk' })), onEnter: K.on((G, x) => { const u = trap(G, x); if (u) E.status(G, u, 'stun', 1); }) }),

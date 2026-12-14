@@ -31,6 +31,14 @@
   E.units = (G, side) => (side === 'a' ? G.ally : G.enemy).filter(Boolean);
   E.ln = l => 'lane ' + (l + 1);
   const tieSort = tie => (a, b) => (tie === '→' ? b - a : a - b);
+  // Tie-breaks read as a player sees their lanes, looking in from the outside of the board: ← prefers their leftmost lane, → their rightmost.
+  const seatSort = (G, pi, tie) => (a, b) => (tie === '→' ? E.lpos(G, pi, b) - E.lpos(G, pi, a) : E.lpos(G, pi, a) - E.lpos(G, pi, b));
+  E.seatSort = seatSort;
+  // Which player a lane faces when reading ties: the given player if the lane is theirs, otherwise its first owner.
+  E.laneSeat = (G, l, pi) => { const o = G.lanes[l] ? G.lanes[l].owners : []; return pi != null && o.includes(pi) ? pi : o[0]; };
+  // Your shared lanes: lanes you share with the next player. With one player, your 7th lane counts as shared.
+  E.sharedLanes = (G, pi) => (G.players.length === 1 ? [6].filter(l => l < G.N) : E.lanesOf(G, pi).filter(l => G.lanes[l].owners.length > 1));
+  E.isShared = (G, l) => (G.players.length === 1 ? l === 6 : !!(G.lanes[l] && G.lanes[l].owners.length > 1));
 
   // ---------- setup ----------
   E.newBattle = cfg => {
@@ -354,7 +362,7 @@
   E.shiftTo = (G, uid, to) => {
     const c = G.c[uid]; if (!c || c.zone !== 'board') return false;
     const n = E.dist(G, to, c.lane) || 1;
-    if (!E.shiftOpts(G, uid, n).includes(to)) return E.shift(G, uid, Math.sign(to - c.lane));
+    if (!E.shiftOpts(G, uid, n).includes(to)) return E.shift(G, uid, E.sdir(G, c.lane, to));
     E.moveUnit(G, uid, to, { shift: true }); return true;
   };
   E.shift = (G, uid, dir, pi) => {
@@ -450,7 +458,7 @@
     const nb = E.adj(G, c.lane).map(l => arr[l]).filter(u => u && !E.hidden(G, u));
     if (!nb.length) { log(G, `${E.cname(G, uid)} has nothing beside it to Devour.`); return null; }
     const val = u => (G.c[u].token ? -100 : 0) + E.stats(G, u).atk + E.stats(G, u).rem;
-    const v = nb.sort((a, b) => val(a) - val(b) || G.c[a].lane - G.c[b].lane)[0], vs = E.stats(G, v);
+    const v = nb.sort((a, b) => val(a) - val(b) || E.sdir(G, c.lane, G.c[a].lane) - E.sdir(G, c.lane, G.c[b].lane))[0], vs = E.stats(G, v);
     const bonus = G.ally.filter(u => u && live(G, u) && D(G.c[u].id).devourBonus).length;
     log(G, `${E.cname(G, uid)} Devours ${E.cname(G, v)}.`);
     const kw = D(c.id).devourKw ? vs.kw.filter(k => !['Devour', 'Undying'].includes(k)) : [];
@@ -917,7 +925,7 @@
     const VA = l => E.visA(G, l);
     const lanes = E.lanesOf(G, pi).filter(l => !G.enemy[l] && !taken.has(l)), W = whose(G, pi);
     if (!lanes.length) return { lane: null, why: `No empty space in front of ${G.players[pi].name}, so it won't enter` };
-    const ts = tieSort(d.tie);
+    const ts = seatSort(G, pi, d.tie);
     const bestOf = (cand, val) => { const m = Math.max(...cand.map(val)); const b = cand.filter(l => val(l) === m).sort(ts); return [b[0], m, b.length]; };
     const anyUnit = E.lanesOf(G, pi).some(l => VA(l));
     const fallback = why => ({ lane: lanes.slice().sort(ts)[0], why: `${why}, so the ${dirWord(d.tie)} empty space (${d.tie})` });
@@ -936,7 +944,7 @@
   };
   E.enemyPick = (G, rule, pi, tie, noRandom) => {
     const us = E.lanesOf(G, pi).filter(l => E.visA(G, l)).map(l => G.ally[l]);
-    const ts = (a, b) => tieSort(tie)(G.c[a].lane, G.c[b].lane);
+    const ts = (a, b) => seatSort(G, pi, tie)(G.c[a].lane, G.c[b].lane);
     const best = val => { if (!us.length) return null; const m = Math.max(...us.map(val)); return us.filter(u => val(u) === m).sort(ts)[0]; };
     let u = null;
     switch (rule) {
@@ -981,7 +989,7 @@
         const I = { uid, foe: fk, for: pi, speed: d.speed, lane: null, side: null, tgt: null, done: false, why: '' };
         if (d.type === 'unit') { const r = E.placeLane(G, d, pi, taken); I.lane = r.lane; I.why = r.why; if (I.lane != null) { taken.add(I.lane); I.side = 'e'; } }
         else if (d.type === 'enchant') {
-          const lanes = E.lanesOf(G, pi).filter(l => !takenEn.has(l)), ts = tieSort(d.tie);
+          const lanes = E.lanesOf(G, pi).filter(l => !takenEn.has(l)), ts = seatSort(G, pi, d.tie);
           const withU = lanes.filter(l => E.visA(G, l));
           if (withU.length) {
             const m = Math.max(...withU.map(l => E.stats(G, G.ally[l]).atk)), b = withU.filter(l => E.stats(G, G.ally[l]).atk === m).sort(ts);
@@ -1002,7 +1010,7 @@
     let T = E.atkTargets(G, uid);
     if (d.ai === 'hunter') T = T.filter(t => t.k === 'unit');
     if (!T.length) return null;
-    const dir = d.tie === '→' ? 1 : -1, order = [c.lane, c.lane + dir, c.lane - dir];
+    const dir = d.tie === '→' ? 1 : -1, order = [c.lane, E.step(G, c.lane, dir), E.step(G, c.lane, -dir)].filter(l => l != null);
     if (d.ai === 'lowestDef') {
       const us = T.filter(t => t.k === 'unit');
       if (us.length) { const m = Math.min(...us.map(t => E.stats(G, t.uid).rem)); return us.filter(t => E.stats(G, t.uid).rem === m).sort((a, b) => order.indexOf(a.lane) - order.indexOf(b.lane))[0]; }
@@ -1022,8 +1030,8 @@
       if (d.ai === 'hunter' ? T.some(x => G.ally[x]) : !has(G, uid, 'CantAttack')) goals.push(l);
     }
     if (!goals.length || goals.includes(c.lane)) return null;
-    const dist = l => Math.min(...goals.map(g => Math.abs(g - l)));
-    const ts = tieSort(d.tie);
+    const dist = l => Math.min(...goals.map(g => E.dist(G, g, l)));
+    const ts = (a, b) => (d.tie === '→' ? E.sdir(G, c.lane, b) - E.sdir(G, c.lane, a) : E.sdir(G, c.lane, a) - E.sdir(G, c.lane, b));
     mv.sort((a, b) => dist(a) - dist(b) || ts(a, b));
     if (dist(mv[0]) >= dist(c.lane)) return null;
     return { act: 'move', lane: mv[0] };

@@ -11,7 +11,7 @@ const share = process.argv[3] || '';
 
 fs.rmSync(out, { recursive: true, force: true });
 const copy = rel => { const to = path.join(out, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(pub, rel), to); };
-['style.css', 'cardkit.js', 'cards.js', 'art.js', 'engine.js', 'net.js',
+['style.css', 'cardkit.js', 'cards.js', 'art.js', 'engine.js', 'bot.js', 'net.js',
   '3d/style.css', '3d/world.js', '3d/ui.js', '3d/vendor/three.min.js', 'art/index.js',
   ...fs.readdirSync(path.join(pub, 'fac')).map(f => 'fac/' + f),
   ...fs.readdirSync(path.join(pub, 'art')).filter(f => f.endsWith('.png')).map(f => 'art/' + f)].forEach(copy);
@@ -33,7 +33,7 @@ fs.writeFileSync(path.join(out, 'room.js'), `// Online play inside a claude.ai a
 
 let html = fs.readFileSync(path.join(pub, '3d/index.html'), 'utf8');
 const swap = (a, b) => { if (!html.includes(a)) throw new Error('index.html changed: ' + a); html = html.split(a).join(b); };
-swap('<title>The Dragon Tower · 3D table</title>', '<title>The Dragon Tower</title>\n<meta name="claude:search" content="The Dragon Tower, a co-op fantasy card battler for one to four players, played on a 3D ring-shaped war table in a moonlit tower room with pixel-art cards. Pick a faction and ruler, build a deck, and fight up the tower floor by floor, solo or online, each player on their own screen. A lane-based deckbuilding card game in the style of a medieval RPG.">');
+swap('<title>The Dragon Tower · 3D table</title>', '<title>The Dragon Tower</title>\n<meta name="claude:search" content="The Dragon Tower, a co-op fantasy card battler for two to four players (solo with AI teammates, or together online), played on a 3D ring-shaped war table in a moonlit tower room with pixel-art cards. Pick a faction and ruler, build a deck, and fight up the tower floor by floor, solo or online, each player on their own screen. A lane-based deckbuilding card game in the style of a medieval RPG.">');
 swap('href="/style.css"', 'href="style.css"');
 swap('href="/3d/style.css"', 'href="3d/style.css"');
 swap("window.ART_BASE = '/';", `window.ART_BASE = ''; window.DT_LOCAL = true;${share ? ` window.DT_SHARE_URL = ${JSON.stringify(share)};` : ''}`);

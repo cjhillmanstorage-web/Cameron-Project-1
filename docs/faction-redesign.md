@@ -29,7 +29,7 @@ These rules appear in more than one faction or need engine support. Existing key
 - **Cooldown N.** After the Order is used, it can't be used again for N rounds. The unit shows a countdown badge.
 
 **Position (templated text, not keywords).** Each gives its bonus only while the condition holds.
-- **Flank:** while this is in an end lane.
+- **Flank:** while this is in a shared lane (with one player, the 7th lane counts as shared).
 - **Vanguard:** while no friendly unit is to its left.
 - **Alone:** while neither lane beside it has a friendly unit.
 - **Opposed:** while an enemy unit is directly opposite.
@@ -196,7 +196,7 @@ The Crown's Royal Guard and the dragon-blooded houses of Pyrulia. Knights hold t
 | 1 | **Hold the Line** | Spell · Sanctioned |  | Friendly units with Guard get Shielded 2 and Retaliate this round. |
 | 1 | **Rallying Horn** | Spell · Sanctioned |  | Inspire your leftmost and rightmost units. |
 | 1 | **Steady the Shields** | Spell · Sanctioned |  | A friendly unit gets Shielded 2. Its Order is ready again (its cooldown ends). |
-| 2 | **Call to Muster** | Spell · Sanctioned |  | Summon a 1/3 Royal Guard into each empty end-lane space on your side. |
+| 2 | **Call to Muster** | Spell · Sanctioned |  | Summon a 1/3 Royal Guard into each of your empty shared lanes. |
 | 2 | **Dragon's Due** | Spell · Sanctioned |  | A friendly Dragon gets +2/+2. If it destroys a unit this round, draw a card. |
 | 2 | **Knighting Ceremony** | Spell · Sanctioned |  | Inspire a friendly unit twice. It gains Guard. |
 | 2 | **Royal Decree** | Spell · Sanctioned |  | Cancel an enemy intent with threat cost 2 or less. Purity: Inspire a friendly unit. |
@@ -204,7 +204,7 @@ The Crown's Royal Guard and the dragon-blooded houses of Pyrulia. Knights hold t
 | 3 | **Charge of the Crown** | Spell · Sanctioned |  | Inspired friendly units get Empowered 2 and Charge this round. |
 | 3 | **Wyrmfire Breath** | Spell · Sanctioned |  | Deal 3 damage to an enemy unit and 1 damage to each enemy unit beside it. If you control a Dragon, deal 2 to those instead. |
 | 2 | **Crystal Battlements** | Enchant · Sanctioned |  | Enchant a friendly space: the unit here has Guard and +0/+2. |
-| 2 | **Dragon's Roost** | Enchant · Sanctioned |  | Enchant a friendly end-lane space: a Dragon here has +2 Atk. |
+| 2 | **Dragon's Roost** | Enchant · Sanctioned |  | Enchant one of your shared lanes: a Dragon here has +2 Atk. |
 | 2 | **Edict of Sanctuary** | Edict · Sanctioned |  | Edict. Purity: at the end of each round, remove 1 damage from each friendly unit and your life gains 1. |
 | 2 | **Edict of the Dragonlord** | Edict · Sanctioned |  | Edict. Your Transforms cost 1 less. |
 | 3 | **Edict of Readiness** | Edict · Sanctioned |  | Edict. Your Orders' cooldowns are 1 shorter (minimum 1). |

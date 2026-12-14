@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Dragon Tower · 3D table</title>
-<meta name="description" content="The Dragon Tower on a 3D table: a co-op card battler for one to four players around a ring-shaped war table in a moonlit tower room, drawn with a pixel filter. Drag the table to turn the ring and see your neighbours' lanes.">
+<meta name="description" content="The Dragon Tower on a 3D table: a co-op card battler for two to four players (solo with AI teammates, or together online) around a ring-shaped war table in a moonlit tower room, drawn with a pixel filter. Drag the table to turn the ring and see your neighbours' lanes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Barlow+Semi+Condensed:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&family=Jacquarda+Bastarda+9&family=Silkscreen:wght@400;700&family=Tiny5&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -31,18 +31,24 @@
     <li><b>The West Reaches:</b> death is a resource. <b>Undying</b> units leave Husks, spells raise the dead from your Graveyard, and Forbidden magic pays off at a price.</li>
   </ul>
   <p>Each faction has three rulers that change how it plays. Spells belong to a school: Sanctioned, Folk or Forbidden.</p>
+  <h3>Players</h3>
+  <ul>
+    <li><b>Two to four seats:</b> the tower is climbed by a party of two to four. Play solo with AI teammates in the other seats, or host a table under Play online and invite friends; any seat nobody takes is played by an AI teammate.</li>
+    <li><b>AI teammates</b> mulligan nothing, play their cards one at a time at the start of each Main Phase, then pass. You can look at their hands but not act for them. Their factions and rulers are yours to choose while setting up, and they use starter decks.</li>
+    <li><b>Your lanes and friendly lanes:</b> your lanes are the 8 you can play to (for player 1 of two, lanes 14 and 1 to 7). Each shared lane at either end is one of your shared lanes. Cards that say <i>your</i> mean only your lanes; <i>friendly</i> means any player's.</li>
+  </ul>
   <h3>Playing</h3>
   <ul>
     <li><b>Play a card:</b> drag it from your hand onto a highlighted space or unit. A card with no target can be dropped anywhere on the board. Spells that pick a unit, and your units, aim with an arrow: red attacks, blue moves.</li>
     <li><b>Reorder your hand:</b> drag a card sideways within your hand, or select it and press Alt with the left or right arrow. Sort puts your hand in cost order. Only your screen sees your order.</li>
     <li><b>Burn a card:</b> drag it onto your mana orb, which glows when it can take the card. While a flame burns over the orb you still have this round's burn. Your maximum mana goes up by 1, and you get 1 mana now. Once a round; the card goes back into your deck, never on top, and can't be burned again this battle.</li>
-    <li><b>The ring table:</b> the lanes form a ring around the foe, so with more than one player you always share a lane with the players on both sides. Drag any empty part of the table to turn the ring and look at your allies' lanes; the arrow buttons under the table, or the left and right arrow keys, turn it too, and Home turns back to your own lanes. The scroll wheel draws the view in or out. Shared lanes are framed in raised gold. The Picture menu at the top sets how strong the pixel filter is.</li>
+    <li><b>The ring table:</b> the lanes form a ring around the foe, so you always share a lane with the players on both sides. Left and right are always as a player sees their own lanes, looking in from the outside of the table: "your leftmost unit" is yours from your seat, and an enemy's tie-break (← or →) is read from the seat of the player it faces. Drag any empty part of the table to turn the ring and look at your allies' lanes; the arrow buttons under the table, or the left and right arrow keys, turn it too, and Home turns back to your own lanes. The scroll wheel draws the view in or out. Shared lanes are framed in raised gold. The Picture menu at the top sets how strong the pixel filter is.</li>
     <li><b>Move or attack:</b> drag one of your units onto a red space to attack or a blue space to move. Each unit can Mobilise once a round, shown by its dots.</li>
     <li><b>Without dragging:</b> click or tap a card or unit, then click a highlighted space, or your mana to burn. On a keyboard, Tab to it and press Enter.</li>
     <li><b>Signature card:</b> the gold-framed card at the start of your hand sits in your Ruler Zone. Play it once per battle. If it fizzles, it comes back.</li>
     <li><b>Hover</b> over any card, unit, intent or Queue item, or press and hold on a touch screen, to see its full text, what each keyword means, and every aura on it.</li>
     <li><b>Deck and graveyard:</b> click either pile beside your hand to look through it. The deck is shown in cost order, so it never gives away what you'll draw.</li>
-    <li><b>Pass</b> (the gold coin on the right; it flips over when you pass) when you're done. In multiplayer, a 3-second countdown starts once everyone has passed and the Queue is empty; anyone can withdraw.</li>
+    <li><b>Pass</b> (the gold coin on the right; it flips over when you pass) when you're done. With more than one person at the table, a 3-second countdown starts once everyone has passed and the Queue is empty; anyone can withdraw.</li>
     <li><b>Ping:</b> middle-click a space on the table, Ctrl+click it (Cmd+click on a Mac), or press G while pointing at it, to mark it for everyone at your table in your colour.</li>
     <li><b>Live preview:</b> the line under the life totals, the red arrows on the table and the red numbers show what enemies will do if everyone passes now. Units marked "Falls this round" would be destroyed.</li>
     <li><b>Shortcuts:</b> 1 to 9 pick the card in that place in your hand, E passes, Ctrl+Z (Cmd+Z on a Mac) undoes, and Esc or a right-click cancels a selection or a drag.</li>
@@ -53,9 +59,9 @@
     <li><b>Host:</b> on the start screen, type your name and choose Host a table. Your screen runs the game, so keep the page open. You choose the mode, the number of players and the speed.</li>
     <li><b>Invite:</b> click an open seat, on the table's Seats panel or in the strip at the top during a game, to copy an invite link to that seat. Whoever opens it joins your table in that seat, if it's still open. Copy invite link copies a link to the table without a seat. Anyone with the link can join; nobody needs an account.</li>
     <li><b>Joining:</b> the start screen shows open tables at the top and lists them under Play online, with who hosts each one, who sits where, the mode and how far the game has got. Click an open seat to join it, Join to take the first open seat, or Watch a full table. The list updates by itself.</li>
-    <li><b>Seats:</b> people who join take the seat they asked for, or else the first open seat, and pick their own faction and ruler. The host plays any seat nobody has taken and can add or remove seats while setting up. You can look at every hand, but you can only act for your own seat.</li>
+    <li><b>Seats:</b> people who join take the seat they asked for, or else the first open seat, and pick their own faction and ruler. An AI teammate plays any seat nobody has taken, and the host can add or remove seats (two to four) while setting up. You can look at every hand, but you can only act for your own seat.</li>
     <li><b>After an Event:</b> each player changes their own deck and presses Done. The run continues when everyone is done.</li>
-    <li><b>Leaving:</b> if a player's page closes, their seat waits 20 seconds for them to come back under the same name, then goes back to the host. Anyone watching can take an open seat. If the host's page closes, the table waits: the host can choose Reopen your last table on the start screen, and everyone carries on.</li>
+    <li><b>Leaving:</b> if a player's page closes, their seat waits 20 seconds for them to come back under the same name, then goes to an AI teammate until someone takes it. Anyone watching can take an open seat. If the host's page closes, the table waits: the host can choose Reopen your last table on the start screen, and everyone carries on.</li>
   </ul>
   <h3>The Queue</h3>
   <p>Everything players and enemies do waits in the Queue bar above the board and resolves one item at a time, from the left. The item about to resolve pulses, and so do the unit it comes from and its target. Triggers resolve before the next action.</p>
@@ -89,6 +95,7 @@
 <script defer src="/art/index.js?v=7b42c29"></script>
 <script defer src="/art.js"></script>
 <script defer src="/engine.js"></script>
+<script defer src="/bot.js"></script>
 <script defer src="/room.js"></script>
 <script defer src="/net.js"></script>
 <script type="module" src="/3d/world.js"></script>

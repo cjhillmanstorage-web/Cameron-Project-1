@@ -56,7 +56,7 @@
     Cleanse: 'Remove the Curses from your hand.',
     Vanguard: 'Applies while this is your leftmost unit.',
     Bonded: 'Applies while a friendly unit of the same tribe is beside this.',
-    Flank: 'Applies while this is in an end lane.',
+    Flank: 'Applies while this is in a shared lane (a lane two players share). With one player, the 7th lane counts as shared.',
     Opposed: 'Applies while an enemy unit is opposite this.',
     Signature: 'Your ruler\'s own spell. Its copies wait in your Ruler Zone, and some can be played only once per round.',
   };
