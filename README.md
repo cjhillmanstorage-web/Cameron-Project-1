@@ -54,10 +54,13 @@ The game is the files in **`public/`**:
 
 | File | What it holds |
 |---|---|
-| `index.html` | The page, its styles and the help text. |
-| `cards.js` | The cards, factions, rulers and encounters. |
+| `index.html` | The page and the help text. |
+| `cards.js`, `cardkit.js`, `fac/` | The cards, factions, rulers and encounters. |
 | `engine.js` | The rules. |
-| `ui.js` | The screens and buttons. |
+| `bot.js` | The AI teammates. |
+| `3d/ui.js` | The screens and buttons. |
+| `3d/world.js` | The 3D table. |
+| `style.css`, `3d/style.css` | The look. |
 | `net.js` | The online sync between the host and the players. |
 | `room.js` | The connection to the game server. |
 

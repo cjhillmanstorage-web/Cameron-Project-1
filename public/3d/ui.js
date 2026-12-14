@@ -1,4 +1,4 @@
-// The Dragon Tower: interface, for the 3D table. Forked from ../ui.js: the game and its rules are shared;
+// The Dragon Tower: the interface (screens, buttons, online play) around the 3D table. The rules live in ../engine.js;
 // the board is drawn by world.js, which keeps an invisible box over each space so pointing and dragging work as before.
 'use strict';
 {
@@ -550,8 +550,7 @@
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token && !LOCAL ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
     const pix = W3 ? `<label class="sel small">Picture <select id="pixf" title="How the table is drawn">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
-    const flat = LOCAL ? '' : '<a class="b quiet" href="/" title="The original flat table">Flat table</a>';
-    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${pix}${flat}${acct}${btn('help', 'Rules and help')}`;
+    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${pix}${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
