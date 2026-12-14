@@ -6,7 +6,8 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const D = id => CARDS[id];
   const W3 = window.World3D && window.World3D.ok ? window.World3D : null;
-  const PCOL = ['#13a093', '#e0731f', '#8b5cf6', '#2f7de1'];
+  // Seat colours: heraldic tinctures (azure, vert, or, purpure), never the foe's red.
+  const PCOL = ['#2f5fae', '#3f7d3a', '#b8862a', '#7b4294'];
   const RARN = { C: 'Common', U: 'Uncommon', R: 'Rare', S: 'Signature', X: 'Ultra' };
   const SPEEDS = { slow: 1200, normal: 650, fast: 260, instant: 0 };
   const KW = {
@@ -215,7 +216,7 @@
   const isClient = () => ON.mode === 'client';
   const seatList = () => (isClient() ? (S.M && Array.isArray(S.M.seats) ? S.M.seats : []) : ON.seats);
   const nSeats = () => (S.run ? S.run.players.length : S.setup.n);
-  // Can this page act for player pi? Offline, yes for everyone (hot-seat).
+  // Can this page act for player pi? Offline (solo), yes.
   function mySeat(pi) {
     if (!online()) return true;
     const st = seatList()[pi];
@@ -244,6 +245,8 @@
       opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
   function newRun() {
+    // Offline is solo: more seats only at an online table, where each player has their own screen.
+    if (!online()) S.setup.n = 1;
     const st = S.setup, n = st.n;
     const players = st.players.slice(0, n).map((p, i) => {
       // This page's seats play from this page's collection; a follower's seat from the collection its page sent.
@@ -480,8 +483,9 @@
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
       <section class="cfg">
-        <div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[1, 2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
-          <p class="muted">${online() ? `Online: each player plays on their own screen, and the host plays any open seat. ${st.n === 1 ? '7 lanes.' : `${7 * st.n} lanes in a ring.`}` : st.n === 1 ? 'Solo: 7 lanes.' : `Hot-seat: you control all ${st.n} players, switching hands with the tabs. ${7 * st.n} lanes in a ring: each of you shares a lane with the players on both sides.`}</p></div>
+        ${online() ? `<div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[1, 2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
+          <p class="muted">Each player plays on their own screen, and the host plays any open seat. ${st.n === 1 ? '7 lanes.' : `${7 * st.n} lanes in a ring: each of you shares a lane with the players on both sides.`}</p></div>`
+          : '<div class="row"><h2>Solo</h2><p class="muted">7 lanes against the foe. To play together, host a table under Play online: each player joins on their own screen.</p></div>'}
         <div class="psets">${pl}</div>
         <div class="row"><h2>Mode</h2>
           <div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
@@ -742,6 +746,15 @@
       <linearGradient id="mfi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0" stop-opacity=".4"/><stop offset=".4" stop-color="#fff0a8"/><stop offset="1" stop-color="#ffc848"/></linearGradient>
       <path id="mflame" d="${flamePath(FLAME[0])}">${anim}</path></defs>${lay(1, 'mfo', .92)}${lay(.76, 'mfm', .95)}${lay(.52, 'mfi', 1)}</svg>`;
   }
+  // Short animations that must survive the panel being redrawn: each remembers when its change happened,
+  // and a redraw resumes it with a negative delay. A value seen for the first time does not animate.
+  const FX = {};
+  function fxAge(key, val, ms) {
+    const now = performance.now(), r = FX[key];
+    if (!r) { FX[key] = { v: val, t: -1e9 }; return null; }
+    if (r.v !== val) { r.v = val; r.t = now; r.from = !val; }
+    const age = now - r.t; return age < ms ? `--fx:-${(age / 1000).toFixed(3)}s` : null;
+  }
   function playerPanel(G) {
     const P = G.players[UI.pi], main = G.phase === 'main';
     const me = mySeat(P.i);
@@ -749,6 +762,9 @@
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
     const fire = main && me && !P.burnedRound && P.hand.length > 0;
+    const gk = (S.run ? S.run.stop : '') + ':' + G.enc + ':' + P.i;
+    const burnFx = fxAge('burn:' + gk, !!P.burnedRound, 2600), burning = burnFx && P.burnedRound;
+    const passFx = fxAge('pass:' + gk, !!P.passed, 800);
     const sig = P.rz[0] || null, extra = [...P.adv, ...P.grave.filter(u => E.zoneOf(G, P.i, u) === 'grave')];
     const order = [...(sig ? [sig] : []), ...extra, ...handOrder(P)], n = order.length;
     // Fan: each card turns a little around a point below the hand, like cards held in a hand.
@@ -759,13 +775,13 @@
     return `<section class="pp" style="--pc:${pc(P.i)}">
         <div class="pctrl">
           <div class="pmana">
-          <div class="mana orb ${fire ? 'fire' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. Drag a card here to burn it: +1 maximum mana and 1 mana now, once a round.">
-            ${fire ? flameSvg() : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
+          <div class="mana orb ${fire || burning ? 'fire' : ''} ${burning ? 'burnfx' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" ${burning ? `style="${burnFx}"` : ''} data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. While the flame burns you may still burn a card this round: drag it here for +1 maximum mana and 1 mana now.">
+            ${fire || burning ? flameSvg() : ''}${burning ? '<span class="smoke" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
           <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
           </div>
           <span class="rport ${D(P.ruler).cond && D(P.ruler).cond(G, P.i) ? 'cond' : ''}" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
           ${pstat(G, P)}
-          <div class="ppass">${G.players.length > 1 ? `<div class="pwho" aria-label="Who has passed">${G.players.map(Q => `<i class="${Q.passed ? 'done' : ''}" style="--pc:${pc(Q.i)}" title="${esc(Q.name)}: ${Q.passed ? 'has passed and is waiting' : 'still playing'}"><b>${esc(Q.name)}</b>${Q.passed ? 'Passed' : 'Playing'}</i>`).join('')}</div>` : ''}${btn('pass', P.passed ? '<span>Passed</span><small>Withdraw</small>' : '<span>End<br>turn</span><small>Pass · E</small>', `${main && me ? '' : 'disabled'} title="${passTitle}"`, 'passbtn ' + (P.passed ? 'on' : 'primary'))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
+          <div class="ppass">${G.players.length > 1 ? `<div class="pwho" aria-label="Who has passed">${G.players.map(Q => `<i class="${Q.passed ? 'done' : ''}" style="--pc:${pc(Q.i)}" title="${esc(Q.name)}: ${Q.passed ? 'has passed and is waiting' : 'still playing'}"><b>${esc(Q.name)}</b>${Q.passed ? 'Passed' : 'Playing'}</i>`).join('')}</div>` : ''}${btn('pass', `<span class="coin3d" aria-hidden="true"><span class="cf front"><span>End<br>turn</span><small>Pass · E</small></span><span class="cf back"><span>Passed</span><small>Withdraw</small></span></span><span class="coinshine" aria-hidden="true"></span><span class="sr">${P.passed ? 'Passed. Withdraw your pass' : 'End turn: pass'}</span>`, `${main && me ? '' : 'disabled'} title="${passTitle}" aria-pressed="${!!P.passed}"${passFx ? ` style="${passFx}"` : ''}`, 'passbtn ' + (P.passed ? 'on' : 'primary') + (passFx ? (P.passed ? ' flipon' : ' flipoff') : ''))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
         </div>
         <div class="hwrap">${discoverHTML(G, P, me)}<div class="abar">${actionBar(G)}</div>
           <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
@@ -927,7 +943,7 @@
     return `<div class="ov"><div class="dlg wide" role="dialog" aria-label="Mulligan">
       <h2>${G.players.length > 1 ? esc(P.name) + ': ' : ''}your opening hand</h2>
       <p>Pick any cards to redraw. They go to the bottom of your deck, and you draw that many. You get one mulligan.</p>
-      <div class="hand">${P.hand.map(u => `<button type="button" class="card ${sel.includes(u) ? 'redraw' : ''}" data-a="mull" data-uid="${u}" data-h="c:${u}" aria-pressed="${sel.includes(u)}">${cardFace(D(G.c[u].id))}${sel.includes(u) ? '<span class="burnok">Redraw</span>' : ''}</button>`).join('')}</div>
+      <div class="hand">${P.hand.map(u => `<button type="button" class="card ${sel.includes(u) ? 'redraw' : ''}" data-a="mull" data-uid="${u}" data-h="c:${u}" aria-pressed="${sel.includes(u)}">${cardFace(D(G.c[u].id))}${sel.includes(u) ? '<span class="burnok redrawmk">Redraw</span>' : ''}</button>`).join('')}</div>
       <div class="row">${btn('mullgo', sel.length ? `Redraw ${sel.length} card${sel.length > 1 ? 's' : ''}` : 'Keep this hand', '', 'primary big')}</div></div></div>`;
   }
   function resultView(G) {
@@ -1776,7 +1792,43 @@
     if (r && r.el && r.burn !== false) r.el.classList.add('dropover');
     const m = $('#dragmsg'); if (m) m.textContent = dragMsg(r);
   }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // a quiet line for screen readers
+  function say(text) {
+    let el = document.getElementById('saybox');
+    if (!el) { el = document.createElement('div'); el.id = 'saybox'; el.className = 'sr'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    el.textContent = ''; setTimeout(() => { el.textContent = text; }, 30);
+  }
+  // ---------- pings: middle-click, Ctrl+click or G over a space marks it for everyone at the table ----------
+  const PING = { last: 0, n: (Math.random() * 1e6) | 0, seen: {} };
+  function pingSpace(sp) {
+    const G = S.G; if (!G || S.screen !== 'battle' || !sp || !W3 || !W3.ping) return false;
+    const now = Date.now(); if (now - PING.last < 450) return true; PING.last = now;
+    const key = sp.dataset.sp, pi = online() ? (mySeatAny() ? UI.pi : -1) : UI.pi, col = pi >= 0 ? pc(pi) : '#e8dcc0';
+    W3.ping(key, col);
+    if (online() && ON.T) ON.T.presence({ ping: { n: ++PING.n, sp: key, pi } }).catch(() => {});
+    const who = online() && pi >= 0 ? pLabel(pi) + ' pinged' : 'Pinged';
+    const [side, l] = key.split('-'); say(`${who} ${side === 'e' ? 'the foe\'s space' : 'the ally space'} in lane ${+l + 1}.`);
+    return true;
+  }
+  function seePings(ch) {
+    for (const p of ch.peers) {
+      if (p.sameTab || p.isMe) continue;
+      const g = p.presence && p.presence.ping, had = PING.seen[p.peer];
+      if (!g || typeof g !== 'object') { if (had === undefined) PING.seen[p.peer] = null; continue; }
+      PING.seen[p.peer] = g.n;
+      if (had === undefined || had === g.n || !S.G || S.screen !== 'battle' || !W3) continue;
+      const pi = Number.isInteger(g.pi) && S.G.players[g.pi] ? g.pi : -1, key = /^[ae]-\d{1,2}$/.test(g.sp || '') ? g.sp : null; if (!key) continue;
+      W3.ping(key, pi >= 0 ? pc(pi) : '#e8dcc0');
+      const [side, l] = key.split('-'); say(`${pi >= 0 ? pLabel(pi) : 'Someone'} pinged ${side === 'e' ? 'the foe\'s space' : 'an ally space'} in lane ${+l + 1}.`);
+    }
+  }
   function onDown(e) {
+    // a ping: middle button, or Ctrl / Cmd with the main button, on a space of the table
+    if (e.pointerType === 'mouse' && (e.button === 1 || (e.button === 0 && (e.ctrlKey || e.metaKey)))) {
+      const sp = e.target.closest && e.target.closest('.board .sp');
+      if (sp && S.G && S.screen === 'battle') { e.preventDefault(); DR.quietUntil = Date.now() + 300; pingSpace(sp); return; }
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.pointerType === 'touch') {
       tip.touch = Date.now();
@@ -1793,7 +1845,7 @@
     else if (main && unit && E.canMob(G, unit.dataset.uid)) DR.st = { kind: 'unit', uid: unit.dataset.uid, pi: E.ctl(G, unit.dataset.uid), x0: e.clientX, y0: e.clientY };
     // Anywhere else on the table, click and drag turns the ring.
     const w = !DR.st && e.target.closest('.boardwrap') && !e.target.closest('button');
-    if (w && W3 && W3.spinStart(e.clientX)) DR.pan = { x0: e.clientX, moved: false };
+    if (w && W3) { if (DR.pan) { W3.spinEnd(); DR.pan = null; } if (W3.spinStart(e.clientX)) DR.pan = { x0: e.clientX, moved: false, id: e.pointerId }; }
   }
   function beginDrag(d) {
     const G = S.G; d.started = true; clearTimeout(DR.lp); hideTip();
@@ -1815,6 +1867,9 @@
   }
   function onMove(e) {
     const P = DR.pan;
+    // a button let go where the page could not hear it (outside the window, over a menu): the turn ends here
+    if (P && e.pointerType === 'mouse' && !(e.buttons & 1)) { endDrag(e, false); return; }
+    if (P && P.id != null && e.pointerId !== P.id) return;
     if (P) { const dx = e.clientX - P.x0; if (!P.moved && Math.abs(dx) < 5) return; if (!P.moved) { P.moved = true; document.body.classList.add('spinning'); hideTip(); } e.preventDefault(); W3.spinMove(e.clientX); return; }
     const d = DR.st; if (!d) return;
     if (!d.started) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; beginDrag(d); }
@@ -1856,6 +1911,16 @@
   document.addEventListener('pointermove', onMove, { passive: false });
   document.addEventListener('pointerup', e => endDrag(e, false));
   document.addEventListener('pointercancel', e => endDrag(e, true));
+  window.addEventListener('blur', () => { if (DR.pan) endDrag({ clientX: 0, clientY: 0 }, true); });
+  document.addEventListener('auxclick', e => { if (e.button === 1 && e.target.closest && e.target.closest('.board .sp')) e.preventDefault(); });
+  // the scroll wheel over the table draws the camera in or out
+  document.addEventListener('wheel', e => {
+    if (!W3 || !W3.zoom || S.screen !== 'battle' || !S.G || e.ctrlKey) return;
+    const t = e.target; if (!t.closest || !(t.closest('.boardwrap') || t.closest('.board') || t === document.getElementById('world') || t === document.body || t.closest('.game.table') === t)) return;
+    if (t.closest('.pp,.side,.qwrap,.logwrap,.dlg,.ov,#tip,.tabs')) return;
+    e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY; W3.zoom(clamp(dy, -240, 240));
+  }, { passive: false });
+  document.addEventListener('pointerover', e => { const sp = e.target.closest && e.target.closest('.board .sp'); UI.hsp = sp ? sp.dataset.sp : null; });
   document.addEventListener('keydown', e => {
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.G && e.target.closest && e.target.closest('.pp [data-a="hand"]:not(.sig)')) {
       const uid = e.target.dataset.uid, P = S.G.players[UI.pi];
@@ -1869,6 +1934,10 @@
         const el = document.querySelectorAll('.pp .hand [data-a="hand"]')[+e.key - 1]; if (el) { e.preventDefault(); DR.quietUntil = 0; el.focus({ preventScroll: true }); el.click(); } return;
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'e' || e.key === 'E')) { press('.pp [data-a="pass"]'); return; }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'g' || e.key === 'G')) {
+        const sp = (e.target.closest && e.target.closest('.board .sp')) || (UI.hsp ? document.querySelector(`.board .sp[data-sp="${UI.hsp}"]`) : null);
+        if (sp) { e.preventDefault(); pingSpace(sp); } return;
+      }
       if (W3 && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target.closest && e.target.closest('.hand,select'))) { e.preventDefault(); W3.turn(e.key === 'ArrowLeft' ? -1 : 1); return; }
       if (W3 && e.key === 'Home') { e.preventDefault(); W3.focus(E.lanesOf(S.G, UI.pi)); return; }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { press('.pp [data-a="undo"]'); return; }
@@ -1911,7 +1980,7 @@
     if (!c || typeof c.k !== 'string') return;
     const G = S.G, st = S.setup, V = S.evt, R = S.run, local = from == null;
     switch (c.k) {
-      case 'sn': if (!local || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
+      case 'sn': if (!local || !online() || S.screen !== 'setup' || ![1, 2, 3, 4].includes(c.v)) return; st.n = c.v; fixSeats(); break;
       case 'smode': if (!local || S.screen !== 'setup' || !['run', 'battle'].includes(c.v)) return; st.mode = c.v; break;
       case 'senc': if (!local || S.screen !== 'setup' || !ENCOUNTERS.some(e => e.id === c.v)) return; st.enc = c.v; break;
       case 'sfac': { if (S.screen !== 'setup' || !may(c.i, from) || !FACS.includes(c.v)) return; const p = st.players[c.i]; p.faction = c.v; const r0 = RULERS.find(r => r.id === c.r && r.fac === c.v); p.ruler = (r0 || RULERS.find(r => r.fac === c.v)).id; p.deck = null; p.deckId = ''; p.deckName = ''; takeColl(p, c, from); break; }
@@ -2123,7 +2192,9 @@
   function watchConn(T) {
     let t = 0;
     const off = T.onConnection(ok => { clearTimeout(t); if (ok) { if (!ON.conn) { ON.conn = true; render(); } } else t = setTimeout(() => { ON.conn = false; render(); }, 2000); });
-    ON.offConn = () => { clearTimeout(t); off(); };
+    const offP = T.onPeers ? T.onPeers(seePings, () => {}) : () => {};
+    PING.seen = {};
+    ON.offConn = () => { clearTimeout(t); off(); offP(); };
   }
   function netFail(e) {
     const code = (e && e.code) || 'error';
@@ -2250,10 +2321,10 @@
   function lobbyHTML() {
     let body;
     if (ON.status === 'connecting') body = '<p class="muted">Connecting…</p>';
-    else if (ON.status !== 'ready' && LOCAL) body = `<p class="muted">Online play needs you signed in to claude.ai with access to this page, and isn't available in this view. You can still play solo or hot-seat below.</p>
+    else if (ON.status !== 'ready' && LOCAL) body = `<p class="muted">Online play needs you signed in to claude.ai with access to this page, and isn't available in this view. You can still play solo below.</p>
       <div class="row">${btn('n-retry', 'Try again', '')}</div>`;
     else if (ON.status !== 'ready') body = `<p class="bad">Couldn't reach the game server.</p>
-      <p>Check your connection, then try again. You can still play hot-seat below.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
+      <p>Check your connection, then try again. You can still play solo below.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
     else {
       const last = lastTable(), saved = loadSaved(), list = tableList();
       const tables = list.length ? `<ul class="tables">${list.map(tableCard).join('')}</ul>`
