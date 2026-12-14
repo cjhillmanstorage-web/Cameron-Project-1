@@ -172,7 +172,8 @@ function frameTex() {
 function chevronTex() {
   const [c, x] = mkCanvas(16, 16);
   x.fillStyle = 'rgba(255,255,255,1)';
-  for (let y = 0; y < 16; y++) { const d = Math.abs(y - 7.5); x.fillRect(Math.round(d * .7), y, 5, 1); }
+  // a ">" chevron: the arrow's texture runs from the attacker (u = 0) to its target, so it points along the path
+  for (let y = 0; y < 16; y++) { const d = Math.abs(y - 7.5); x.fillRect(11 - Math.round(d * .7), y, 5, 1); }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; return t;
 }
 const SIGILS = {
@@ -808,7 +809,7 @@ W.arrows = function (list) {
     const da = angDiff(a0, a1), n = 24, pos = [], uv = [], idx = [];
     let len = 0, prev = null;
     for (let i = 0; i <= n; i++) {
-      const t = i / n, a = a0 + da * t, r = lerp(r0, r1, t), y = .2 + Math.sin(t * Math.PI) * .55;
+      const t = i / n, a = a0 + da * t, r = lerp(r0, r1, t), y = .12 + Math.sin(t * Math.PI) * (A.life ? .14 : .32);
       const c = new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
       if (prev) len += c.distanceTo(prev); prev = c;
       const tan = new THREE.Vector3(Math.sin(a + da / n) * lerp(r0, r1, Math.min(1, t + 1 / n)), 0, Math.cos(a + da / n) * lerp(r0, r1, Math.min(1, t + 1 / n))).sub(new THREE.Vector3(c.x, 0, c.z)).normalize();
