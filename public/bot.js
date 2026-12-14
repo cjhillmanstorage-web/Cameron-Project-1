@@ -50,8 +50,7 @@ function makeBot(X) {
   const apply = (S, pi, c) => c.k === 'play' ? E.play(S, pi, c.uid, c.t) : c.k === 'atk' ? E.mobilise(S, pi, c.uid, { act: 'atk', tgt: c.t }) : c.k === 'mv' ? E.mobilise(S, pi, c.uid, { act: 'move', lane: c.l }) : E.activate(S, pi, c.uid, c.t);
   function chooseBurn(G, pi) {
     const P = G.players[pi];
-    if (P.burnedRound) return null;
-    const hand = P.hand.filter(u => E.burnable(G, pi, u)); if (!hand.length) return null;
+    const hand = P.hand.filter(u => E.canBurn(G, pi, u)); if (!hand.length) return null;
     const bi = hand.find(u => D(G.c[u].id).burnInstead && P.max >= 4); if (bi) return bi;
     if (P.max >= 8) return null;
     const val = u => { const d = D(G.c[u].id); let v = -(d.cost || 0) + (d.burn ? 3 : 0); if ((d.cost || 0) <= P.max + 1) v -= 2; return v; };
@@ -59,7 +58,7 @@ function makeBot(X) {
   }
   // One player's Main Phase: burn, then keep taking the action that most improves the end-of-round outlook.
   function main(G, pi, stats) {
-    const b = chooseBurn(G, pi); if (b) { E.burn(G, pi, b); drain(G); }
+    for (let k = 0, b; k < 4 && (b = chooseBurn(G, pi)); k++) { E.burn(G, pi, b); drain(G); }
     for (let step = 0; step < 30; step++) {
       if (G.phase !== 'main') return;
       const base = evalAfter(G, () => true);

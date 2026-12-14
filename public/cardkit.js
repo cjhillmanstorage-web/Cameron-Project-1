@@ -19,11 +19,16 @@
   K.opp = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return null; return c.side === 'a' ? G.enemy[c.lane] : E.visA(G, c.lane); };
   K.oppLanes = (G, l) => E.threat(G, l);
   K.tribe = (G, uid, t) => ((D(G.c[uid].id).tribe || '') + ' ').includes(t);
-  K.pure = (G, pi) => !G.players[pi].n.forb;
   K.insp = (G, uid) => (G.c[uid].insp || 0) > 0;
   K.bloodied = (G, uid) => (G.c[uid].dmg || 0) > 0;
   K.isDragon = (G, uid) => K.tribe(G, uid, 'Dragon');
   K.mon = (G, pi) => G.monarch === pi;
+  // The Dragon a Drakmetamorph becomes, or null.
+  K.dragonOf = (G, uid) => { const b = D(G.c[uid].id).burn; return (b && b.into) || null; };
+  // Draw the Dragon nearest the top of your deck. Returns it, or null if there's none.
+  K.drawDragon = (G, pi) => { const P = G.players[pi], u = P.deck.find(v => K.isDragon(G, v)); if (!u) return null; P.deck.splice(P.deck.indexOf(u), 1); P.deck.unshift(u); E.draw(G, pi, 1); return u; };
+  // Move each Dragon in your deck n spaces towards the top (the top is P.deck[0]).
+  K.raiseDragons = (G, pi, n) => { const deck = G.players[pi].deck; let moved = 0; for (let i = 0; i < deck.length; i++) if (K.isDragon(G, deck[i])) { const u = deck.splice(i, 1)[0]; deck.splice(Math.max(0, i - n), 0, u); moved++; } if (moved) E.log(G, `${moved} Dragon${moved > 1 ? 's move' : ' moves'} up ${G.players[pi].name}'s deck.`, 'good'); };
   // Ties go to the leftmost, as player pi sees their lanes (looking in from the outside of the board).
   K.lr = (G, pi) => (a, b) => (pi == null ? G.c[a].lane - G.c[b].lane : E.lpos(G, pi, G.c[a].lane) - E.lpos(G, pi, G.c[b].lane));
   K.byRem = (G, pi) => (a, b) => E.stats(G, a).rem - E.stats(G, b).rem || K.lr(G, pi)(a, b);
@@ -78,6 +83,8 @@
   K.on = fn => ({ fn });
   K.order = (cost, cd, tgt, text, fn, x = {}) => ({ order: true, cost, cd, tgt, text, fn, ...x });
   K.T = (cost, into, text) => ({ cost, tgt: 'none', into, text: `Transform (${cost}): becomes ${text}`, fn(G, x) { E.transform(G, x.src, into); } });
+  // Burn: Transform this into its Dragon. The engine does it as the card is burned, so the Dragon is shuffled into the deck.
+  K.burnT = (into, text) => ({ into, text: `Burn: Transform this into ${text}` });
   K.adv = (cost, name, tgt, desc, fn, x = {}) => ({ cost, name, tgt, fn, text: `Adventure (${cost}), ${name}: ${desc}`, ...x });
   // Two empty spaces beside each other in your lanes (or the best you can get), left first.
   K.pair = (G, pi) => { const ls = E.lanesOf(G, pi).filter(l => !G.ally[l]); for (const l of ls) { const r = E.step(G, l, 1); if (r != null && ls.includes(r)) return [l, r]; } return ls.slice(0, 2); };

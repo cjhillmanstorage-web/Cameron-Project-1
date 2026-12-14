@@ -16,7 +16,6 @@
   const beside = (G, uid) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return []; const arr = c.side === 'a' ? G.ally : G.enemy; return E.adj(G, c.lane).map(l => arr[l]).filter(Boolean); };
   const besideE = (G, uid) => { const c = G.c[uid]; return E.adj(G, c.lane).map(l => G.enemy[l]).filter(Boolean); };
   const tribe = (G, uid, t) => ((CARDS[G.c[uid].id].tribe || '') + ' ').includes(t);
-  const pure = (G, pi) => !G.players[pi].n.forb;
   const mineU = (G, src, uid) => { const s = G.c[src], u = G.c[uid]; return u.side === 'a' && s.side === 'a' && s.zone === 'board'; };
   const self = (src, uid) => src === uid;
   const T = (cost, into, text) => ({ cost, tgt: 'self', into, text: `Transform (${cost}): becomes ${text}`, fn(G, x) { E.transform(G, x.src, into); } });
@@ -78,7 +77,7 @@
     { id: 'e_warlock', name: 'Warlock', type: 'unit', tc: 2, speed: 'slow', tie: '←', atk: 2, def: 4, place: 'oppGap',
       endRound: { text: 'At the end of the round, deal 1 damage to the player you face.', fn(G, x) { E.dmgLife(G, 'a', 1, x.src); } } },
     { id: 'e_drain', name: 'Drain', type: 'spell', speed: 'slow', tie: '←',
-      text: 'Deal 2 damage to the player you face. Enemy life gains 2.', fn(G, x) { toPlayer(G, x, 2); E.gainELife(G, 2); } },
+      text: 'Deal 2 damage to the player you face. The enemy gains 2 life.', fn(G, x) { toPlayer(G, x, 2); E.gainELife(G, 2); } },
     { id: 'e_ritual', name: 'Dark Ritual', type: 'spell', speed: 'slow', tie: '←', kw: ['Escalate'], text: '', fn() {} },
     // Swarm
     { id: 'e_brood', name: 'Broodmother', type: 'unit', tc: 2, speed: 'slow', tie: '←', atk: 1, def: 5, place: 'edge',
@@ -145,9 +144,9 @@
   const CARDS = {};
   // Each ruler's introduction on the main menu: a line of lore, then a line on how they play.
   const LORE = {
-    r_minsabre: ['Commander of the Crown\'s Royal Guard, Minsabre has held the palace gates through three sieges and never once given ground.', 'A wall of Guard knights that grows tougher, with cheap Orders each round to move and strike with them.'],
-    r_luthric: ['The late King Luthric was so loved that his memory still sits the throne, and his gentle decrees keep the realm at peace.', 'Patient and clean: heal your units every round, cancel enemy plans, and pass cheap Edicts by keeping your deck free of Forbidden magic.'],
-    r_aldric: ['Heir to the dragon-blooded house of Pyrulia, Aldric feels the ember in his veins burning hotter with every battle.', 'Turn your Drakmetamorphs into Dragons cheaply and early, then let each kill make them bigger.'],
+    r_minsabre: ['Commander of the Crown\'s Royal Guard, Minsabre has held the palace gates through three sieges and never once given ground.', 'A wall of Guard knights that grows tougher, with up to 3 copies of any Soldier or Knight, rares included.'],
+    r_luthric: ['The late King Luthric was so loved that his memory still sits the throne, and his gentle decrees keep the realm at peace.', 'The table\'s king: your Edicts are cheaper, and every one you pass is passed for your allies too. Cancel several enemy plans at once.'],
+    r_aldric: ['Heir to the dragon-blooded house of Pyrulia, Aldric feels the ember in his veins burning hotter with every battle.', 'Burn your Drakmetamorphs to shuffle their Dragons into your deck, pull those Dragons up, cast them cheaply, and let each kill make them bigger.'],
     r_aridella: ['As head of the Barbitos, the Duchess decides which magic is taught in the Spires and which is burned.', 'A spell-chaining mage: your first spell each round is cheaper, and casting two switches on Spell Power for the rest of the round.'],
     r_ktessa: ['A Chitterfolk sage who earned her seat in the Spires the hard way, Ktessa teaches her magic knights to fight inside their own barriers.', 'Spells shield your Chitterfolk, which already hit hard, so they don\'t Wither and can stay on the field.'],
     r_corwin: ['The Barbitos Invigilator hunts outlawed texts across Dragontierra, and he reads every one he confiscates.', 'Each round\'s first spell brings an Apprentice that Studies; borrow Folk and Forbidden spells from any faction.'],
@@ -173,7 +172,7 @@
   const OLD = {"Edict of the Crown": "d_edict", "Tower Watch Captain": "d_captain", "Wyrmfire Breath": "d_breath", "The Last Charge": "d_charge", "Knight-Commander Varen": "d_commander", "Spire Warden": "a_spirewarden", "Prismatic Barrier": "a_barrier", "Chitterfolk Magic Knight": "a_knight", "Evening Study": "a_study", "Call the Apprentices": "a_summon", "Ward Glyph": "a_glyph", "Chitterfolk Lancer": "a_lancer", "Barbitos Invigilator": "a_invigilator", "Magic Knight Captain": "a_captain", "Spellblade": "a_spellblade", "Invigilation": "a_dispel", "Echoing Lecture": "a_lecture", "Crystal Spire": "a_crystal", "Archivist Golem": "a_golem", "Rune of Warding": "a_rune", "The Spires' Barrier": "a_bulwark", "Dromok's Lens": "a_lens", "Arcane Barrier": "s_arcbarrier", "Fox Skirmisher": "i_fox", "Stag Knight": "i_stag", "Chivalrous Charge": "i_charge", "Hedgerow": "i_hedge", "Harvest Feast": "i_feast", "Bear Guardian": "i_bear", "Steward's Knight": "i_knight", "Muster the Vale": "i_muster", "Rabbit Warren": "i_warren", "Mouse Captain": "i_captain", "Grizzled Bear Champion": "i_champion", "Feast of Edaghat": "i_bigfeast", "Wise Old Owl": "i_owlsage", "Rally the Vale": "s_rallyvale", "Thorn Pit": "l_pit", "Moonlit Archer": "l_archer", "Mossy Ground": "l_moss", "Thornback Boar": "l_boar", "Elder Treant": "l_treant", "Spirit Stag": "l_stag", "Heartwood Ancient": "l_ancient", "Moonwell": "l_moonwell", "The Boar Wakes": "l_wrath", "Ride of Nyphoros": "s_boarwakes", "Shambling Corpse": "w_husk", "Hex of Frailty": "w_hex", "Withering Curse": "w_curse", "Lich's Apprentice": "w_necro", "Bone Golem": "w_golem", "Plague Rats": "w_rats", "Drowned Witch": "w_witch", "Curse of Rot": "w_rot", "Death Knight": "w_knight", "Hag Matriarch": "w_matriarch", "Army of the Dead": "w_legion", "Field Mouse": "t_mouse", "Wild Boar": "t_boar", "Husk": "husk"};
   for (const d of [...PLAYER, ...TOKENS]) if (OLD[d.name] && !d.art) d.art = OLD[d.name];
   const FACTIONS = {
-    D: { name: 'Drakengarde', blurb: 'The Crown\'s Royal Guard hold the line with Guard and Orders, heralds Inspire their comrades, the Crown rules through Edicts, and the dragon-blooded Transform into Dragons that grow with every kill.' },
+    D: { name: 'Drakengarde', blurb: 'The Crown\'s Royal Guard hold the line with Guard and Orders, heralds Inspire their comrades, the Crown rules through Edicts, and the dragon-blooded Drakmetamorphs, burned for mana, return as the Dragons the realm thought extinct.' },
     A: { name: 'Archaviosa', blurb: 'Barbitos mages chain spells for Combo, build Spell Power and store Insight; Chitterfolk magic knights hit hard but Wither unless their barriers hold.' },
     I: { name: 'Idavale', blurb: 'Small, brave beastfolk who go wide: Bonded kin, the Vanguard leads, Underdogs hit hardest, Adventures double as spell and unit, and the party passes the Monarch\'s crown.' },
     L: { name: 'Lómen', blurb: 'Oracles Reveal and Lock the enemy\'s plans, hunters Shift enemies into traps and spring Ambushes, and the forest Grows and turns between Day and Night.' },

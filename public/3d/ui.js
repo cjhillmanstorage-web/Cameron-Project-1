@@ -28,8 +28,8 @@
     Wither: 'At the end of each round, this takes 1 damage unless it\'s Shielded.',
     Underdog: 'Deals 1 extra damage when it attacks a unit with higher Atk.',
     Undying: 'When this is destroyed, summon a 1/1 Husk into its space.',
-    Transform: 'An ability: pay its cost to turn this unit into a stronger form. It keeps its damage and changes, and turns back when it leaves the Board.',
-    Purity: 'Applies if you haven\'t cast a Forbidden spell this battle.',
+    Transform: 'The card becomes its Dragon form. A Drakmetamorph you burn Transforms as it goes into your deck, so you draw its Dragon later, and it stays a Dragon for the rest of the battle. A unit that Transforms on the Board turns back when it leaves the Board.',
+    Drakmetamorph: 'A person of the dragon-blooded houses who can take the form of a Dragon. Burn one to shuffle its Dragon into your deck.',
     Company: 'Counts the friendly units in the lanes right beside this one.',
     Risen: 'Brought back from the Graveyard. It\'s removed from the battle when it leaves the Board.',
     Order: 'An ability you use in your Main Phase, once per round. A unit can\'t use its Order in the round it enters unless it has Charge. Cooldown N: after use, it\'s ready again N rounds later.',
@@ -245,9 +245,9 @@
   const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const EVENTS = [
     { id: 'camp', name: 'Quiet camp', mode: 'each', text: 'A sheltered spot to rest. Each player chooses one option for themselves.',
-      opts: [{ id: 'rest', label: 'Rest', text: 'Your life gains 6.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon or rare cards from your faction (you see them once you commit to Train). It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random uncommon card from another faction. It joins your collection.' }] },
+      opts: [{ id: 'rest', label: 'Rest', text: 'You gain 6 life.' }, { id: 'train', label: 'Train', text: 'Choose 1 of 2 uncommon or rare cards from your faction (you see them once you commit to Train). It joins your collection.' }, { id: 'scrounge', label: 'Scrounge', text: 'Take a random uncommon card from another faction. It joins your collection.' }] },
     { id: 'shrine', name: 'Old shrine', mode: 'vote', text: 'The party votes on one blessing. A tie is broken at random.',
-      opts: [{ id: 'mend', label: 'Blessing of mending', text: 'Your life gains 4 for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
+      opts: [{ id: 'mend', label: 'Blessing of mending', text: 'You gain 4 life for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
   function newRun() {
     // Two to four seats: any seat nobody plays is an AI teammate.
@@ -373,7 +373,7 @@
       const P = G.players[pi], a = A[pi] && A[pi].r === G.round ? A[pi] : (A[pi] = { r: G.round, n: 0, burnt: false });
       if (P.disc.length) { act(() => E.choose(G, pi, 0, E.autoPick(G, pi, P.disc[0].ids)), pi); aiSoon(); return; }
       if (P.passed) continue;
-      if (!a.burnt) { a.burnt = true; const b = B.chooseBurn(G, pi); if (b) { act(() => E.burn(G, pi, b), pi); aiSoon(); return; } }
+      if (!a.burnt) { const b = B.chooseBurn(G, pi); if (b) { act(() => E.burn(G, pi, b), pi); aiSoon(); return; } a.burnt = true; }
       const c = a.n < 25 ? B.best(G, pi) : null;
       if (c) {
         a.n++; let ok = true;
@@ -763,7 +763,7 @@
     if (!P.hand.includes(uid)) return 'Only cards in your hand can be burned.';
     if (G.c[uid].burned) return 'Already burned this battle.';
     if (D(G.c[uid].id).noBurn) return 'This card can\'t be burned.';
-    if (P.burnedRound) return 'You\'ve already burned this round.';
+    if (P.burnedRound) return E.extraBurns(G, P.i) && (P.burnsR || 1) < 1 + E.extraBurns(G, P.i) ? 'Your second burn this round must be a Drakmetamorph.' : 'You\'ve already burned this round.';
     return '';
   }
   // Hand order is a display choice on this screen only: the engine's hand order is untouched.
@@ -843,8 +843,9 @@
     if (G.monarch === P.i) chips.push('<i class="crown" data-h="x:monarch" tabindex="0">Monarch</i>');
     if (P.overload) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overload ${P.overload} next round</i>`);
     else if (P.ovNow) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overloaded: −${P.ovNow} mana</i>`);
-    for (const u of P.edicts) chips.push(`<i class="edict" data-h="e:${u}" tabindex="0">${esc(E.cname(G, u))}</i>`);
-    if (P.edicts.length) chips.push(`<i class="muted">${P.edicts.length}/${E.edictMax(G, P.i)} Edicts</i>`);
+    for (const u of P.edicts) chips.push(`<i class="edict" data-h="e:${u}" tabindex="0">${esc(E.cname(G, u))}${G.c[u].shared ? ' (shared)' : ''}</i>`);
+    const own = P.edicts.filter(u => !G.c[u].shared).length;
+    if (P.edicts.length) chips.push(`<i class="muted">${own}/${E.edictMax(G, P.i)} Edicts</i>`);
     if (P.peek) chips.push(`<i class="muted">Foe's next card: ${esc(D(P.peek).name)}</i>`);
     return chips.length ? `<span class="pstat">${chips.join('')}</span>` : '';
   }
@@ -860,10 +861,9 @@
     return !!top && (!online() || mySeat(top.pi));
   }
   // A card whose condition holds right now glows gently: Combo once you've cast a spell this round,
-  // Purity while you've cast no Forbidden spell this battle.
   function condOn(G, P, d) {
     const t = d.text || '';
-    return (/Combo:/.test(t) && P.n.spellsR > 0) || (/Purity:/.test(t) && !P.n.forb);
+    return /Combo:/.test(t) && P.n.spellsR > 0;
   }
   function handCard(G, P, uid, isSig, fan = '') {
     const c = G.c[uid], d = D(c.id);

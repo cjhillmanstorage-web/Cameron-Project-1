@@ -235,6 +235,15 @@
     if (c.side === 'a' && E.isP(c.owner)) { G.players[E.ctl(G, uid)].n.forms++; G.players[E.ctl(G, uid)].formR = G.round; }
     ev(G, { k: 'transform', uid }); log(G, `${from} transforms into ${D(into).name}!`, 'good');
   };
+  // Transform a card wherever it is. On the Board it's the Transform above; anywhere else (hand, deck) the card becomes
+  // its new form for the rest of the battle, so a Drakmetamorph burned into the deck is drawn later as its Dragon.
+  E.transformCard = (G, uid, into) => {
+    const c = G.c[uid]; if (!c || !into) return;
+    if (c.zone === 'board') { E.transform(G, uid, into); return; }
+    const from = D(c.id).name; c.id = into;
+    if (E.isP(c.owner)) G.players[c.owner].n.forms++;
+    ev(G, { k: 'transform', uid }); log(G, `${from} transforms into ${D(into).name}!`, 'good');
+  };
   // Bring a unit card from a player's Graveyard back onto the Board. Risen units leave the battle when they leave the Board.
   E.raise = (G, pi, uid, lane) => {
     const P = G.players[pi], i = P.grave.indexOf(uid); if (i < 0) return null;
@@ -445,11 +454,16 @@
   };
   E.cleanse = (G, pi) => { const P = G.players[pi], cs = P.hand.filter(u => D(G.c[u].id).type === 'curse'); for (const u of cs) { P.hand.splice(P.hand.indexOf(u), 1); G.c[u].zone = 'gone'; } if (cs.length) log(G, `${P.name} Cleanses ${cs.length} Curse${cs.length > 1 ? 's' : ''}.`, 'good'); return cs.length; };
   E.edictMax = (G, pi) => 2 + E.passSum(G, pi, 'edictSlots');
+  // A shared Edict (King Luthric's) is a copy an ally holds: one at a time, outside their Edict slots.
   E.addEdict = (G, pi, uid) => {
-    const P = G.players[pi]; G.c[uid].zone = 'edict'; G.c[uid].t = G.clock++; P.edicts.push(uid);
-    while (P.edicts.length > E.edictMax(G, pi)) { const old = P.edicts[0]; log(G, `${E.cname(G, old)} is replaced.`); G.c[old].zone = 'edict'; E.toGrave(G, old); }
-    ev(G, { k: 'edict', uid }); log(G, `${P.name} proclaims ${E.cname(G, uid)}.`, 'p' + P.seat);
+    const P = G.players[pi], c = G.c[uid]; c.zone = 'edict'; c.t = G.clock++;
+    if (c.shared) { for (const old of P.edicts.filter(u => G.c[u].shared)) { log(G, `${E.cname(G, old)} (shared) is replaced.`); E.toGrave(G, old); } }
+    P.edicts.push(uid);
+    const own = () => P.edicts.filter(u => !G.c[u].shared);
+    while (own().length > E.edictMax(G, pi)) { const old = own()[0]; log(G, `${E.cname(G, old)} is replaced.`); G.c[old].zone = 'edict'; E.toGrave(G, old); }
+    ev(G, { k: 'edict', uid }); log(G, c.shared ? `${P.name} also proclaims ${E.cname(G, uid)}, for free.` : `${P.name} proclaims ${E.cname(G, uid)}.`, 'p' + P.seat);
     E.fire(G, pi, 'onEdict', { uid }, 'you played an Edict');
+    if (!c.shared && E.pass(G, pi)[0].d.shareEdicts) for (const Q of G.players) if (Q.i !== pi) { const cp = E.mk(G, c.id, Q.i); Object.assign(G.c[cp], { token: true, shared: true }); E.addEdict(G, Q.i, cp); }
   };
   // Devour: destroy the weakest friendly unit beside this (tokens first); this gets its Atk and Def.
   E.devour = (G, uid) => {
@@ -634,17 +648,26 @@
     return true;
   };
   E.burnable = (G, pi, uid) => G.players[pi].hand.includes(uid) && !G.c[uid].burned && !D(G.c[uid].id).noBurn;
-  E.canBurn = (G, pi, uid) => G.phase === 'main' && !G.players[pi].burnedRound && E.burnable(G, pi, uid);
+  // One burn a round. Cards like Pyrulia Whelp-Keeper (extraBurn) allow more, but only of Drakmetamorphs.
+  E.extraBurns = (G, pi) => E.passSum(G, pi, 'extraBurn') + G.ally.filter(u => u && E.ctl(G, u) === pi && live(G, u)).reduce((n, u) => n + (D(G.c[u].id).extraBurn || 0), 0);
+  E.canBurn = (G, pi, uid) => {
+    const P = G.players[pi]; if (G.phase !== 'main' || !E.burnable(G, pi, uid)) return false;
+    if (!P.burnedRound) return true;
+    const d = D(G.c[uid].id);
+    return (P.burnsR || 1) < 1 + E.extraBurns(G, pi) && ((d.tribe || '') + ' ').includes('Drakmetamorph');
+  };
   E.burn = (G, pi, uid) => {
     if (!E.canBurn(G, pi, uid)) return false;
     const P = G.players[pi], c = G.c[uid], d = D(c.id);
-    P.hand.splice(P.hand.indexOf(uid), 1); P.burnedRound = true; c.burned = true; P.passed = false;
+    P.hand.splice(P.hand.indexOf(uid), 1); P.burnsR = (P.burnedRound ? P.burnsR || 1 : 0) + 1; P.burnedRound = true; c.burned = true; P.passed = false;
+    const drak = ((d.tribe || '') + ' ').includes('Drakmetamorph');
     if (d.burnInstead) trig(G, pi, uid, c.id, 'burnInstead', {}, `${d.name}: burn instead`);
-    else { P.max++; P.mana++; if (d.burn) trig(G, pi, uid, c.id, 'burn', {}, `${d.name}: burn`); }
+    else { P.max++; P.mana++; if (d.burn && d.burn.into) E.transformCard(G, uid, d.burn.into); else if (d.burn) trig(G, pi, uid, c.id, 'burn', {}, `${d.name}: burn`); }
     const pos = P.deck.length ? 1 + Math.floor(E.rand(G) * P.deck.length) : 0;
     P.deck.splice(pos, 0, uid); c.zone = 'deck';
     log(G, `${P.name} burns ${d.name}${d.burnInstead ? '' : `: maximum mana ${P.max}`}.`, 'p' + P.seat);
     ev(G, { k: 'burn', pi });
+    E.fire(G, pi, 'onBurn', { uid, drak }, 'you burned a card');
     E.check(G); E.flush(G);
     return true;
   };
@@ -1071,7 +1094,7 @@
     G.round++; G.phase = 'recoup'; G.stage = ''; G.acted = {};
     log(G, `Round ${G.round}`, 'round');
     E.reveal(G);
-    for (const P of G.players) { P.ovNow = Math.min(P.max, P.overload); P.mana = P.max - P.ovNow; P.overload = 0; P.burnedRound = false; P.passed = false; P.unitsRound = 0; P.playsR = 0; P.ordersR = 0; P.cdisc = []; P.twice = 0; P.peek = null; P.n.spellsR = 0; P.n.forbR = 0; P.n.deathsR = 0; P.n.cancelsR = 0;
+    for (const P of G.players) { P.ovNow = Math.min(P.max, P.overload); P.mana = P.max - P.ovNow; P.overload = 0; P.burnedRound = false; P.burnsR = 0; P.passed = false; P.unitsRound = 0; P.playsR = 0; P.ordersR = 0; P.cdisc = []; P.twice = 0; P.peek = null; P.n.spellsR = 0; P.n.forbR = 0; P.n.deathsR = 0; P.n.cancelsR = 0;
       if (P.ovNow) log(G, `Overload: ${P.name} has ${P.ovNow} less mana this round.`); }
     for (const u of permanents(G)) { const c = G.c[u]; if (c.zone === 'board') Object.assign(c, { mob: 0, atks: 0, extraMob: 0, actUsed: false, lastMove: false }); }
     for (const u of E.units(G, 'a')) {
