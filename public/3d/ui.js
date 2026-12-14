@@ -98,7 +98,7 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function rid8() { return Math.random().toString(36).slice(2, 10); }
   const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'up' };
-  try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; } } catch (e) { /* storage unavailable */ }
+  try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; ACC.dev = !!a.dev; } } catch (e) { /* storage unavailable */ }
   // The stand-alone edition (window.DT_LOCAL, as published outside the game server) has no accounts:
   // your collection and decks stay in this browser, and there are no testing tools.
   const LOCAL = !!window.DT_LOCAL;
@@ -122,7 +122,14 @@
       else { p.faction = want.fac; p.ruler = want.id; p.deck = null; p.deckId = ''; p.deckName = ''; }
     }
   }
-  function ensureStart() { if (!ACC.token || PROF.rulers.length) return false; PROF.rulers = startRulers(); saveProf(); return true; }
+  // A developer account (the server says which) owns every card and ruler, including ones added later.
+  function devFill() {
+    let ch = false;
+    for (const d of PLAYER_CARDS) if (d.fac && !d.token && d.rar !== 'C' && LIMS[d.rar] && (PROF.coll[d.id] || 0) < LIMS[d.rar]) { PROF.coll[d.id] = LIMS[d.rar]; ch = true; }
+    for (const r of RULERS) if (!PROF.rulers.includes(r.id)) { PROF.rulers.push(r.id); ch = true; }
+    if (ch) saveProf();
+  }
+  function ensureStart() { if (ACC.dev) { devFill(); return false; } if (!ACC.token || PROF.rulers.length) return false; PROF.rulers = startRulers(); saveProf(); return true; }
   const ownedColl = () => { const o = {}; for (const d of PLAYER_CARDS) { const n = ownsCard(d.id); if (n) o[d.id] = n; } return o; };
   // What a follower sends the host: its uncommons and rares only, since everyone owns every common.
   const sentColl = () => { const o = {}; for (const [k, n] of Object.entries(ownedColl())) if (D(k).rar !== 'C') o[k] = n; return o; };
@@ -139,9 +146,9 @@
     if (!r.ok) { const e = new Error((j && j.error) || 'The server could not be reached.'); e.status = r.status; throw e; }
     return j;
   }
-  function setAccount(token, name, data) {
-    ACC.token = token; ACC.name = name;
-    try { if (token) localStorage.setItem(ACC_KEY, JSON.stringify({ token, name })); else localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ }
+  function setAccount(token, name, data, dev) {
+    ACC.token = token; ACC.name = name; ACC.dev = !!(token && dev);
+    try { if (token) localStorage.setItem(ACC_KEY, JSON.stringify({ token, name, dev: ACC.dev })); else localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ }
     PROF = token ? cleanProf(data) : blankProf();
     try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ }
   }
@@ -152,7 +159,7 @@
       // A new account starts fresh, with 3 random rulers from different factions.
       const fresh = kind === 'up' ? Object.assign(blankProf(), { rulers: startRulers() }) : null;
       const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: fresh } : { name: name.trim(), pass });
-      setAccount(j.token, j.name, j.data || fresh); ensureStart(); fixMine(); ACC.open = false; ACC.pv = '';
+      setAccount(j.token, j.name, j.data || fresh, j.dev); ensureStart(); fixMine(); ACC.open = false; ACC.pv = '';
       toast(kind === 'up' ? `Account created. Welcome, ${j.name}. Your rulers: ${PROF.rulers.map(r => RULERS.find(x => x.id === r).name).join(', ')}.` : `Signed in as ${j.name}.`);
     } catch (e) { ACC.err = e.message; }
     ACC.busy = false; render();
@@ -162,7 +169,7 @@
     setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; toast('Signed out.'); render();
   }
   // On load, refresh the account's collection from the server.
-  if (ACC.token && !LOCAL) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
+  if (ACC.token && !LOCAL) api('GET', 'me').then(j => { if (!!j.dev !== !!ACC.dev) setAccount(ACC.token, ACC.name, j.data, j.dev); PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
     .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
   // Signed out, the whole app is this page: you need an account to play.
   function gateView() {
@@ -182,7 +189,7 @@
   function accountView() {
     const f = ACC.tab === 'up';
     const body = ACC.token
-      ? `<p>Signed in as <b>${esc(ACC.name)}</b>. Your unlocked cards and decks are saved to this account.</p>
+      ? `<p>Signed in as <b>${esc(ACC.name)}</b>. Your unlocked cards and decks are saved to this account.</p>${ACC.dev ? '<p>Developer account: every card and ruler is unlocked.</p>' : ''}
          <p class="muted">Unlocked: ${plural(Object.keys(PROF.coll).length, 'uncommon or rare card', 'uncommon or rare cards')} and ${plural(PROF.rulers.length, 'ruler', 'rulers')} of ${RULERS.length}. ${plural(PROF.decks.length, 'saved deck', 'saved decks')}.</p>
          <div class="row">${btn('accout', 'Sign out')}${btn('accclose', 'Close', '', 'primary')}</div>`
       : `<div class="seg" role="tablist">${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}</div>

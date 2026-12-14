@@ -113,26 +113,38 @@ function rid(n) { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (
 // ---------- accounts ----------
 // HTTP JSON under /api/:
 //   POST /api/signup {name, pass}   create an account, returns {token, name, data}
-//   POST /api/login  {name, pass}   returns {token, name, data}
-//   GET  /api/me                    (Authorization: Bearer <token>) returns {name, data}
+//   POST /api/login  {name, pass}   returns {token, name, data, dev}
+//   GET  /api/me                    (Authorization: Bearer <token>) returns {name, data, dev}
 //   PUT  /api/data   {data}         (Authorization) saves the player's data: unlocked cards and decks
 //   POST /api/logout                (Authorization) ends this sign-in
 // No email: a name and a password. Passwords are stored only as salted PBKDF2 hashes.
 const MAX_DATA = 96 * 1024;
 const TOKEN_DAYS = 120;
 const NAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
+// The developer account: every card and ruler unlocked (the game fills them in when it sees dev: true).
+// The server creates it the first time accounts are used. Only a salted hash of its password is kept here;
+// to change the password, put a new salt and hash here (PBKDF2-SHA256, 100000 rounds, 32 bytes, as below).
+const DEV = { name: 'Tower-Dev', salt: 'f487217229e22c8179a40a999b09168b', hash: '81299c6007d3edb2c23b6fee54f388eb18e124fb33f9316de1b992ed28da2a8b' };
 
 export class Accounts {
-  constructor(state) { this.state = state; this.fails = new Map(); }
+  constructor(state) { this.state = state; this.fails = new Map(); this.seeded = false; }
+
+  async seedDev() {
+    const key = 'u:' + DEV.name.toLowerCase(), rec = await this.state.storage.get(key);
+    if (!rec) await this.state.storage.put(key, { name: DEV.name, salt: DEV.salt, hash: DEV.hash, data: null, dev: true, created: Date.now() });
+    else if (rec.dev && (rec.salt !== DEV.salt || rec.hash !== DEV.hash)) await this.state.storage.put(key, { ...rec, salt: DEV.salt, hash: DEV.hash });
+    this.seeded = true;
+  }
 
   async fetch(request) {
+    if (!this.seeded) await this.seedDev();
     const url = new URL(request.url), path = url.pathname.replace(/^\/api\//, ''), m = request.method;
     try {
       if (m === 'POST' && path === 'signup') return await this.signup(await body(request));
       if (m === 'POST' && path === 'login') return await this.login(await body(request));
       const who = await this.auth(request);
       if (!who) return json({ error: 'Please sign in again.' }, 401);
-      if (m === 'GET' && path === 'me') return json({ name: who.rec.name, data: who.rec.data || null });
+      if (m === 'GET' && path === 'me') return json({ name: who.rec.name, data: who.rec.data || null, dev: !!who.rec.dev });
       if (m === 'PUT' && path === 'data') {
         const b = await body(request);
         if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return json({ error: 'Bad data.' }, 400);
@@ -168,7 +180,7 @@ export class Accounts {
       return json({ error: 'Wrong name or password.' }, 401);
     }
     this.fails.delete(key);
-    return json({ token: await this.issue(key), name: rec.name, data: rec.data || null });
+    return json({ token: await this.issue(key), name: rec.name, data: rec.data || null, dev: !!rec.dev });
   }
 
   async issue(key) {
