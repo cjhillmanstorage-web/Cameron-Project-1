@@ -197,6 +197,11 @@ function bannerTex(f) {
 
 // ---------- card faces ----------
 const CTW = 104, CTH = 140;
+// Enemy cards and their spaces are wedges: the edge toward the centre is this much as wide as the outer edge.
+const WEDGE = 0.6;
+// how far in an enemy card's side edges come at height y (0 = top, toward the centre)
+const wcut = y => (1 - WEDGE) * CTW / 2 * (1 - y / CTH);
+function trap(x, inset) { x.beginPath(); x.moveTo(inset + wcut(inset), inset); x.lineTo(CTW - inset - wcut(inset), inset); x.lineTo(CTW - inset - wcut(CTH - inset), CTH - inset); x.lineTo(inset + wcut(CTH - inset), CTH - inset); x.closePath(); }
 const FACE = { D: '#c34a3c', A: '#7c68e0', I: '#cf9632', L: '#36a982', W: '#7fae3f' };
 function metalBorder(x, w, h, col) {
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, w, h);
@@ -228,7 +233,16 @@ function statGem(x, kind, cx, cy, val, col) {
 const STI = { stun: '#f1d04a', shield: '#69b8ff', emp: '#ff9a4a', weak: '#9b8cff', exp: '#ff5a5a' };
 function drawFace(x, o) {
   const d = CARDS()[o.id] || {}, en = o.side === 'e', col = en ? '#7a2a22' : o.fc || FACE[d.fac] || '#a88848';
+  if (en && WEDGE < 1) {
+    // a wedge: the side edges lean in toward the top, and everything on the face stays inside them
+    trap(x, 0); x.fillStyle = '#0b0806'; x.fill(); trap(x, 1); x.fillStyle = shade(col, -.18); x.fill(); trap(x, 2); x.fillStyle = col; x.fill();
+    x.save(); trap(x, 2.5); x.clip(); x.fillStyle = shade(col, .14); x.fillRect(0, 2, CTW, 1); x.restore();
+    x.save(); trap(x, 3); x.clip(); drawFaceIn(x, o, d, en, col); x.restore(); return;
+  }
   metalBorder(x, CTW, CTH, col);
+  drawFaceIn(x, o, d, en, col);
+}
+function drawFaceIn(x, o, d, en, col) {
   if (o.back) {
     x.fillStyle = '#1a1210'; x.fillRect(4, 4, CTW - 8, CTH - 8);
     x.fillStyle = '#2b1d16'; for (let y = 6; y < CTH - 6; y += 6) for (let i = 6 + (y % 12 ? 3 : 0); i < CTW - 6; i += 6) x.fillRect(i, y, 2, 2);
@@ -532,9 +546,14 @@ function tableTexture(G, pc, pi) {
   // brass rings
   for (const rr of [L.Rin + .04, rimIn - .02, L.Rout - .06]) { x.strokeStyle = '#b8893c'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cx, rr * k, 0, PI2); x.stroke(); x.strokeStyle = '#5a3c14'; x.lineWidth = 1; x.beginPath(); x.arc(cx, cx, rr * k + 2, 0, PI2); x.stroke(); }
   // lane dividers, slots and numbers
-  const slot = (rr, a, w, h, fill) => {
+  const slot = (rr, a, w, h, fill, t = 1) => {
     x.save(); x.translate(...P(rr, a)); x.rotate(-a);
     const W2 = w * k, H2 = h * k;
+    if (t < 1) { // a wedge-shaped space: narrow toward the centre (up the canvas here is toward the rim)
+      const tz = (iw, ih) => { x.beginPath(); x.moveTo(-iw / 2, ih / 2); x.lineTo(iw / 2, ih / 2); x.lineTo(iw * t / 2, -ih / 2); x.lineTo(-iw * t / 2, -ih / 2); x.closePath(); };
+      tz(W2, H2); x.fillStyle = 'rgba(0,0,0,.45)'; x.fill(); tz(W2 - 6, H2 - 6); x.fillStyle = fill; x.fill(); tz(W2 - 2, H2 - 2); x.strokeStyle = 'rgba(255,210,140,.22)'; x.lineWidth = 2; x.stroke();
+      x.fillStyle = 'rgba(255,220,160,.14)'; x.fillRect(-W2 / 2 + 3, H2 / 2 - 5, W2 - 6, 2); x.restore(); return;
+    }
     x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(-W2 / 2, -H2 / 2, W2, H2);
     x.fillStyle = fill; x.fillRect(-W2 / 2 + 3, -H2 / 2 + 3, W2 - 6, H2 - 6);
     x.strokeStyle = 'rgba(255,210,140,.22)'; x.lineWidth = 2; x.strokeRect(-W2 / 2 + 1, -H2 / 2 + 1, W2 - 2, H2 - 2);
@@ -583,7 +602,7 @@ function tableTexture(G, pc, pi) {
   for (let l = 0; l < L.N; l++) {
     const a = L.th(l);
     slot(L.Ra, a, L.aw + .1, L.ah + .1, 'rgba(40,24,14,.55)');
-    slot(L.Re, a, L.ew + .1, L.eh + .1, 'rgba(30,10,8,.6)');
+    slot(L.Re, a, L.ew + .1, L.eh + .1, 'rgba(30,10,8,.6)', WEDGE);
     if (L.wrap || l < L.N - 1) { // divider: a groove with a brass stud at each end
       const b = a + L.D / 2; x.strokeStyle = 'rgba(14,8,4,.8)'; x.lineWidth = 3; x.beginPath(); x.moveTo(...P(L.Re - L.eh / 2, b)); x.lineTo(...P(rimIn - .05, b)); x.stroke();
       for (const rr of [L.Re - L.eh / 2, (L.Re + L.Ra) / 2, rimIn - .05]) { const [u, v] = P(rr, b); x.fillStyle = '#d8b060'; x.fillRect(u - 3, v - 3, 6, 6); x.fillStyle = '#6a4818'; x.fillRect(u - 1, v + 1, 4, 2); }
@@ -623,7 +642,7 @@ function buildBoard(G, pc, pi) {
   st.hl = [];
   for (const side of ['e', 'a']) for (let l = 0; l < L.N; l++) {
     const p = lanePos(side, l), w = (side === 'a' ? L.aw : L.ew) * 1.22, h = (side === 'a' ? L.ah : L.eh) * 1.18;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: st.tex.frame, color: '#fff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const m = new THREE.Mesh(side === 'e' ? wedgePlane(w, h, L.ew, L.eh, WEDGE) : new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: st.tex.frame, color: '#fff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, p.a, 0); m.position.set(p.x, .015, p.z); m.renderOrder = 2; grp.add(m);
     st.hl.push({ side, l, m, cur: 0, col: new THREE.Color('#fff') });
   }
@@ -685,16 +704,30 @@ function buildFoe(id) {
 
 // ---------- cards on the table ----------
 const geoCache = {};
-function cardGeo(w, h) { const k = w.toFixed(3) + 'x' + h.toFixed(3); if (!geoCache[k]) { const g = new THREE.PlaneGeometry(w, h); g.rotateX(-Math.PI / 2); const b = new THREE.BoxGeometry(w, .05, h); b.translate(0, -.026, 0); geoCache[k] = [g, b]; } return geoCache[k]; }
+// A flat w×h plane whose sides lean in like those of a wedge card cw×ch (t: its narrow edge over its wide one),
+// stretched rather than cut, so a glowing frame drawn on it follows the wedge. The narrow end is at +y.
+function wedgePlane(w, h, cw, ch, t) {
+  const g = new THREE.PlaneGeometry(w, h, 1, 8), ps = g.attributes.position;
+  for (let i = 0; i < ps.count; i++) { const y = ps.getY(i), half = cw / 2 * (1 - (1 - t) * (y / ch + .5)) + (w - cw) / 2; ps.setX(i, Math.sign(ps.getX(i)) * half); }
+  return g;
+}
+function cardGeo(w, h, t = 1) { const k = w.toFixed(3) + 'x' + h.toFixed(3) + 'x' + t; if (!geoCache[k] && t < 1) {
+  const sh = new THREE.Shape([new THREE.Vector2(-w / 2, -h / 2), new THREE.Vector2(w / 2, -h / 2), new THREE.Vector2(w * t / 2, h / 2), new THREE.Vector2(-w * t / 2, h / 2)]);
+  const g = new THREE.ShapeGeometry(sh), uv = g.attributes.uv, ps = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / w + .5, ps.getY(i) / h + .5);
+  g.rotateX(-Math.PI / 2);
+  const b = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: false }); b.rotateX(-Math.PI / 2); b.translate(0, -.051, 0);
+  geoCache[k] = [g, b];
+} if (!geoCache[k]) { const g = new THREE.PlaneGeometry(w, h); g.rotateX(-Math.PI / 2); const b = new THREE.BoxGeometry(w, .05, h); b.translate(0, -.026, 0); geoCache[k] = [g, b]; } return geoCache[k]; }
 const edgeM = new THREE.MeshLambertMaterial({ color: '#1a120c' });
 class CardView {
   constructor(side, w, h) {
     this.g = new THREE.Group(); this.side = side;
-    const [gt, gb] = cardGeo(w, h);
+    const [gt, gb] = cardGeo(w, h, side === 'e' ? WEDGE : 1);
     this.mat = new THREE.MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: .5, transparent: true });
     this.top = new THREE.Mesh(gt, this.mat); this.top.position.y = .052; this.top.castShadow = true;
     this.body = new THREE.Mesh(gb, edgeM); this.body.position.y = .05; this.body.castShadow = true;
-    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, h * 1.38), new THREE.MeshBasicMaterial({ map: st.tex.frame, color: '#fff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.glow = new THREE.Mesh(side === 'e' ? wedgePlane(w * 1.5, h * 1.38, w, h, WEDGE) : new THREE.PlaneGeometry(w * 1.5, h * 1.38), new THREE.MeshBasicMaterial({ map: st.tex.frame, color: '#fff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.glow.rotation.x = -Math.PI / 2; this.glow.position.y = .02; this.glow.renderOrder = 3;
     this.g.add(this.body, this.top, this.glow); crisp(this.top); crisp(this.body);
     this.cur = null; this.tgt = null; this.lift = 0; this.liftT = 0; this.anims = []; this.key = ''; this.flash = 0; this.flashCol = new THREE.Color('#ff4030'); this.glowCol = new THREE.Color('#fff'); this.glowA = 0; this.glowT = 0;
@@ -834,25 +867,36 @@ W.arrows = function (list) {
 };
 
 // ---------- the invisible boxes over the spaces ----------
-const vA = new THREE.Vector3();
+const vA = new THREE.Vector3(), vB = new THREE.Vector3(), ray = new THREE.Raycaster();
+// Is this point on the table hidden from the camera, behind the foe and its stand?
+function hidden(p) {
+  if (!st.foe) return false;
+  const d = camera.position.distanceTo(p); ray.set(camera.position, vA.clone().copy(p).sub(camera.position).normalize()); ray.far = d - .05;
+  if (!st.foeMeshes || st.foeMeshes.g !== st.foe.g) { const m = []; st.foe.g.traverse(o => { if (o.isMesh && o.visible) m.push(o); }); st.foeMeshes = { g: st.foe.g, m }; }
+  return ray.intersectObjects(st.foeMeshes.m, false).length > 0;
+}
 function positionSpaces() {
   const B = st.B; if (!B || !st.layout || st.mode !== 'battle') return;
   const L = st.layout, rot = st.ring.rotation.y, Wd = innerWidth, Ht = innerHeight;
-  camera.updateMatrixWorld();
+  camera.updateMatrixWorld(); st.ring.updateMatrixWorld();
   for (const k in B.sp) {
     const sp = B.sp[k]; if (!sp.el.isConnected) continue;
     const side = sp.side, l = sp.lane, w = (side === 'a' ? L.aw : L.ew) * .96, h = (side === 'a' ? L.ah : L.eh) * .96, r = side === 'a' ? L.Ra : L.Re, a = L.th(l) + rot;
     const lift = (st.units.get(sp.uid) || {}).liftNow || 0;
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const lx = u * w / 2, lz = v * h / 2;
-      vA.set(Math.sin(a) * r + Math.cos(a) * lx + Math.sin(a) * lz, .06 + lift, Math.cos(a) * r - Math.sin(a) * lx + Math.cos(a) * lz).project(camera);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, behind = false, seen = false;
+    // the corners and the middle: a space takes the pointer while any of them can be seen
+    for (const [u, v] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const lx = u * w / 2 * .9, lz = v * h / 2 * .9;
+      vB.set(Math.sin(a) * r + Math.cos(a) * lx + Math.sin(a) * lz, .06 + lift, Math.cos(a) * r - Math.sin(a) * lx + Math.cos(a) * lz);
+      vA.copy(vB).project(camera); if (vA.z > 1 || vA.z < -1) behind = true;
       const sx = (vA.x + 1) / 2 * Wd, sy = (1 - vA.y) / 2 * Ht; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      if (!seen && sx > 0 && sx < Wd && sy > 0 && sy < Ht && !hidden(vB)) seen = true;
     }
-    // only the near half of the ring takes the pointer: the far side is seen from behind
-    const facing = Math.cos(a) > 0.2;
-    const s = sp.el.style, key = [x0, y0, x1, y1].map(Math.round).join(',') + (facing ? '' : 'h');
-    if (sp.pk !== key) { sp.pk = key; s.left = Math.round(x0) + 'px'; s.top = Math.round(y0) + 'px'; s.width = Math.round(x1 - x0) + 'px'; s.height = Math.round(y1 - y0) + 'px'; sp.el.classList.toggle('far', !facing); }
+    const facing = seen && !behind;
+    // where spaces overlap on the screen, the nearer one is on top
+    const dist = Math.hypot(Math.sin(a) * r - camera.position.x, Math.cos(a) * r - camera.position.z), zi = Math.max(2, Math.round(400 - dist * 10));
+    const s = sp.el.style, key = [x0, y0, x1, y1].map(Math.round).join(',') + (facing ? '' : 'h') + zi;
+    if (sp.pk !== key) { sp.pk = key; s.left = Math.round(x0) + 'px'; s.top = Math.round(y0) + 'px'; s.width = Math.round(x1 - x0) + 'px'; s.height = Math.round(y1 - y0) + 'px'; s.zIndex = zi; sp.el.classList.toggle('far', !facing); }
   }
 }
 
@@ -876,6 +920,11 @@ W.focus = (lanes, snap) => {
   const mid = L.th(lanes[0]) + ((lanes.length - 1) / 2) * (L.wrap ? L.D : L.D);
   const t = L.wrap ? -mid : 0; st.vel = 0;
   if (snap) { st.rot = t; st.target = null; } else st.target = st.rot + angDiff(st.rot, t);
+};
+// Turn the ring until this lane is straight ahead.
+W.face = l => {
+  if (!W.ok || !st.layout || st.mode !== 'battle') return; const L = st.layout; st.vel = 0;
+  const t = clampRot(-L.th(l)); st.target = L.wrap ? st.rot + angDiff(st.rot, t) : t;
 };
 function clampRot(r) { const L = st.layout; if (!L || L.wrap) return r; const lim = Math.max(0, (L.N - 1) / 2 * L.D - .3); return clamp(r, -lim, lim); }
 

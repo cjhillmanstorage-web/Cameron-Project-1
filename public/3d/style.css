@@ -139,6 +139,10 @@ body.w3::before,body.w3::after{display:none}
 .w3 .card.r-R,.w3 .card.r-X{box-shadow:0 6px 0 rgba(0,0,0,.4)}
 .w3 .card.big{width:auto}
 .w3 .card.big .art{height:150px}
+/* Every card shown on hover is the same size, an enemy's too; long rules get smaller text instead of a taller card. */
+.w3 #tip .card.big{width:278px;height:330px;min-height:0;margin-left:auto;margin-right:auto}
+.w3 #tip .card.big .art{height:130px}
+.w3 #tip .card.big .tx{min-height:0;overflow:hidden}
 .w3 .card.en .ct{background:#2a0e0a}
 .w3 .spd{border-radius:0;font-family:var(--tiny);font-size:9px;font-weight:400}
 .w3 .dragghost .card{box-shadow:0 0 30px rgba(255,217,138,.5)}
@@ -390,6 +394,9 @@ body.w3::before,body.w3::after{display:none}
 .w3 .card .redrawmk{top:8px!important;right:8px!important;left:auto!important;bottom:auto!important;transform:none!important;z-index:6}
 /* the card under the pointer in your hand is drawn over its neighbours */
 .w3 .pp .hand.fan .card:hover,.w3 .pp .hand.fan .card:focus-visible{z-index:200!important}
+/* A hand card keeps its size when lifted; its rules shrink to fit rather than the card growing. */
+.w3 .pp .hand.fan .card:hover,.w3 .pp .hand.fan .card:focus-visible,.w3 .pp .hand.fan .card.sel{height:var(--chh)}
+.w3 .pp .hand.fan .card:hover .tx,.w3 .pp .hand.fan .card:focus-visible .tx,.w3 .pp .hand.fan .card.sel .tx{overflow:hidden;zoom:var(--fz,1)}
 .w3 .pp .hand.fan .card.sel{z-index:150}
 /* pings */
 .w3 .pinghint{font:11px var(--tiny);color:var(--ink2)}

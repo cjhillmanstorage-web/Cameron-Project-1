@@ -1512,7 +1512,7 @@
     if (cw + ov < 24) { scroll = true; ov = 6; }
     h.classList.toggle('scroll', scroll);
     if (scroll) h.style.setProperty('--hang', '0px');
-    for (const c of cs) { const t = c.querySelector('.tx'); if (t) c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
+    for (const c of cs) { const t = c.querySelector('.tx'); if (!t) continue; c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); c.style.setProperty('--fz', fitText(t)); }
     h.style.setProperty('--ov', Math.floor(ov) + 'px');
   }
   // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
@@ -1682,7 +1682,7 @@
       case 'advgo': { const s = UI.sel; if (!s || s.k !== 'card' || G.phase !== 'main') return; const tt = rawTargets().find(x => x.adv && x.k === 'none'); if (!tt) return; doCmd({ k: 'play', pi: s.pi, uid: s.uid, t: tt }); UI.sel = null; break; }
       case 'itgt': { const s = UI.sel; if (!s || G.phase !== 'main') return; const tt = selTargets().find(x => x.k === 'intent' && x.idx === +t.dataset.i); if (!tt) return;
         if (s.k === 'card') doCmd({ k: 'play', pi: s.pi, uid: s.uid, t: tt }); else if (s.k === 'abil') doCmd({ k: 'abil', pi: s.pi, uid: s.uid, t: tt }); UI.sel = null; break; }
-      case 'sp': { boardClick(t.dataset.side, +t.dataset.lane, e.target.closest('[data-uid]') ? e.target.closest('[data-uid]').dataset.uid : null); return; }
+      case 'sp': { boardClick(t.dataset.side, +t.dataset.lane, e.target.closest('[data-uid]') ? e.target.closest('[data-uid]').dataset.uid : null); if (W3 && W3.face && !e.button) W3.face(+t.dataset.lane); return; }
       case 'mull': { if (!mySeat(UI.pi)) return; const u = t.dataset.uid, arr = UI.mull[UI.pi] = UI.mull[UI.pi] || []; const i = arr.indexOf(u); if (i >= 0) arr.splice(i, 1); else arr.push(u); break; }
       case 'mullgo': { doCmd({ k: 'mull', pi: UI.pi, uids: UI.mull[UI.pi] || [] }); if (!isClient() && S.G.phase !== 'mull') { UI.pi = firstMine(S.G); UI.focusLanes = true; } break; }
       case 'next': doCmd({ k: 'next' }); return;
@@ -1722,6 +1722,12 @@
     render();
   }
   // ---------- hover cards ----------
+  // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
+  function fitText(t) {
+    if (t.scrollHeight <= t.clientHeight + 1) return 1;
+    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
+    t.style.zoom = ''; return z;
+  }
   const tip = { key: null, el: null, t: 0, touch: 0 };
   function placeTip(el) {
     const t = $('#tip'); if (!t || t.hidden) return;
@@ -1737,7 +1743,7 @@
     if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
     tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
     tip.key = el.dataset.h;
-    const t = $('#tip'); t.innerHTML = h; t.hidden = false; placeTip(el);
+    const t = $('#tip'); t.innerHTML = h; t.hidden = false; for (const tx of t.querySelectorAll('.card.big .tx')) tx.style.zoom = fitText(tx); placeTip(el);
   }
   function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
   // Hold Alt to see the card under the pointer at a large size.
