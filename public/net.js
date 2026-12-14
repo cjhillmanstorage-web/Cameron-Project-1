@@ -249,6 +249,8 @@ const NET = (() => {
       req(cmd) {
         if (!ep || dead) return false;
         rq.push([++rqN, ep, cmd]); if (rq.length > 6) rq.shift();
+        // Presence is small (4 KiB in all on claude.ai): keep only as many recent requests as fit.
+        while (rq.length > 1 && size(JSON.stringify(rq)) > 2400) rq.shift();
         T.presence({ rq }).catch(quiet);
         return true;
       },

@@ -99,6 +99,10 @@
   function rid8() { return Math.random().toString(36).slice(2, 10); }
   const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'up' };
   try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; } } catch (e) { /* storage unavailable */ }
+  // The stand-alone edition (window.DT_LOCAL, as published outside the game server) has no accounts:
+  // your collection and decks stay in this browser, and there are no testing tools.
+  const LOCAL = !!window.DT_LOCAL;
+  if (LOCAL) { ACC.token = 'local'; ACC.name = ''; }
   const profKey = () => (ACC.token ? PROF_KEY + ':' + ACC.name.toLowerCase() : PROF_KEY);
   let PROF = !ACC.token ? blankProf() : (() => { try { return cleanProf(JSON.parse(localStorage.getItem(profKey()) || 'null')); } catch (e) { return blankProf(); } })();
   const ownsCard = id => { const d = D(id); if (!d || d.token || !d.fac) return 0; return d.rar === 'C' ? 3 : PROF.coll[id] || 0; };
@@ -114,16 +118,18 @@
       if (!mySeat(i)) continue;
       const wid = PROF.rulers[k++ % PROF.rulers.length], p = st.players[i], want = RULERS.find(r => r.id === wid);
       if (ownsRuler(p.ruler)) continue;
-      if (isClient()) { if (i < st.n && Date.now() - fixSent > 3000) { fixSent = Date.now(); doCmd({ k: 'sfac', i, v: want.fac, r: want.id, coll: ownedColl() }); } }
+      if (isClient()) { if (i < st.n && Date.now() - fixSent > 3000) { fixSent = Date.now(); doCmd({ k: 'sfac', i, v: want.fac, r: want.id, coll: sentColl() }); } }
       else { p.faction = want.fac; p.ruler = want.id; p.deck = null; p.deckId = ''; p.deckName = ''; }
     }
   }
   function ensureStart() { if (!ACC.token || PROF.rulers.length) return false; PROF.rulers = startRulers(); saveProf(); return true; }
   const ownedColl = () => { const o = {}; for (const d of PLAYER_CARDS) { const n = ownsCard(d.id); if (n) o[d.id] = n; } return o; };
+  // What a follower sends the host: its uncommons and rares only, since everyone owns every common.
+  const sentColl = () => { const o = {}; for (const [k, n] of Object.entries(ownedColl())) if (D(k).rar !== 'C') o[k] = n; return o; };
   let profT = 0;
   function saveProf() {
     try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ }
-    if (!ACC.token) return;
+    if (!ACC.token || LOCAL) return;
     clearTimeout(profT);
     profT = setTimeout(() => api('PUT', 'data', { data: PROF }).catch(() => { ACC.err = 'Could not save to your account. It will try again on your next change.'; }), 600);
   }
@@ -156,7 +162,7 @@
     setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; toast('Signed out.'); render();
   }
   // On load, refresh the account's collection from the server.
-  if (ACC.token) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
+  if (ACC.token && !LOCAL) api('GET', 'me').then(j => { PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
     .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
   // Signed out, the whole app is this page: you need an account to play.
   function gateView() {
@@ -462,7 +468,7 @@
       ${online() ? '' : tablesBanner()}<section class="hero">
         <div class="hcopy"><h1>The Dragon Tower</h1>
         <p>A co-op lane battler for one to four players. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
-        <p class="muted">Playtest build: names, numbers and art can still change.</p></div>
+        ${LOCAL ? '<p class="muted">Your collection and decks are kept in this browser.</p>' : '<p class="muted">Playtest build: names, numbers and art can still change.</p>'}</div>
         <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
       </section>
       ${online() ? seatsPanel() : lobbyHTML()}
@@ -483,14 +489,14 @@
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
-    const acct = ACC.token ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
+    const acct = ACC.token && !LOCAL ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
     const pix = W3 ? `<label class="sel small">Picture <select id="pixf" title="How the table is drawn">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
-    const flat = '<a class="b quiet" href="/" title="The original flat table">Flat table</a>';
+    const flat = LOCAL ? '' : '<a class="b quiet" href="/" title="The original flat table">Flat table</a>';
     if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${pix}${flat}${acct}${btn('help', 'Rules and help')}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
-      ${pix}${S.screen === 'battle' && !isClient() ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${btn('help', 'Help')}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
+      ${pix}${S.screen === 'battle' && !isClient() && !LOCAL ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${btn('help', 'Help')}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
   }
   // The online strip: the table, its seats, and how to invite people.
   function onlineBar() {
@@ -1032,7 +1038,7 @@
     const nOwned = Object.keys(PROF.coll).length, nAll = PLAYER_CARDS.filter(d => d.fac && (d.rar === 'U' || d.rar === 'R')).length;
     return `<main class="eventpage decks"><section class="hero ev"><h1>Deckbuilder</h1>
       <p>Build decks from the cards you've unlocked, then pick one for a player before you start a run.</p>
-      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${PROF.rulers.length} of ${RULERS.length} rulers. Saved to ${esc(ACC.name)}'s account.</p></section>
+      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${PROF.rulers.length} of ${RULERS.length} rulers. ${LOCAL ? 'Kept in this browser.' : `Saved to ${esc(ACC.name)}'s account.`}</p></section>
       <section class="cfg"><div class="row"><h2>New deck</h2><div class="seg" role="group" aria-label="Faction">${FACS.map(f => `<button type="button" class="${DB.newFac === f ? 'on' : ''}" data-a="dbnewfac" data-v="${f}" ${ownedIn(f).length ? '' : 'disabled title="Locked: you have no ruler from this faction yet. Rulers are found in packs."'}>${esc(FACTIONS[f].name)}${ownedIn(f).length ? '' : ' 🔒'}</button>`).join('')}</div>${btn('dbnew', 'Build a deck', ownedIn(DB.newFac).length ? '' : 'disabled', 'primary')}</div>
         <h2>Your decks</h2><div class="dbitems">${list || '<p class="muted">No decks yet.</p>'}</div>
         <div class="row">${btn('dbback', 'Back to the main menu', '', 'big')}</div></section></main>`;
@@ -1137,7 +1143,7 @@
     }).join('');
     return `<main class="eventpage packpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'The tower is climbed' : 'The climb ends here'}</h1>
       <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: on the left, cards from a random other faction; on the right, cards from their own. Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
-      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Every card here is added to ${ACC.token ? `your account's collection (${esc(ACC.name)})` : 'your collection on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device'}.</p></section>
+      <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Every card here is added to ${LOCAL ? 'your collection in this browser' : ACC.token ? `your account's collection (${esc(ACC.name)})` : 'your collection on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device'}.</p></section>
       <section class="cfg"><div class="psets">${ps}</div><div class="row">${isClient() ? btn('n-leave', 'Leave table', '', 'primary big') + '<span class="muted">Or stay: the host can start another game at this table.</span>' : btn('quit', isHost() ? 'Back to the table' : 'Back to the menu', '', 'primary big')}</div></section></main>`;
   }
   // ---------- climbing the tower between encounters ----------
@@ -1563,8 +1569,8 @@
       case 'spinr': if (W3) W3.turn(1); return;
       case 'spinhome': if (W3 && S.G) W3.focus(E.lanesOf(S.G, UI.pi)); return;
       case 'sn': doCmd({ k: 'sn', v: +t.dataset.v }); break;
-      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, r: (ownedIn(t.dataset.v)[0] || {}).id, coll: isClient() ? ownedColl() : undefined }); break;
-      case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? ownedColl() : undefined }); break;
+      case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, r: (ownedIn(t.dataset.v)[0] || {}).id, coll: isClient() ? sentColl() : undefined }); break;
+      case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? sentColl() : undefined }); break;
       case 'godecks': openDecks(); break;
       case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
       case 'start': if (isClient()) return; newRun(); return;
@@ -1591,7 +1597,7 @@
       case 'closepile-bg': if (e.target === t) UI.pile = null; else return; break;
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
       case 'quit': UI.pile = null; if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
-      case 'tools': if (isClient()) return; UI.tools = !UI.tools; break;
+      case 'tools': if (isClient() || LOCAL) return; UI.tools = !UI.tools; break;
       case 'stab': UI.stab = t.dataset.v; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
       case 'hand': {
@@ -1649,7 +1655,7 @@
     if (t.id === 'enc') doCmd({ k: 'senc', v: t.value });
     if (t.dataset && t.dataset.a === 'sdeck') {
       const d = PROF.decks.find(x => x.id === t.value);
-      doCmd({ k: 'sdeck', i: +t.dataset.i, id: d ? d.id : '', name: d ? d.name : '', cards: d ? d.cards.slice() : null, ruler: d ? d.ruler : null, coll: isClient() ? ownedColl() : undefined });
+      doCmd({ k: 'sdeck', i: +t.dataset.i, id: d ? d.id : '', name: d ? d.name : '', cards: d ? d.cards.slice() : null, ruler: d ? d.ruler : null, coll: isClient() ? sentColl() : undefined });
     }
     render();
   }
@@ -1884,6 +1890,7 @@
   function takeColl(p, c, from) {
     if (from == null || !c.coll || typeof c.coll !== 'object') return;
     const o = {}; for (const [k, n] of Object.entries(c.coll)) { const d = D(k); if (d && !d.token && d.fac && LIMS[d.rar] && Number.isInteger(n) && n > 0) o[k] = Math.min(n, LIMS[d.rar]); }
+    for (const d of PLAYER_CARDS) if (d.fac && d.rar === 'C') o[d.id] = 3;
     p.coll = o;
   }
   // May this command act for seat pi? from is null for this page, or the follower's peer.
@@ -2070,7 +2077,7 @@
     return stop || 'Playing';
   }
   // Invite links open the artifact's own page with the table (and seat) in its hash.
-  const inviteURL = i => `${location.origin}${location.pathname}#table-${ON.code}${i >= 0 ? '-p' + (i + 1) : ''}`;
+  const inviteURL = i => `${window.DT_SHARE_URL || location.origin + location.pathname}#table-${ON.code}${i >= 0 ? '-p' + (i + 1) : ''}`;
   let toastT = 0;
   function toast(html, keep) {
     const el = document.getElementById('toast'); if (!el) return;
@@ -2225,7 +2232,7 @@
   // A strip at the top of the start screen, so open tables are seen before anything else.
   function tablesBanner() {
     if (ON.status === 'none' && /^#table-[a-z0-9]{6}/.test(location.hash || '')) return `<section class="tbanner" aria-label="Invite"><span class="otag">Invite</span>
-      <span>You were invited to a table, but the game server can't be reached right now.</span><span class="grow"></span>${btn('n-see', 'Why')}</section>`;
+      <span>You were invited to a table, but ${LOCAL ? 'online play isn\'t available in this view' : 'the game server can\'t be reached right now'}.</span><span class="grow"></span>${btn('n-see', 'Why')}</section>`;
     if (ON.status !== 'ready' || !ON.tables.length) return '';
     const list = tableList(), k = list.length, t = list[0], open = list.filter(x => x.open || x.room).length;
     const msg = k === 1 ? `<b>${esc(t.name)}'s table</b> is open · ${t.open ? seatsWord(t.open) : t.room ? 'room for more' : 'full'} · ${t.phase === 'setup' ? 'setting up' : 'playing'}`
@@ -2236,6 +2243,8 @@
   function lobbyHTML() {
     let body;
     if (ON.status === 'connecting') body = '<p class="muted">Connecting…</p>';
+    else if (ON.status !== 'ready' && LOCAL) body = `<p class="muted">Online play needs you signed in to claude.ai with access to this page, and isn't available in this view. You can still play solo or hot-seat below.</p>
+      <div class="row">${btn('n-retry', 'Try again', '')}</div>`;
     else if (ON.status !== 'ready') body = `<p class="bad">Couldn't reach the game server.</p>
       <p>Check your connection, then try again. You can still play hot-seat below.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
     else {
@@ -2277,6 +2286,7 @@
     if (data && data.S && data.S.screen) { S = data.S; if (S.G) { UI.pi = S.G.seats[0]; changed(); schedule(300); } }
     render();
   };
+  if (LOCAL) ensureStart();
   startApp({});
   window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
   startOnline();
