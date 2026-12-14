@@ -778,21 +778,8 @@
   function seatTabs(G) {
     return G.players.length > 1 ? `<div class="ptabs" role="tablist">${G.seats.map(pi => { const Q = G.players[pi]; return `<button type="button" role="tab" aria-selected="${pi === UI.pi}" class="ptab ${pi === UI.pi ? 'on' : ''}" data-a="ptab" data-i="${pi}" style="--pc:${pc(pi)}"><b>${esc(online() ? pLabel(pi) : Q.name + (isAI(pi) ? " · AI" : ""))}</b> ${Q.mana}/${Q.max} mana · ${Q.hand.length} cards${Q.passed ? ' · <em>Passed</em>' : ''}</button>`; }).join('')}</div>` : '';
   }
-  // One flame rising from the mana orb while this round's burn is unused. Its outline undulates (SMIL, so
-  // it runs everywhere); the start is offset by the clock so re-renders don't restart it mid-flicker.
-  const FLAME = [[46, 2, 26, 30, 34, 82, 68, 62], [54, 6, 30, 34, 40, 78, 66, 66], [50, 0, 22, 28, 38, 84, 72, 64], [42, 8, 28, 32, 34, 80, 64, 58]];
-  const flamePath = ([tx, ty, l1, l2, l3, r1, r2, r3]) => `M50,140C22,140 8,120 10,98C12,74 ${l1},62 ${l2},46C${l3},32 ${tx - 8},${ty + 16} ${tx},${ty}C${tx + 8},${ty + 18} ${r3},34 ${r2},50C${r1},64 90,76 90,98C92,120 78,140 50,140Z`;
-  function flameSvg() {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, dur = 1.8, ph = ((performance.now() / 1000) % dur).toFixed(2);
-    const vals = [...FLAME, FLAME[0]].map(flamePath).join(';');
-    const anim = still ? '' : `<animate attributeName="d" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1" values="${vals}"/>`;
-    const lay = (sc, g, op) => `<use href="#mflame" fill="url(#${g})" opacity="${op}" transform="translate(50 122) scale(${sc}) translate(-50 -122)"/>`;
-    return `<svg class="flames" viewBox="0 0 100 140" aria-hidden="true" style="--ph:-${(performance.now() / 1000 % 2.6).toFixed(2)}s"><defs>
-      <linearGradient id="mfo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a2a" stop-opacity=".2"/><stop offset=".3" stop-color="#ff6a14"/><stop offset="1" stop-color="#b8220a"/></linearGradient>
-      <linearGradient id="mfm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd24a" stop-opacity=".3"/><stop offset=".35" stop-color="#ffab2e"/><stop offset="1" stop-color="#f06a18"/></linearGradient>
-      <linearGradient id="mfi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe0" stop-opacity=".4"/><stop offset=".4" stop-color="#fff0a8"/><stop offset="1" stop-color="#ffc848"/></linearGradient>
-      <path id="mflame" d="${flamePath(FLAME[0])}">${anim}</path></defs>${lay(1, 'mfo', .92)}${lay(.76, 'mfm', .95)}${lay(.52, 'mfi', 1)}</svg>`;
-  }
+  // The mana pool's fire: tongues of flame and rising embers, kept inside the pool's rim by its round mask.
+  const POOLFIRE = '<span class="mp-fire" aria-hidden="true">' + '<i class="f"></i>'.repeat(6) + '<i class="e"></i>'.repeat(6) + '</span>';
   // Short animations that must survive the panel being redrawn: each remembers when its change happened,
   // and a redraw resumes it with a negative delay. A value seen for the first time does not animate.
   const FX = {};
@@ -808,7 +795,8 @@
     const pn = Math.max(P.max, P.mana, 1), pips = Array.from({ length: Math.max(P.max, P.mana) }, (_, k) => `<i class="${k < P.mana ? 'on' : ''}" style="--k:${k};--n:${pn}"></i>`).join('');
     const held = UI.sel && UI.sel.k === 'card' && UI.sel.pi === P.i ? UI.sel.uid : null;
     const canB = held && E.canBurn(G, P.i, held), bmsg = held ? (canB ? 'Drop here to burn: +1 max mana' : burnBlock(G, P, held)) : P.burnedRound ? 'Burned this round' : 'Burn ready';
-    const fire = main && me && !P.burnedRound && P.hand.length > 0;
+    // The pool burns while this round's burn is still unused; burning a card puts it out in a puff of smoke.
+    const fire = me && !P.burnedRound && P.hand.length > 0;
     const gk = (S.run ? S.run.stop : '') + ':' + G.enc + ':' + P.i;
     const burnFx = fxAge('burn:' + gk, !!P.burnedRound, 2600), burning = burnFx && P.burnedRound;
     const passFx = fxAge('pass:' + gk, !!P.passed, 800);
@@ -816,24 +804,27 @@
     const order = [...(sig ? [sig] : []), ...extra, ...handOrder(P)], n = order.length;
     // Fan: each card turns a little around a point below the hand, like cards held in a hand.
     const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0;
-    const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.2).toFixed(1)}px;--z:${i + 1}`); }).join('');
+    const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.3).toFixed(1)}px;--z:${i + 1}`); }).join('');
     const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack" aria-hidden="true"><i></i><i></i><i></i></span><b>${list.length}</b><span>${label}</span></button>`;
     const passTitle = G.players.length > 1 ? 'Pass (E): the Main Phase ends once everyone has passed' : 'Pass (E): end the Main Phase';
+    const rd = D(P.ruler), pool = fire ? 'lit' : 'dark';
+    // One row along the bottom: the ruler, then the hand between the mana pool and End turn, then the deck
+    // and graveyard. The hand's zone has a fixed width, so a bigger hand only overlaps more and nothing moves.
     return `<section class="pp" style="--pc:${pc(P.i)}">
-        <div class="pctrl">
-          <div class="pmana">
-          <div class="mana orb ${fire || burning ? 'fire' : ''} ${burning ? 'burnfx' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" ${burning ? `style="${burnFx}"` : ''} data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. While the flame burns you may still burn a card this round: drag it here for +1 maximum mana and 1 mana now.">
-            ${fire || burning ? flameSvg() : ''}${burning ? '<span class="smoke" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : 'Mana'}</span></div>
-          <span class="bst ${!held && !P.burnedRound ? 'good' : held && !canB ? 'bad' : ''}">${esc(bmsg)}</span>
+      <div class="pbar">
+        <div class="pruler">${pstat(G, P)}<span class="rport ${rd.cond && rd.cond(G, P.i) ? 'cond' : ''}" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(rd.name)}"><span class="rframe">${art(P.ruler, 'rpa')}<i class="gem t"></i><i class="gem l"></i><i class="gem r"></i></span><span class="rname"><b>${esc(rd.name)}</b>${rd.title ? `<small>${esc(rd.title)}</small>` : ''}</span></span></div>
+        <div class="hzone">
+          <div class="hwrap">${discoverHTML(G, P, me)}<div class="abar">${actionBar(G)}</div>
+            <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
           </div>
-          <span class="rport ${D(P.ruler).cond && D(P.ruler).cond(G, P.i) ? 'cond' : ''}" data-h="r:${P.i}" tabindex="0" aria-label="Ruler: ${esc(D(P.ruler).name)}">${art(P.ruler, 'rpa')}<b>${esc(D(P.ruler).name)}</b></span>
-          ${pstat(G, P)}
-          <div class="ppass">${G.players.length > 1 ? `<div class="pwho" aria-label="Who has passed">${G.players.map(Q => `<i class="${Q.passed ? 'done' : ''}" style="--pc:${pc(Q.i)}" title="${esc(Q.name)}: ${Q.passed ? 'has passed and is waiting' : 'still playing'}"><b>${esc(Q.name)}</b>${Q.passed ? 'Passed' : 'Playing'}</i>`).join('')}</div>` : ''}${btn('pass', `<span class="coin3d" aria-hidden="true"><span class="cf front"><span>End<br>turn</span><small>Pass · E</small></span><span class="cf back"><span>Passed</span><small>Withdraw</small></span></span><span class="coinshine" aria-hidden="true"></span><span class="sr">${P.passed ? 'Passed. Withdraw your pass' : 'End turn: pass'}</span>`, `${main && me ? '' : 'disabled'} title="${passTitle}" aria-pressed="${!!P.passed}"${passFx ? ` style="${passFx}"` : ''}`, 'passbtn ' + (P.passed ? 'on' : 'primary') + (passFx ? (P.passed ? ' flipon' : ' flipoff') : ''))}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>
+          <div class="pmana">
+            <div class="mana orb pool ${pool} ${burning ? 'burnfx' : ''} ${held ? (canB ? 'canburn' : 'noburn') : ''} ${P.burnedRound ? 'spent' : ''}" ${burning ? `style="${burnFx}"` : ''} data-a="manaburn" ${canB ? 'tabindex="0" role="button"' : ''} aria-label="Mana ${P.mana} of ${P.max}. ${esc(bmsg)}" title="Mana. While the pool burns you may still burn a card this round: drag it here for +1 maximum mana and 1 mana now.">
+              <span class="mp-rim" aria-hidden="true"></span><span class="mp-hole" aria-hidden="true">${fire || burning ? POOLFIRE : ''}<span class="mp-cold"></span></span>${burning ? '<span class="smoke" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : ''}<span class="ring" aria-hidden="true">${pips}</span><b>${P.mana}<small>/${P.max}</small></b><span class="ol">${held ? (canB ? 'Burn' : 'No burn') : P.burnedRound ? 'Burned' : 'Mana'}</span></div>
+          </div>
+          <div class="ppass">${btn('pass', `<span class="coin3d" aria-hidden="true"><span class="cf front"><span>End<br>turn</span><small>Pass · E</small></span><span class="cf back"><span>Passed</span><small>Withdraw</small></span></span><span class="coinshine" aria-hidden="true"></span><span class="sr">${P.passed ? 'Passed. Withdraw your pass' : 'End turn: pass'}</span>`, `${main && me ? '' : 'disabled'} title="${passTitle}" aria-pressed="${!!P.passed}"${passFx ? ` style="${passFx}"` : ''}`, 'passbtn ' + (P.passed ? 'on' : 'primary') + (passFx ? (P.passed ? ' flipon' : ' flipoff') : ''))}</div>
         </div>
-        <div class="hwrap">${discoverHTML(G, P, me)}<div class="abar">${actionBar(G)}</div>
-          <div class="hand fan" aria-label="${esc(P.name)}'s hand. Drag a card sideways, or press Alt and an arrow key, to reorder it. Number keys pick a card.">${cards || '<span class="muted">No cards in hand.</span>'}</div>
-        </div>
-        <div class="ppiles">${pile('deck', 'Deck', P.deck)}${pile('grave', 'Graveyard', P.grave)}</div>
+        <div class="ppiles"><div class="ptop">${G.players.length > 1 ? `<div class="pwho" aria-label="Who has passed">${G.players.map(Q => `<i class="${Q.passed ? 'done' : ''}" style="--pc:${pc(Q.i)}" title="${esc(Q.name)}: ${Q.passed ? 'has passed and is waiting' : 'still playing'}"><b>${esc(Q.name)}</b>${Q.passed ? 'Passed' : 'Playing'}</i>`).join('')}</div>` : ''}<div class="pmini">${btn('undo', 'Undo', `title="Undo (Ctrl+Z)" ${canUndo() && main ? '' : 'disabled'}`, 'quiet')}${btn('hsort', 'Sort', `title="Sort your hand by cost" ${me && P.hand.length > 1 ? '' : 'disabled'}`, 'quiet')}</div></div>${pile('deck', 'Deck', P.deck)}${pile('grave', 'Graveyard', P.grave)}</div>
+      </div>
     </section>`;
   }
   // Insight, the crown, Overload and Edicts: shown only when they matter.
@@ -875,10 +866,11 @@
   }
   function actionBar(G) {
     const s = UI.sel, P = G.players[UI.pi];
-    if (G.phase !== 'main') return `<span class="muted">${G.phase === 'mull' ? 'Mulligan first.' : 'Players can\'t act until the next Main Phase.'}</span>`;
+    // Nothing to say while idle: the bar only appears while something is picked up, dragged or chosen.
+    if (G.phase !== 'main') return G.phase === 'mull' ? '<span class="muted">Mulligan first.</span>' : '';
     if (!mySeat(UI.pi)) return `<span class="muted">You're looking at ${esc(pLabel(UI.pi))}'s hand. ${isAI(UI.pi) ? 'An AI teammate plays this seat.' : 'Only the person in that seat can act for it.'}</span>`;
     if (UI.drag) return `<span id="dragmsg">${esc(dragMsg(null))}</span>`;
-    if (!s) return P.passed ? '<b>You have passed.</b> <span class="muted">Withdraw to keep playing.</span>' : '<span class="muted">Drag a card onto the board to play it, or onto your mana to burn it. Drag a unit to move or attack.</span>';
+    if (!s) return '';
     if (s.k === 'card') {
       const d = D(G.c[s.uid].id), T = selTargets();
       const msg = T.length ? (T[0].k === 'none' ? 'Drop it on the board to play it.' : T[0].k === 'intent' ? 'Choose a highlighted enemy intent above the board.' : T[0].step ? (D(G.c[s.uid].id).shiftTo ? 'Choose the unit to Shift.' : 'Choose the first unit.') : T[0].full ? (T[0].k === 'dest' ? 'Now choose where to Shift it.' : 'Now choose the second unit.') : 'Drop it on a highlighted space.') : !isFinite(E.minCost(G, UI.pi, s.uid)) ? 'No legal target right now.' : 'Not enough mana to play it.';
@@ -1011,7 +1003,7 @@
       <div class="lifec">${G.players.length > 1 ? `<div class="lside">${seatTabs(G)}</div>` : ''}${lifeOrb(G, pv)}</div>
       <div class="centre">${intentsRail(G)}
         <div class="boardwrap ${anywhere ? 'tnone' : ''}"><div class="board">${lanesHTML(G, pv)}</div>
-          <div class="spin" role="group" aria-label="Turn the table">${btn('spinl', '<i class="ar l"></i>', 'title="Turn the table left (←)" aria-label="Turn left"', 'quiet')}${btn('spinhome', G.players.length > 1 ? 'Your lanes' : 'Centre', 'title="Turn back to your lanes (Home)"', 'quiet')}${btn('spinr', '<i class="ar r"></i>', 'title="Turn the table right (→)" aria-label="Turn right"', 'quiet')}<span class="spinhint">${G.wrap ? 'Drag the table to turn it' : 'Drag the table to look along it'}</span></div></div></div>
+          <div class="spin" role="group" aria-label="Turn the table">${btn('spinl', '<i class="ar l"></i>', 'title="Turn the table left (←)" aria-label="Turn left"', 'quiet')}${btn('spinhome', G.players.length > 1 ? 'Your lanes' : 'Centre', 'title="Turn back to your lanes (Home)"', 'quiet')}${btn('spinr', '<i class="ar r"></i>', 'title="Turn the table right (→)" aria-label="Turn right"', 'quiet')}</div></div></div>
       ${sidePanel(G)}
       ${playerPanel(G)}</main>
       ${G.phase === 'mull' ? mullView(G) : ''}${G.phase === 'won' || G.phase === 'lost' ? resultView(G) : ''}`;
@@ -1498,10 +1490,9 @@
     // Spaces now take their size from the table (the board fills its frame), never from what's on them,
     // so nothing a unit shows can move the board.
   }
-  // Fan the hand: cards overlap just enough to fit, and only scroll when they would get too thin to pick.
-  // The hand takes only the width its cards need, so the deck (left) and the mana and graveyard (right)
-  // sit right against it. Each side keeps room for the fan's tilt, a hovered card's growth and its
-  // neighbours stepping aside, so no card ever covers them.
+  // Fan the hand: cards overlap enough to fit, and only scroll when they would get too thin to pick.
+  // The hand's zone has a fixed width between the mana pool and End turn, so a bigger hand overlaps more
+  // and nothing around it moves. Each side keeps room for the fan's tilt and a hovered card's growth.
   function fitHand() {
     const h = $('.pp .hand.fan'); if (!h) return;
     const cs = h.querySelectorAll('.card'), n = cs.length; if (!n) return;
@@ -1516,7 +1507,8 @@
     const tilt = (cw / 2) * Math.cos(rE) + (0.4 * chh + hang + 140) * Math.sin(rE) - cw / 2;
     const A = Math.ceil(Math.max(0.06 * cw, Math.max(0, tilt) + 14) + 4);
     const W = h.clientWidth - 24 - 2 * A;
-    let ov = n > 1 ? Math.min(-14, (W - n * cw) / (n - 1)) : 0, scroll = false;
+    // Cards always overlap by at least 40% of a card, so a small hand stays together in the middle.
+    let ov = n > 1 ? Math.min(-Math.round(cw * 0.4), (W - n * cw) / (n - 1)) : 0, scroll = false;
     if (cw + ov < 24) { scroll = true; ov = 6; }
     h.classList.toggle('scroll', scroll);
     if (scroll) h.style.setProperty('--hang', '0px');

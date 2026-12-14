@@ -146,7 +146,7 @@ body.w3::before,body.w3::after{display:none}
 
 /* ---------- battle: panels float over the room, the middle is the table ---------- */
 .w3 .game.table{--lw:190px;--side:300px;grid-template-columns:190px minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(0,1fr) auto;
-  grid-template-areas:"tools tools tools" "hud hud hud" "life centre side" "piles dock ctrl";column-gap:12px;row-gap:4px;padding:6px 12px 0}
+  grid-template-areas:"tools tools tools" "hud hud hud" "life centre side" "dock dock dock";column-gap:12px;row-gap:4px;padding:6px 12px 0}
 .w3 .game.table::before{z-index:0}
 .w3 .game.table>*{position:relative;z-index:3}
 .w3 .game.table .centre{z-index:1;grid-area:centre}
@@ -205,45 +205,119 @@ body.w3::before,body.w3::after{display:none}
 .w3 .qn{border-radius:0;font-family:var(--pixel)}
 .w3 .log li{font-family:var(--read)}
 .w3 .log li.round{font-family:var(--pixel)}
-/* the tray: hand in the middle, the deck and graveyard to its left, mana, ruler and Pass to its right */
-.w3 .game.table .hwrap{border:0;background:none;box-shadow:none;border-radius:0;padding:0}
+/* the bottom bar: the ruler, then the hand between the mana pool and End turn, then the deck and graveyard.
+   Icons only; the hand's zone has a fixed width, so a bigger hand overlaps more and nothing else moves. */
+.w3 .pbar{--ctl:100px;--cw:196px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 580px);grid-area:dock;position:relative;z-index:4;display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:0 0 4px;min-width:0}
+.w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
+.w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
+/* bigger, flatter cards that read at a glance; the fan's curve and tilt stay inside the hand's box */
+.w3 .game.table .pbar .hand.fan{--chh:calc(var(--cw) * 1.13);height:calc(var(--chh) + 34px);padding:10px 12px 0;align-items:flex-start}
+.w3 .game.table .pbar .hand.fan .card{width:var(--cw)}
+.w3 .game.table .pbar .hand.fan .card .art{height:calc(var(--chh) * .4)}
+.w3 .game.table .pbar .hand.fan.scroll{height:auto}
 .w3 .game.table .hwrap::before{display:none}
-.w3 .game.table .hwrap .abar{border-radius:0;border:6px solid transparent;border-image:var(--px-inset) 4 fill / 6px stretch;background:none;box-shadow:none;font-family:var(--read);max-width:820px}
+/* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
+.w3 .game.table .pbar .abar{position:absolute;left:50%;bottom:calc(100% + 72px);transform:translateX(-50%);z-index:250;width:max-content;max-width:min(820px,96vw);margin:0;height:auto;min-height:44px;padding:2px 10px;overflow:visible;
+  border-radius:0;border:6px solid transparent;border-image:var(--px-inset) 4 fill / 6px stretch;background:none;box-shadow:0 8px 20px rgba(0,0,0,.6);font-family:var(--read)}
+.w3 .game.table .pbar .abar:empty{display:none}
 .w3 .abar #dragmsg,.w3 .abar>b{font-family:var(--pixel);font-weight:600}
-.w3 .pctrl{grid-area:ctrl;gap:14px;justify-content:flex-end;padding:0 0 10px}
-.w3 .ppiles{grid-area:piles;justify-content:flex-start;gap:10px}
-/* the mana pool: a glass orb in a brass ring, with a flame over it while a burn is still to be made this round */
-.w3 .pctrl .mana.orb{border-radius:50%;clip-path:none;overflow:visible;isolation:isolate;
-  background:radial-gradient(circle at 34% 28%,#eaf6ff 0 7%,#9cc8ff 9% 16%,#4f8fe6 24%,#2654b0 52%,#102660 78%,#081436);
-  box-shadow:0 0 0 3px #05040a,0 0 0 6px #c79a48,0 0 0 8px #5a3c14,0 0 0 10px #05040a,inset 0 -8px 16px rgba(0,0,20,.55),inset 0 6px 10px rgba(255,255,255,.12),0 8px 18px rgba(0,0,0,.55)}
-.w3 .mana.orb::before{display:block;content:"";position:absolute;inset:14% 22% 58% 26%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);pointer-events:none;z-index:1;clip-path:none;border:0;animation:none}
-.w3 .mana.orb::after{display:none}
-.w3 .mana.orb.fire{box-shadow:0 0 0 3px #05040a,0 0 0 6px #e0a44a,0 0 0 8px #6a3a10,0 0 0 10px #05040a,inset 0 -8px 16px rgba(0,0,20,.55),0 0 22px rgba(255,140,40,.55),0 8px 18px rgba(0,0,0,.55)}
-.w3 .mana.orb.spent:not(.burnfx){filter:saturate(.8)}
-.w3 .mana.orb>b{position:relative;z-index:2}
-/* a burn: the flame flares, goes out, and smokes, then the orb settles */
-.w3 .mana.orb .flames{z-index:-1;transform-origin:50% 88%}
-.w3 .mana.orb.burnfx{animation:orbflare 2.6s ease-out var(--fx,0s) both}
-.w3 .mana.orb.burnfx .flames{animation:flameout 1.1s ease-in var(--fx,0s) both}
-@keyframes orbflare{0%{filter:brightness(1)}10%{filter:brightness(1.9) drop-shadow(0 0 26px rgba(255,170,60,1))}30%{filter:brightness(1.25) drop-shadow(0 0 10px rgba(255,120,40,.6))}100%{filter:none}}
-@keyframes flameout{0%{transform:scale(1);opacity:1}14%{transform:scale(1.45,1.7);opacity:1;filter:brightness(1.5)}55%{transform:scale(.7,.85);opacity:.8}100%{transform:scale(.1,.2);opacity:0}}
-.w3 .mana.orb .smoke{position:absolute;left:50%;top:-6px;width:0;height:0;z-index:-1;pointer-events:none}
-.w3 .mana.orb .smoke i{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,rgba(120,110,120,.75),rgba(80,74,84,0) 70%);opacity:0;
-  animation:smokepuff 1.9s ease-out calc(var(--fx,0s) + .55s + var(--d,0s)) both}
-.w3 .mana.orb .smoke i:nth-child(2){--d:.22s;--sx:-16px}.w3 .mana.orb .smoke i:nth-child(3){--d:.44s;--sx:12px}
-@keyframes smokepuff{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:.85}100%{opacity:0;transform:translate(var(--sx,4px),-74px) scale(2.1)}}
-@media(prefers-reduced-motion:reduce){.w3 .mana.orb.burnfx,.w3 .mana.orb.burnfx .flames,.w3 .mana.orb .smoke i{animation:none}.w3 .mana.orb.burnfx .flames{opacity:0}}
-.w3 .mana.orb>b{font-family:var(--pixel);font-weight:700;text-shadow:2px 2px 0 #0a1a40}
-.w3 .mana.orb .ring{display:none}
-.w3 .mana.orb .ol{z-index:3}
-.w3 .mana.orb .ol{border-radius:0;font-family:var(--tiny);font-size:9px;font-weight:400;bottom:-2px;border:2px solid #05040a}
-.w3 .mana.orb.canburn{box-shadow:none;filter:drop-shadow(0 0 10px rgba(255,150,60,.9))}
-.w3 .pctrl .rport::before{clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%);background:linear-gradient(180deg,#ffe3a0 0 3px,#c79a48 3px calc(100% - 4px),#6a4818 calc(100% - 4px))}
-.w3 .pctrl .rport .rpa{clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%)}
-.w3 .pctrl .rport .rpa img{image-rendering:pixelated}
-.w3 .pctrl .rport>b{font-family:var(--pixel);font-weight:600;font-size:13px;text-shadow:0 2px 0 #000}
+/* the pool sits in front of the hand's left end, End turn in front of its right end */
+.w3 .pmana,.w3 .ppass{position:absolute;bottom:10px;z-index:30;display:block;padding:0}
+.w3 .pmana{left:calc(var(--ctl) * -.5)}
+.w3 .ppass{right:calc(var(--ctl) * -.5)}
+.w3 .ppiles{position:relative;flex:none;display:flex;align-items:flex-end;gap:26px;padding:0 0 8px;margin-left:calc(var(--ctl) * .5 - 2px)}
+.w3 .ppiles .pile{width:108px;min-height:150px}.w3 .ppiles .pile .stack{width:80px;height:108px;margin-bottom:6px}.w3 .ppiles .pile>b{top:36px;min-width:38px;height:38px;font-size:17px}
+.w3 .ppiles .ptop{position:absolute;left:0;right:0;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:6px}
+.w3 .ppiles .pwho{position:static;transform:none;margin:0;flex-wrap:wrap;justify-content:center;white-space:nowrap}
+.w3 .ppiles .pmini{display:flex;flex-direction:row;justify-content:center;gap:6px}
+.w3 .ppiles .pmini .b{min-height:30px;width:auto;padding:2px 12px;font-size:13.5px}
+/* the ruler: a framed portrait in the bottom-left corner, with its name on a plate */
+.w3 .pruler{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;padding:0 0 6px;margin-right:calc(var(--ctl) * .5 - 4px)}
+.w3 .pruler .pstat{position:absolute;left:0;bottom:100%;display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:6px;width:max-content;max-width:240px}
+.w3 .pbar .rport{width:auto;padding:0;gap:0;background:none;border:0;box-shadow:none;cursor:help;display:flex;flex-direction:column;align-items:center}
+.w3 .rport .rframe{position:relative;display:block;width:124px;height:150px;padding:7px;box-sizing:border-box;border-radius:62px 62px 4px 4px;
+  background:linear-gradient(160deg,#ffe9b0,#d9a64e 30%,#8a5a1e 60%,#f0c870 85%,#6a4818);box-shadow:0 0 0 3px #05040a,0 12px 24px rgba(0,0,0,.75)}
+.w3 .rport .rpa{position:relative;display:block;width:100%;height:100%;border-radius:55px 55px 2px 2px;overflow:hidden;box-shadow:0 0 0 3px #1a0f08;background:#120c08;clip-path:none}
+.w3 .rport .rpa img{object-position:40% 50%;image-rendering:pixelated}
+.w3 .rport .gem{position:absolute;width:14px;height:14px;transform:rotate(45deg);background:radial-gradient(circle at 35% 35%,#fff3c8,var(--pc) 55%,#05040a);box-shadow:0 0 0 2px #05040a,0 0 0 4px #c79a48}
+.w3 .rport .gem.t{left:50%;top:-8px;margin-left:-7px;width:18px;height:18px;margin-left:-9px}.w3 .rport .gem.l{left:-6px;bottom:-6px}.w3 .rport .gem.r{right:-6px;bottom:-6px}
+.w3 .rport .rname{margin-top:9px;padding:3px 12px 4px;text-align:center;background:linear-gradient(180deg,#2a1d12,#160f0a);border:1px solid #c79a48;box-shadow:0 0 0 2px #05040a,0 4px 10px rgba(0,0,0,.7);max-width:170px}
+.w3 .rport .rname b{display:block;font-family:var(--pixel);font-weight:600;font-size:15px;line-height:1.1;color:var(--gold2);text-shadow:0 2px 0 #000;max-width:none;-webkit-line-clamp:2}
+.w3 .rport .rname small{display:block;font:8px/1.3 var(--tiny);color:#c9b896;letter-spacing:.04em}
+.w3 .rport:hover .rframe,.w3 .rport:focus-visible .rframe{filter:brightness(1.12)}
+.w3 .rport.cond .rframe{box-shadow:0 0 0 3px #05040a,0 0 18px rgba(255,210,110,.8),0 12px 24px rgba(0,0,0,.75)}
+/* the mana pool: a hole in a brass rim. Fire fills it, inside the rim, while this round's burn is unused;
+   a burn puts the fire out in a puff of smoke and leaves it dark until the next round. */
+.w3 .mana.orb.pool{--d:var(--ctl);width:var(--d);height:var(--d);margin:0;display:block;border-radius:50%;background:none;box-shadow:none;animation:none;filter:none;overflow:visible;isolation:isolate;cursor:default}
+.w3 .mana.orb.pool::before,.w3 .mana.orb.pool::after{display:none}
+.w3 .pool .mp-rim{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffe9b0,#d9a64e 40%,#8a5a1e 72%,#4a2c0c);box-shadow:0 0 0 3px #05040a,0 0 0 5px #6a4818,0 10px 22px rgba(0,0,0,.75);transition:filter .8s}
+.w3 .pool .mp-rim::before{content:"";position:absolute;inset:4%;border-radius:50%;border:2px dotted rgba(50,25,4,.7)}
+.w3 .pool.lit .mp-rim{box-shadow:0 0 0 3px #05040a,0 0 0 5px #6a4818,0 10px 22px rgba(0,0,0,.75),inset 0 0 calc(var(--d) * .07) rgba(255,150,40,.85)}
+.w3 .pool.dark .mp-rim{filter:saturate(.55) brightness(.8)}
+.w3 .pool .mp-hole{position:absolute;inset:12%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 42%,#120a06,#020101 72%);isolation:isolate}
+.w3 .pool .mp-hole::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:3;box-shadow:inset 0 calc(var(--d) * .05) calc(var(--d) * .08) rgba(0,0,0,.95),inset 0 0 0 3px #0b0704;pointer-events:none}
+.w3 .pool .mp-fire{position:absolute;inset:0}
+.w3 .pool .mp-fire::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 85% 65% at 50% 88%,#ffd77e,#ff8a1e 32%,#b8240a 62%,#2a0802 85%)}
+.w3 .pool .f{position:absolute;bottom:-12%;width:34%;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;background:radial-gradient(ellipse 50% 60% at 50% 72%,#fff6c0,#ffc444 26%,#ff7a18 50%,rgba(190,40,10,.7) 70%,transparent 76%);
+  filter:blur(calc(var(--d) * .018));mix-blend-mode:screen;transform-origin:50% 100%;animation:mpflick 1.1s ease-in-out infinite alternate}
+.w3 .pool .f:nth-child(1){left:-4%;height:58%;animation-duration:.9s}.w3 .pool .f:nth-child(2){left:14%;height:82%;animation-delay:-.4s}
+.w3 .pool .f:nth-child(3){left:32%;width:38%;height:100%;animation-duration:1.3s;animation-delay:-.2s}.w3 .pool .f:nth-child(4){left:52%;height:80%;animation-duration:1s;animation-delay:-.7s}
+.w3 .pool .f:nth-child(5){left:70%;height:60%;animation-delay:-.5s}
+.w3 .pool .f:nth-child(6){left:36%;width:28%;height:55%;background:radial-gradient(ellipse 50% 60% at 50% 70%,#fffbe6,#ffe27a 40%,transparent 72%);animation-duration:.7s}
+.w3 .pool .e{position:absolute;bottom:18%;width:4%;height:4%;background:#ffd27a;box-shadow:0 0 4px #ff9a2a;opacity:0;animation:mprise 2.2s linear infinite}
+.w3 .pool .e:nth-child(7){left:28%}.w3 .pool .e:nth-child(8){left:44%;animation-delay:-.6s}.w3 .pool .e:nth-child(9){left:60%;animation-delay:-1.2s;animation-duration:1.8s}
+.w3 .pool .e:nth-child(10){left:36%;animation-delay:-1.6s;animation-duration:2.6s}.w3 .pool .e:nth-child(11){left:68%;animation-delay:-.3s}.w3 .pool .e:nth-child(12){left:52%;animation-delay:-1.9s;animation-duration:2s}
+.w3 .pool .mp-cold{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 55% 30% at 50% 82%,rgba(140,40,14,.4),transparent 72%)}
+.w3 .pool.dark .mp-cold{opacity:1}
+@keyframes mpflick{0%{transform:scale(1,1) skewX(0)}33%{transform:scale(.9,1.14) translateX(4%) skewX(4deg)}66%{transform:scale(1.08,.86) translateX(-4%) skewX(-5deg)}100%{transform:scale(.95,1.1) skewX(2deg)}}
+@keyframes mprise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(calc(var(--d) * .06),calc(var(--d) * -.5));opacity:0}}
+/* a burn: the fire flares, dies, and smoke rises out of the pool (--fx resumes it after a redraw) */
+.w3 .pool.burnfx .mp-fire{animation:mpout 1s ease-in var(--fx,0s) both}
+.w3 .pool.burnfx .mp-cold{animation:mpcold 1.4s ease-out var(--fx,0s) both}
+@keyframes mpout{0%{opacity:1;filter:none}15%{opacity:1;filter:brightness(1.7)}100%{opacity:0;filter:brightness(.6)}}
+@keyframes mpcold{0%,40%{opacity:0}100%{opacity:1}}
+.w3 .pool .smoke{position:absolute;left:50%;top:46%;width:0;height:0;z-index:6;pointer-events:none}
+.w3 .pool .smoke i{position:absolute;left:calc(var(--d) * -.25);top:calc(var(--d) * -.25);width:calc(var(--d) * .5);height:calc(var(--d) * .5);border-radius:50%;opacity:0;
+  background:radial-gradient(circle,rgba(170,160,155,.8),rgba(95,90,90,.45) 48%,transparent 70%);filter:blur(3px);animation:mppuff 1.9s ease-out calc(var(--fx,0s) + .25s + var(--sd,0s)) both}
+.w3 .pool .smoke i:nth-child(2){--sx:-30%;--sd:.12s}.w3 .pool .smoke i:nth-child(3){--sx:35%;--sd:.25s}.w3 .pool .smoke i:nth-child(4){--sx:-10%;--sd:.4s}.w3 .pool .smoke i:nth-child(5){--sx:20%;--sd:.6s}
+@keyframes mppuff{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:.95}100%{transform:translate(var(--sx,0),calc(var(--d) * -1.05)) scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.w3 .pool .f,.w3 .pool .e,.w3 .pool .smoke i,.w3 .pool.burnfx .mp-fire,.w3 .pool.burnfx .mp-cold{animation:none}.w3 .pool.burnfx .mp-fire{opacity:0}.w3 .pool.burnfx .mp-cold{opacity:1}}
+/* current / maximum mana in the middle, and a label tab under the rim */
+.w3 .mana.orb.pool>b{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding-top:2%;font-family:var(--pixel);font-weight:700;font-size:calc(var(--d) * .32);line-height:1;color:#fff3d6;
+  text-shadow:0 2px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,0 0 12px rgba(0,0,0,.9)}
+.w3 .mana.orb.pool>b small{align-self:center;margin-top:.5em;font-size:calc(var(--d) * .15);color:inherit;opacity:.9}
+.w3 .pool.dark>b{color:#c9d2e0}
+.w3 .mana.orb.pool .ring{display:none}
+.w3 .mana.orb.pool .ol{z-index:7;bottom:-8px;border-radius:0;font-family:var(--tiny);font-size:9px;font-weight:400;border:2px solid #05040a;letter-spacing:.08em}
+.w3 .pool.dark .ol{color:var(--muted)}
+/* holding a card: the rim lights up gold to take it, or greys out when it can't be burned */
+.w3 .mana.orb.pool.canburn{cursor:copy}
+.w3 .pool.canburn .mp-rim{box-shadow:0 0 0 3px #05040a,0 0 0 6px #ffd27a,0 0 18px 4px rgba(255,190,90,.7),0 10px 22px rgba(0,0,0,.75);animation:mpready 1.1s ease-in-out infinite alternate}
+@keyframes mpready{to{box-shadow:0 0 0 3px #05040a,0 0 0 6px #fff0b8,0 0 28px 8px rgba(255,190,90,.8),0 10px 22px rgba(0,0,0,.75)}}
+.w3 .mana.orb.pool.noburn{filter:saturate(.4) brightness(.8)}
+.w3 .mana.orb.pool.dropover{transform:scale(1.08)}
+/* shorter and narrower screens */
+@media(max-height:1040px){.w3 .pbar{--cw:180px}}
+@media(max-height:900px){.w3 .pbar{--cw:168px;--ctl:92px}}
+@media(max-height:780px){.w3 .pbar{--cw:146px;--ctl:80px}}
+/* narrower screens: a smaller portrait and piles, so the hand keeps most of the width */
+@media(max-width:1180px){
+  .w3 .pbar{--ctl:84px;--cw:150px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 400px);gap:8px}
+  .w3 .rport .rframe{width:84px;height:102px;padding:5px;border-radius:42px 42px 3px 3px}.w3 .rport .rpa{border-radius:37px 37px 2px 2px}
+  .w3 .rport .rname{padding:2px 6px;max-width:110px}.w3 .rport .rname b{font-size:12px}.w3 .rport .rname small{display:none}
+  .w3 .ppiles{gap:10px}.w3 .ppiles .pile{width:72px;min-height:104px}.w3 .ppiles .pile .stack{width:54px;height:72px}.w3 .ppiles .pile>b{top:22px;min-width:30px;height:30px;font-size:14px}
+}
+/* phones: the hand takes the whole width, with the pool and End turn over its corners; the ruler and piles sit below */
+@media(max-width:760px){
+  .w3 .pbar{order:4;--hz:100%;flex-wrap:wrap;gap:8px 14px;margin:0 -8px;padding:0 0 8px}
+  .w3 .hzone{order:-1;flex:1 1 100%;width:100%}
+  .w3 .pmana{left:2px}.w3 .ppass{right:2px}
+  .w3 .pruler,.w3 .ppiles{margin:0}
+  .w3 .game.table .pbar .hwrap{margin:0}
+  .w3 .ppiles{margin-top:60px}
+}
 /* End turn: a gold coin. It flips to its dark face when you pass, and back when you withdraw. */
-.w3 .passbtn{flex:none;width:100px!important;height:100px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;clip-path:none;background:none!important;box-shadow:none!important;
+.w3 .passbtn{flex:none;width:var(--ctl,100px)!important;height:var(--ctl,100px)!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;clip-path:none;background:none!important;box-shadow:none!important;
   perspective:500px;overflow:visible;font-family:var(--pixel)!important;text-transform:none;letter-spacing:.02em}
 .w3 .passbtn::before,.w3 .passbtn::after{display:none}
 .w3 .passbtn .coin3d{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
@@ -296,17 +370,14 @@ body.w3::before,body.w3::after{display:none}
 .w3 .spin .b{min-height:34px;padding:2px 10px;font-size:14px}
 .w3 .spin .ar{display:inline-block;width:0;height:0;border:7px solid transparent}
 .w3 .spin .ar.l{border-right:9px solid currentColor;border-left:0}.w3 .spin .ar.r{border-left:9px solid currentColor;border-right:0}
-.w3 .spinhint{font:12px var(--tiny);color:var(--ink2);text-shadow:0 2px 0 #000;white-space:nowrap;opacity:.85}
-@media(max-width:900px){.w3 .spinhint{display:none}}
 
 /* smaller screens: the side panels narrow, the hand keeps its room */
 @media(max-width:1180px){
-  .w3 .game.table{grid-template-columns:150px minmax(0,1fr) 240px;grid-template-areas:"tools tools tools" "hud hud hud" "life centre side" "piles dock ctrl"}
+  .w3 .game.table{grid-template-columns:150px minmax(0,1fr) 240px;grid-template-areas:"tools tools tools" "hud hud hud" "life centre side" "dock dock dock"}
   .w3 .lifec .lifeorb{--d:100px}
-  .w3 .pctrl{gap:8px}
 }
 @media(max-width:760px){
-  .w3 .game.table{grid-template-columns:1fr;grid-template-areas:"tools" "hud" "centre" "life" "ctrl" "dock" "piles" "side";height:auto}
+  .w3 .game.table{grid-template-columns:1fr;grid-template-areas:"tools" "hud" "centre" "life" "dock" "side";height:auto}
   .w3 .game.table .centre{min-height:60vh}
 }
 @media(max-height:820px){.w3 .lifec .lifeorb{--d:104px}.w3 .lifec .lifeorb b{font-size:34px}.w3 .crest{--d:54px}}
