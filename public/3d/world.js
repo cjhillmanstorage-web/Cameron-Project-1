@@ -541,21 +541,43 @@ function tableTexture(G, pc, pi) {
     x.fillStyle = 'rgba(255,220,160,.14)'; x.fillRect(-W2 / 2 + 3, H2 / 2 - 5, W2 - 6, 2);
     x.restore();
   };
-  // shared lanes: gold leaf, bevelled, under both of their slots and between them
+  // Shared lanes: a thin gold inlay set into the wood, following the lane's wedge (narrow toward the
+  // centre, wide toward the rim), with a faint gold wash between the card spaces, never over them.
   const goldLane = (a) => {
-    x.save(); x.translate(...P((L.Re + L.Ra) / 2, a)); x.rotate(-a);
-    const W2 = (L.aw + .34) * k, H2 = (L.Ra - L.Re + L.ah / 2 + L.eh / 2 + .3) * k;
-    const gr = x.createLinearGradient(-W2 / 2, -H2 / 2, W2 / 2, H2 / 2);
-    gr.addColorStop(0, '#f6dc8a'); gr.addColorStop(.35, '#c99a3c'); gr.addColorStop(.6, '#e8c66a'); gr.addColorStop(1, '#8a5e1e');
-    x.fillStyle = '#2a1806'; x.fillRect(-W2 / 2 - 3, -H2 / 2 - 3, W2 + 6, H2 + 6);
-    x.fillStyle = gr; x.fillRect(-W2 / 2, -H2 / 2, W2, H2);
-    // raised edge: light on the near and left sides, shadow on the far and right
-    x.fillStyle = 'rgba(255,248,210,.75)'; x.fillRect(-W2 / 2, H2 / 2 - 4, W2, 4); x.fillRect(-W2 / 2, -H2 / 2, 4, H2);
-    x.fillStyle = 'rgba(60,32,6,.75)'; x.fillRect(-W2 / 2, -H2 / 2, W2, 4); x.fillRect(W2 / 2 - 4, -H2 / 2, 4, H2);
-    // chased pattern in the leaf
-    x.strokeStyle = 'rgba(120,76,20,.45)'; x.lineWidth = 1;
-    for (let yy = -H2 / 2 + 10; yy < H2 / 2 - 6; yy += 9) { x.beginPath(); for (let xx = -W2 / 2 + 6; xx <= W2 / 2 - 6; xx += 3) { const v = yy + Math.sin(xx * .35) * 2; xx === -W2 / 2 + 6 ? x.moveTo(xx, v) : x.lineTo(xx, v); } x.stroke(); }
-    x.restore();
+    const r0 = L.Re - L.eh / 2 - .1, r1 = L.Ra + L.ah / 2 + .12, inset = .07, n = 20;
+    const edge = (rr, side) => a + side * (L.D / 2 - inset / rr);
+    const wedge = (grow = 0) => {
+      const q0 = r0 - grow, q1 = r1 + grow, g = grow / ((q0 + q1) / 2);
+      x.moveTo(...P(q0, edge(q0, -1) - g));
+      for (let i = 1; i <= n; i++) { const t = i / n; x.lineTo(...P(q0, lerp(edge(q0, -1) - g, edge(q0, 1) + g, t))); }
+      for (let i = 1; i <= n; i++) { const rr = lerp(q0, q1, i / n); x.lineTo(...P(rr, edge(rr, 1) + g)); }
+      for (let i = 1; i <= n; i++) { const t = i / n; x.lineTo(...P(q1, lerp(edge(q1, 1) + g, edge(q1, -1) - g, t))); }
+      for (let i = 1; i < n; i++) { const rr = lerp(q1, q0, i / n); x.lineTo(...P(rr, edge(rr, -1) - g)); }
+      x.closePath();
+    };
+    const hole = (rr, w, h) => { x.save(); x.translate(...P(rr, a)); x.rotate(-a); x.rect(-w * k / 2, -h * k / 2, w * k, h * k); x.restore(); };
+    // the wash: the wedge less the two card spaces
+    x.save(); x.beginPath(); wedge(); hole(L.Ra, L.aw + .14, L.ah + .14); hole(L.Re, L.ew + .14, L.eh + .14);
+    const gw = x.createRadialGradient(cx, cx, r0 * k, cx, cx, r1 * k); gw.addColorStop(0, 'rgba(214,164,70,.18)'); gw.addColorStop(1, 'rgba(236,190,96,.3)');
+    x.fillStyle = gw; x.fill('evenodd'); x.restore();
+    // The card spaces are wider than the wedge where the lane narrows, so the inlay stops short of them
+    // and a fine gold edge runs round each space instead.
+    const sp = [[L.Ra, L.aw + .1, L.ah + .1], [L.Re, L.ew + .1, L.eh + .1]], m = .1;
+    x.save(); x.beginPath(); x.rect(0, 0, S, S); for (const [rr, w, h] of sp) hole(rr, w + m * 2, h + m * 2); x.clip('evenodd');
+    // the inlay: a fine gold line, lit on one side and shaded on the other so it reads as raised
+    x.save(); x.lineJoin = 'round';
+    for (const [dx, dy, col, lw] of [[1.6, 1.6, 'rgba(30,14,2,.75)', 3.5], [0, 0, '#c29032', 3], [-.9, -.9, 'rgba(255,236,170,.85)', 1.2]]) {
+      x.save(); x.translate(dx, dy); x.beginPath(); wedge(); x.strokeStyle = col; x.lineWidth = lw; x.stroke(); x.restore();
+    }
+    // a hairline echo just inside, and a small gold lozenge where the lane narrows
+    x.beginPath(); wedge(-.06); x.strokeStyle = 'rgba(214,170,80,.35)'; x.lineWidth = 1; x.stroke();
+    const [ux, uy] = P(r0 - .02, a); x.translate(ux, uy); x.rotate(-a); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(30,14,2,.75)'; x.fillRect(-5, -5, 10, 10);
+    x.fillStyle = '#d4a548'; x.fillRect(-3.5, -3.5, 7, 7); x.fillStyle = 'rgba(255,240,190,.9)'; x.fillRect(-3.5, -3.5, 7, 1.5);
+    x.restore(); x.restore();
+    // a fine gold edge round each card space, just outside it
+    for (const [rr, w, h] of sp) for (const [dx, dy, col, lw] of [[1, 1, 'rgba(30,14,2,.7)', 2.5], [0, 0, '#b8862e', 1.6], [-.6, -.6, 'rgba(255,236,170,.7)', .8]]) {
+      x.save(); x.translate(dx, dy); x.beginPath(); hole(rr, w + .1, h + .1); x.strokeStyle = col; x.lineWidth = lw; x.stroke(); x.restore();
+    }
   };
   if (lanes) for (let l = 0; l < L.N; l++) if (lanes[l].owners.length > 1) goldLane(L.th(l));
   for (let l = 0; l < L.N; l++) {
@@ -567,7 +589,7 @@ function tableTexture(G, pc, pi) {
       for (const rr of [L.Re - L.eh / 2, (L.Re + L.Ra) / 2, rimIn - .05]) { const [u, v] = P(rr, b); x.fillStyle = '#d8b060'; x.fillRect(u - 3, v - 3, 6, 6); x.fillStyle = '#6a4818'; x.fillRect(u - 1, v + 1, 4, 2); }
     }
     x.save(); x.translate(...P((L.Re + L.eh / 2 + L.Ra - L.ah / 2) / 2, a)); x.rotate(-a);
-    x.fillStyle = lanes && lanes[l].owners.length > 1 ? '#3a1e04' : 'rgba(255,214,140,.55)'; x.font = `${Math.round(.26 * k)}px "Jacquarda Bastarda 9", serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(l + 1), 0, 0); x.restore();
+    x.fillStyle = lanes && lanes[l].owners.length > 1 ? 'rgba(246,212,128,.9)' : 'rgba(255,214,140,.55)'; x.font = `${Math.round(.26 * k)}px "Jacquarda Bastarda 9", serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(l + 1), 0, 0); x.restore();
   }
   // seat names on the rim, written along the curve
   if (G && G.players.length > 1) for (const p of G.players) {
@@ -597,19 +619,6 @@ function buildBoard(G, pc, pi) {
   const brass = new THREE.MeshLambertMaterial({ color: '#b98a3e', emissive: '#2a1a06' });
   const t1 = new THREE.Mesh(new THREE.TorusGeometry(L.Rout, .07, 6, 160), brass); t1.rotation.x = Math.PI / 2; grp.add(t1);
   const t2 = new THREE.Mesh(new THREE.TorusGeometry(L.Rin, .06, 6, 120), brass); t2.rotation.x = Math.PI / 2; grp.add(t2);
-  // shared lanes: a raised gold frame round both slots, with a stud at each corner
-  if (G) {
-    const gold = new THREE.MeshLambertMaterial({ color: '#e0b24a', emissive: '#5a3a08' });
-    for (let l = 0; l < L.N; l++) {
-      if (!G.lanes[l] || G.lanes[l].owners.length < 2) continue;
-      const a = L.th(l), f = new THREE.Group(); f.rotation.y = a; grp.add(f);
-      const W2 = L.aw + .38, z0 = L.Re - L.eh / 2 - .17, z1 = L.Ra + L.ah / 2 + .17, b = .07, hgt = .07;
-      const bar = (w, d, x0, zc, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), m); o.position.set(x0, hgt / 2, zc); o.castShadow = true; o.receiveShadow = true; f.add(o); };
-      bar(W2 + b, b, 0, z0, gold); bar(W2 + b, b, 0, z1, gold);
-      bar(b, z1 - z0, -W2 / 2, (z0 + z1) / 2, gold); bar(b, z1 - z0, W2 / 2, (z0 + z1) / 2, gold);
-      for (const [sx, sz] of [[-W2 / 2, z0], [W2 / 2, z0], [-W2 / 2, z1], [W2 / 2, z1]]) { const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(.075, 0), gold); s2.position.set(sx, hgt + .03, sz); s2.scale.y = .6; f.add(s2); }
-    }
-  }
   // slot glows, one per space, lit when it's a target
   st.hl = [];
   for (const side of ['e', 'a']) for (let l = 0; l < L.N; l++) {
