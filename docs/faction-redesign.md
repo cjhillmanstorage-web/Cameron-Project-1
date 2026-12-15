@@ -135,7 +135,7 @@ The Crown's Royal Guard and the dragon-blooded houses of Pyrulia. Knights hold t
 - **Deck rule:** Your deck can't contain Forbidden cards. It may include up to 4 Folk spells from Idavale.
 - **Signature spell: The Gentle King's Peace** (0 mana, Sanctioned; 2 copies · play only once per round): Cancel an enemy intent with threat cost 2 or less. Purity: your life gains 2.
 
-#### Prince Aldric Pyrulia, *the Ember Heir*
+#### Lord Aldric Pyrulia, *the Ember Lord*
 
 - **Passive:** Transform costs 1 less. Your Dragons have "Slay: gets +1/+1."
 - **Deck rule:** Your deck is 25 cards and must contain at least 8 Drakmetamorphs.

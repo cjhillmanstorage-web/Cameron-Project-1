@@ -201,7 +201,7 @@
       deckRule: { text: 'Your deck can\'t contain Forbidden spells. It may include up to 4 Sanctioned or Folk cards from any faction.', forbid: d => d.school === 'Forbidden', extra: d => d.school === 'Sanctioned' || d.school === 'Folk', extraMax: 4 },
       costMod(G, pi, uid) { return D(G.c[uid].id).edict ? -1 : 0; },
       shareEdicts: true },
-    { id: 'r_aldric', fac: 'D', type: 'ruler', name: 'Prince Aldric Pyrulia', title: 'the Ember Heir', sig: 's_wings', sigN: 2, sigOnce: true,
+    { id: 'r_aldric', fac: 'D', type: 'ruler', name: 'Lord Aldric Pyrulia', title: 'the Ember Lord', sig: 's_wings', sigN: 2, sigOnce: true,
       passive: 'Your burned cards cost 1 less. Your Dragons have "Slay: gets +1/+1."',
       deckRule: { text: 'Your deck is 25 cards and must contain at least 6 Drakmetamorphs.', size: 25, req: [{ text: 'at least 6 Drakmetamorphs', n: 6, test: d => isK(d, 'Drakmetamorph') }] },
       costMod(G, pi, uid) { return G.c[uid].burned ? -1 : 0; },
