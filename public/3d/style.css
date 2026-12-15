@@ -502,3 +502,34 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .dlg.acc .dname input{min-height:42px;max-width:320px}
 .w3 .dlg.acc .small{margin:4px 0 0;font-size:13px}
 .w3 .lobby .hostrow{align-items:center}
+
+/* ---- Draft UX fixes ---- */
+/* Edicts as banners beside the ruler: art, name, empty slots; unfurl when proclaimed, flash when they fire */
+.w3 .pstat .edicts{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:0;border:0;background:none}
+.w3 .pstat .edicts .edhead{font-family:var(--tiny);font-weight:400;font-size:10px;letter-spacing:.06em;color:#e8c25a;text-transform:uppercase;text-shadow:2px 2px 0 #05040a}
+.w3 .pstat i.edban{display:flex;align-items:center;gap:7px;width:190px;min-height:40px;padding:3px 10px 3px 3px;background:linear-gradient(90deg,#3a2a10,#1c140a);border:2px solid #05040a;box-shadow:inset 0 0 0 2px #c9a24e,0 3px 0 rgba(0,0,0,.4);font-family:var(--pixel);font-size:12px;font-style:normal;color:#ffeec0;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%);pointer-events:auto;cursor:help}
+.w3 .pstat i.edban .edart{flex:0 0 34px;width:34px;height:34px;overflow:hidden;display:block;border:2px solid #05040a}
+.w3 .pstat i.edban .edart>*{width:100%;height:100%;object-fit:cover;display:block}
+.w3 .pstat i.edban span{display:flex;flex-direction:column;line-height:1.1}
+.w3 .pstat i.edban small{font-family:var(--tiny);font-size:9px;color:#c9b58a}
+.w3 .pstat i.edban.shared{box-shadow:inset 0 0 0 2px #8fb8e8,0 3px 0 rgba(0,0,0,.4)}
+.w3 .pstat i.edban.edin{animation:edIn .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes edIn{0%{transform:translateX(-40px) scaleX(.2);opacity:0}100%{transform:none;opacity:1}}
+.w3 .pstat i.edban.edflash{animation:edFlash .9s ease-out both}
+@keyframes edFlash{0%{filter:brightness(2.6) saturate(1.4);transform:scale(1.12)}100%{filter:none;transform:none}}
+.sparkf.edspark .spark{background:#ffd86a;box-shadow:0 0 10px #ffc040}
+.impact.ed{border-color:#ffd86a}
+
+/* Event rewards: the gained cards are dealt face down and flip one by one */
+.w3 .evgain .egrid{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;margin:18px 0}
+.w3 .evgain .egc{display:flex;flex-direction:column;align-items:center;gap:8px;animation:egDeal .45s calc(var(--dl) - 400ms) cubic-bezier(.2,.9,.3,1.1) both}
+.w3 .evgain .pk.just .pkin{animation-delay:var(--dl)}
+.w3 .evgain .egwho{font-family:var(--pixel);font-size:13px;color:#ffeec0;border-bottom:3px solid var(--pc);padding:0 6px 2px;animation:egDeal .3s calc(var(--dl) + 500ms) both}
+@keyframes egDeal{0%{opacity:0;transform:translateY(60px) scale(.6) rotate(-8deg)}100%{opacity:1;transform:none}}
+
+/* Deckbuilder: every card the same size and shape; long rules text is cut with a fade and scrolls on hover */
+.w3 .dbcard .card.mini{height:236px;min-height:0}
+.w3 .dbcard .card.mini .tx{flex:1 1 0;min-height:0;overflow:hidden;position:relative;scrollbar-width:none}
+.w3 .dbcard .card.mini .tx::-webkit-scrollbar{display:none}
+.w3 .dbcard .card.mini .tx.more:not(.rolling){-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent)}
+.w3 .dbcard .card.mini:has(.tx.more:not(.rolling))::after{content:"▾";position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;color:#6a4a20;pointer-events:none;z-index:6}

@@ -232,7 +232,27 @@ function statGem(x, kind, cx, cy, val, col) {
   bigDigits(x, String(val), cx, cy + 1, 3, col);
 }
 const STI = { stun: '#f1d04a', shield: '#69b8ff', emp: '#ff9a4a', weak: '#9b8cff', exp: '#ff5a5a' };
+// An enemy card that is coming but not here yet: a hollow, dashed outline with the art as a grey silhouette,
+// hollow stat numbers and a big INCOMING tag, so it can never be mistaken for a unit on the table.
+function drawGhost(x, o) {
+  const d = CARDS()[o.id] || {}, wedge = WEDGE < 1, path = i => { if (wedge) trap(x, i); else { x.beginPath(); x.rect(i, i, CTW - 2 * i, CTH - 2 * i); } };
+  path(2); x.fillStyle = 'rgba(40,6,4,.55)'; x.fill();
+  x.save(); path(6); x.clip(); x.globalAlpha = .55; x.filter = 'grayscale(1) contrast(1.2) brightness(1.15)'; drawArt(x, o.id, 6, 18, CTW - 12, 60); x.filter = 'none'; x.globalAlpha = 1;
+  x.fillStyle = 'rgba(255,80,50,.22)'; x.fillRect(0, 0, CTW, CTH); x.restore();
+  x.save(); x.setLineDash([7, 5]); x.lineWidth = 3; x.strokeStyle = '#ff7a50'; path(3); x.stroke(); x.restore();
+  // INCOMING plate, with Fast or Slow under it
+  x.fillStyle = '#0b0806'; x.fillRect(10, 80, CTW - 20, 26); x.fillStyle = '#8a1a10'; x.fillRect(11, 81, CTW - 22, 24);
+  pixText(x, 'INCOMING', CTW / 2, 88, { font: '8px Silkscreen', color: '#fff0e0', maxW: CTW - 26 });
+  pixText(x, o.ghost === 'FAST' ? 'FAST' : 'SLOW', CTW / 2, 99, { font: '8px Tiny5', color: '#ffc0a0', maxW: CTW - 26 });
+  pixText(x, (d.name || '').toUpperCase(), CTW / 2, 10, { font: '8px Tiny5', color: '#ffd8c8', maxW: CTW - 20 });
+  // hollow stats: an outline only, nothing solid
+  if (o.atk != null) for (const [cx, v] of [[18, o.atk], [CTW - 18, o.rem]]) {
+    x.save(); x.setLineDash([3, 2]); x.lineWidth = 2; x.strokeStyle = '#ff9a7a'; x.strokeRect(cx - 10, CTH - 32, 20, 20); x.restore();
+    bigDigits(x, String(v), cx, CTH - 22, 2, 'rgba(0,0,0,0)', '#ffb8a0');
+  }
+}
 function drawFace(x, o) {
+  if (o.ghost) { drawGhost(x, o); return; }
   const d = CARDS()[o.id] || {}, en = o.side === 'e', col = en ? '#7a2a22' : o.fc || FACE[d.fac] || '#a88848';
   if (en && WEDGE < 1) {
     // a wedge: the side edges lean in toward the top, and everything on the face stays inside them
@@ -275,7 +295,7 @@ function drawFaceIn(x, o, d, en, col) {
     statGem(x, 'def', CTW - 18, CTH - 22, o.rem, o.hurt ? '#ff8a7a' : o.defMod > 0 ? '#9cf29a' : '#fff6e0');
   }
   // Mobilise pips for your units: lit while it can still act this round
-  if (o.pips) { const n = o.pips.n, w = n * 8; for (let i = 0; i < n; i++) { const px = CTW / 2 - w / 2 + i * 8 + 1; x.fillStyle = '#0b0806'; x.fillRect(px - 1, CTH - 15, 8, 8); x.fillStyle = i < o.pips.on ? '#7fe39a' : '#3a3228'; x.fillRect(px, CTH - 14, 6, 6); } }
+  if (o.pips) { const n = o.pips.n, w = n * 8; for (let i = 0; i < n; i++) { const px = CTW / 2 - w / 2 + i * 8 + 1; x.fillStyle = '#0b0806'; x.fillRect(px - 1, CTH - 15, 8, 8); x.fillStyle = i < o.pips.on ? (o.pips.idle ? '#8a8070' : '#7fe39a') : '#3a3228'; x.fillRect(px, CTH - 14, 6, 6); } }
   if (o.fresh) pixText(x, 'NEW', CTW / 2, CTH - 30, { font: '8px Tiny5', color: '#b9a98c' });
   if (o.ghost) { x.fillStyle = 'rgba(120,10,10,.35)'; x.fillRect(4, 4, CTW - 8, CTH - 8); pixText(x, o.ghost, CTW / 2, 34, { font: '8px Silkscreen', color: '#ffd0c0', out: '#3a0806' }); pixText(x, 'ENTERS HERE', CTW / 2, 46, { font: '8px Tiny5', color: '#ffc0b0', out: '#3a0806' }); }
   if (o.tg) { x.fillStyle = '#0b0806'; x.fillRect(3, 3, CTW - 6, 13); x.fillStyle = '#7a3a10'; x.fillRect(4, 4, CTW - 8, 11); pixText(x, 'TARGETED', CTW / 2, 9.5, { font: '8px Tiny5', color: '#ffd8a0', maxW: CTW - 12 }); }
@@ -794,7 +814,8 @@ W.sync = function (G, o = {}) {
     const s = E.stats(G, uid), d = CARDS()[c.id] || {}, ctl = side === 'a' ? E.ctl(G, uid) : null;
     const fresh = side === 'a' && c.entered === G.round && !s.kw.includes('Charge');
     const face = { id: c.id, side, kw: s.kw, atk: s.atk, rem: s.rem, hurt: !!c.dmg, atkMod: s.atk - (d.atk || 0), defMod: s.def - (d.def || 0), st: c.st || {}, locked: E.locked(G, uid), back: !!c.hidden, fresh };
-    if (side === 'a' && !fresh) { const mx = E.maxMob(G, uid); face.pips = { n: mx, on: c.st && c.st.stun ? 0 : Math.max(0, mx - c.mob) }; }
+    // Pips only for units that could ever act; lit green only in the Main Phase when there's a legal move or attack.
+    if (side === 'a' && !fresh && !E.neverMobs(G, uid)) { const mx = E.maxMob(G, uid), left = c.st && c.st.stun ? 0 : Math.max(0, mx - c.mob); face.pips = { n: mx, on: left, idle: !(G.phase === 'main' && E.hasMobChoice(G, uid)) }; }
     const sp = B.sp[side + '-' + l] || {}, uc = ' ' + (sp.ucls || '') + ' ';
     if (uc.includes(' falls ')) face.falls = 1; if (uc.includes(' tg ')) face.tg = 1; if (sp.hit) face.hit = sp.hit;
     v.setFace(face);
@@ -1139,6 +1160,9 @@ function stepUnits(dt) {
     const S = v.state || {};
     const hoverK = st.hover === (v.side + '-' + v.lane);
     v.liftT = S.aim ? .5 : S.sel ? .32 : hoverK ? .18 : S.qsrc ? .14 : 0;
+    // ghosts hover above their space and bob, with no card body under them: not on the table yet
+    if (S.ghost) { v.liftT = Math.max(v.liftT, .42 + .07 * Math.sin(st.t * 2.4 + (v.lane || 0))); st.movedUnits = true; }
+    v.body.visible = !S.ghost; v.top.castShadow = !S.ghost;
     const lb = v.lift; v.lift = lerp(v.lift, v.liftT, 1 - Math.exp(-dt * 12)); if (Math.abs(v.lift - lb) > .002) st.movedUnits = true;
     let ox = 0, oy = v.lift, oz = 0, tilt = 0, sc = 1;
     for (let i = v.anims.length - 1; i >= 0; i--) {
@@ -1172,7 +1196,7 @@ function stepUnits(dt) {
     if (hoverK && !ga) { gc = '#fff0c0'; ga = .35; }
     if (gc) v.glowCol.set(gc); v.glowA = lerp(v.glowA, ga, 1 - Math.exp(-dt * 10));
     v.glow.material.color.copy(v.glowCol); v.glow.material.opacity = v.glowA; v.glow.position.y = .02 + oy * .2; v.glow.visible = v.glowA > .01;
-    if (S.ghost) v.mat.opacity = .5 + .18 * pulse; else v.mat.opacity = 1;
+    if (S.ghost) v.mat.opacity = .8 + .15 * pulse; else v.mat.opacity = 1;
     v.mat.emissive.setRGB(1, 1 - v.flash * .85, 1 - v.flash * .85); v.mat.emissiveIntensity = .5 + v.flash * .9;
   }
   for (let i = st.dying.length - 1; i >= 0; i--) {

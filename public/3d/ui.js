@@ -700,9 +700,10 @@
   function unitTile(G, uid, pv, tg, Q) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), side = c.side;
     const ctl = E.ctl(G, uid);
-    const canAct = side === 'a' && G.phase === 'main' && E.canMob(G, uid) && mySeat(ctl);
-    // Floats while it still has a Mobilise to use, until the last one it used has resolved.
-    const ready = side === 'a' && ((G.phase === 'main' && E.canMob(G, uid)) || G.queue.some(it => it.type === 'mob' && it.uid === uid));
+    const choice = side === 'a' && G.phase === 'main' && E.hasMobChoice(G, uid);
+    const canAct = choice && mySeat(ctl);
+    // Floats while it still has a Mobilise it can use, until the last one it used has resolved.
+    const ready = side === 'a' && (choice || G.queue.some(it => it.type === 'mob' && it.uid === uid));
     const left = side === 'a' ? Math.max(0, E.maxMob(G, uid) - c.mob) : 0;
     const fresh = c.entered === G.round && !s.kw.includes('Charge');
     const st = c.st || {};
@@ -729,7 +730,7 @@
       ${falls ? '<span class="fall">Falls this round</span>' : ''}
       ${tg ? `<span class="tgl">Targeted: ${esc(tg)}</span>` : ''}
       <span class="us"><span class="atk ${atkMod > 0 ? 'up' : atkMod < 0 ? 'dn' : ''}">${s.atk}</span>
-        ${side === 'a' ? `<span class="mob" title="Mobilise left">${fresh ? '' : Array.from({ length: E.maxMob(G, uid) }, (_, k) => `<i class="${k < left && !st.stun ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+        ${side === 'a' ? `<span class="mob" title="${choice ? 'Mobilise left' : 'Nothing to do with a Mobilise right now'}">${fresh || E.neverMobs(G, uid) ? '' : Array.from({ length: E.maxMob(G, uid) }, (_, k) => `<i class="${k < left && !st.stun ? (choice ? 'on' : 'idle') : ''}"></i>`).join('')}</span>` : ''}
         <span class="def ${c.dmg ? 'hurt' : ''} ${defMod > 0 ? 'up' : defMod < 0 ? 'dn' : ''}">${s.rem}${c.dmg ? `<small>/${s.def}</small>` : ''}</span></span>
     </div>`;
   }
@@ -851,9 +852,12 @@
     if (G.monarch === P.i) chips.push('<i class="crown" data-h="x:monarch" tabindex="0">Monarch</i>');
     if (P.overload) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overload ${P.overload} next round</i>`);
     else if (P.ovNow) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overloaded: −${P.ovNow} mana</i>`);
-    for (const u of P.edicts) chips.push(`<i class="edict" data-h="e:${u}" tabindex="0">${esc(E.cname(G, u))}${G.c[u].shared ? ' (shared)' : ''}</i>`);
-    const own = P.edicts.filter(u => !G.c[u].shared).length;
-    if (P.edicts.length) chips.push(`<i class="muted">${own}/${E.edictMax(G, P.i)} Edicts</i>`);
+    // Edicts hang as banners, art and name on each: shown only while you have one in force.
+    if (P.edicts.length) {
+      const own = P.edicts.filter(u => !G.c[u].shared), max = E.edictMax(G, P.i), shared = P.edicts.filter(u => G.c[u].shared);
+      const ban = u => `<i class="edban ${G.c[u].shared ? 'shared' : ''}" data-h="e:${u}" data-edict="${u}" tabindex="0">${art(G.c[u].id, 'edart')}<span>${esc(E.cname(G, u))}${G.c[u].shared ? '<small>shared</small>' : ''}</span></i>`;
+      chips.push(`<span class="edicts" aria-label="Edicts ${own.length} of ${max}"><b class="edhead">Edicts ${own.length}/${max}</b>${own.map(ban).join('')}${shared.map(ban).join('')}</span>`);
+    }
     if (P.peek) chips.push(`<i class="muted">Foe's next card: ${esc(D(P.peek).name)}</i>`);
     return chips.length ? `<span class="pstat">${chips.join('')}</span>` : '';
   }
@@ -898,7 +902,7 @@
     }
     if (s.k === 'unit') {
       const c = G.c[s.uid], d = D(c.id), o = E.mobOptions(G, s.uid);
-      const why = c.zone !== 'board' ? '' : c.st.stun ? 'It\'s Stunned.' : c.entered === G.round && !E.stats(G, s.uid).kw.includes('Charge') ? 'It entered this round, so it can\'t act yet.' : c.mob >= E.maxMob(G, s.uid) ? 'It has already Mobilised this round.' : '';
+      const why = c.zone !== 'board' ? '' : c.st.stun ? 'It\'s Stunned.' : c.entered === G.round && !E.stats(G, s.uid).kw.includes('Charge') ? 'It entered this round, so it can\'t act yet.' : c.mob >= E.maxMob(G, s.uid) ? 'It has already Mobilised this round.' : E.neverMobs(G, s.uid) ? 'It can\'t move or attack.' : !E.hasMobChoice(G, s.uid) ? 'It has no legal move or target right now.' : '';
       const ab = d.act && E.canActivate(G, UI.pi, s.uid) ? btn('abil', esc(d.act.text) + ` (${E.actCost(G, UI.pi, s.uid)} mana)`, '', 'warm') : '';
       return `<b>${esc(d.name)}</b> <span class="muted">${o.atk.length || o.mv.length ? `${o.atk.length ? 'Red: attack.' : ''} ${o.mv.length ? 'Blue: move.' : ''}` : why || 'No legal moves or attacks.'}</span> ${ab} ${btn('cancel', 'Cancel')}`;
     }
@@ -1041,9 +1045,19 @@
       body = `<p>${esc(ev.text)}${ev.mode === 'vote' ? ' Each player casts a vote.' : ''}</p><div class="psets">${players}</div>
         <div class="row">${btn('eapply', ev.mode === 'vote' ? 'Count the votes' : 'Confirm choices', ready && (!isClient() || mySeatAny()) ? '' : 'disabled', 'primary big')}<span class="muted">Your life: ${R.life} of ${R.max}.</span></div>`;
     } else {
-      body = `<p class="good">${esc(V.result)}</p><p>Once every choice is made, each player can change their deck (rulebook 13.4.2). Rulers can't change.</p>${deckEditor()}`;
+      body = `<p class="good">${esc(V.result)}</p><p>Once every choice is made, each player can change their deck (rulebook 13.4.2). Rulers can't change.</p>${deckEditor()}${gainReveal(V)}`;
     }
     return `<main class="eventpage"><section class="hero ev"><h1>${esc(ev.name)}</h1><p class="muted">Event · ${ev.mode === 'vote' ? 'group vote' : 'each player chooses for themselves'}</p></section><section class="cfg">${body}</section></main>`;
+  }
+  // The cards an event just gave: dealt face down, then flipped one after another, before the deck editor.
+  // Shown once per event on this page (UI.gainSeen), and only cards, so Rest or Mending shows nothing here.
+  function gainReveal(V) {
+    const G2 = V.gains || []; if (!G2.length || UI.gainSeen === V.id + V.result) return '';
+    const R = S.run;
+    const cards = G2.map((g, k) => `<div class="egc" style="--dl:${400 + k * 450}ms"><div class="pk open just r-${D(g.id).rar || 'U'}"><div class="pkin"><span class="pkback r-${D(g.id).rar || 'U'}"><i class="pksig" aria-hidden="true"></i><b>The Dragon Tower</b></span><div class="pkfront"><div class="card r-${D(g.id).rar}" data-h="d:${g.id}" tabindex="0">${cardFace(D(g.id))}</div></div></div></div>
+      <span class="egwho" style="--pc:${pc(g.i)}"><b>${esc(pLabel(g.i))}</b> · ${esc(g.how)}</span></div>`).join('');
+    return `<div class="ov evgain"><div class="dlg wide" role="dialog" aria-label="Cards gained"><h2>${G2.length > 1 ? 'Cards gained' : 'Card gained'}</h2><p class="muted">${G2.length > 1 ? 'They join' : 'It joins'} ${R.players.length > 1 ? 'each player\'s' : 'your'} collection, marked New in the deck editor.</p>
+      <div class="egrid">${cards}</div><div class="row">${btn('egainok', 'Continue to the deck editor', '', 'primary big')}</div></div></div>`;
   }
   const LIM = { C: 3, U: 2, R: 1 };
   function deckEditor() {
@@ -1151,14 +1165,15 @@
   }
   function applyEvent() {
     const R = S.run, V = S.evt, ev = EVENTS.find(e => e.id === V.id), n = R.players.length;
-    const gain = (p, id) => { p.coll[id] = (p.coll[id] || 0) + 1; p.gained.push(id); };
+    const gains = [];
+    const gain = (p, id, how) => { p.coll[id] = (p.coll[id] || 0) + 1; p.gained.push(id); gains.push({ i: R.players.indexOf(p), id, how }); };
     const res = [];
     if (ev.mode === 'each') {
       R.players.forEach((p, i) => {
         const c = V.choice[i];
         if (c === 'rest') { const b = R.life; R.life = Math.min(R.max, R.life + 6); res.push(`${p.name} rests: life +${R.life - b}.`); }
-        if (c === 'train') { gain(p, V.picked[i]); res.push(`${p.name} gains ${D(V.picked[i]).name}.`); }
-        if (c === 'scrounge') { const pool = PLAYER_CARDS.filter(d => d.fac !== p.faction && d.rar === 'U'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} finds ${d.name}.`); }
+        if (c === 'train') { gain(p, V.picked[i], 'Train'); res.push(`${p.name} gains ${D(V.picked[i]).name}.`); }
+        if (c === 'scrounge') { const pool = PLAYER_CARDS.filter(d => d.fac !== p.faction && d.rar === 'U'); const d = pool[rint(pool.length)]; gain(p, d.id, 'Scrounge'); res.push(`${p.name} finds ${d.name}.`); }
       });
     } else {
       const tally = {}; Object.values(V.choice).forEach(v => (tally[v] = (tally[v] || 0) + 1));
@@ -1166,9 +1181,9 @@
       const win = top[rint(top.length)];
       res.push(`Votes: ${ev.opts.map(o => `${o.label} ${tally[o.id] || 0}`).join(', ')}.${top.length > 1 ? ' A tie, broken at random.' : ''}`);
       if (win === 'mend') { const b = R.life; R.life = Math.min(R.max, R.life + 4 * n); res.push(`Blessing of mending: life +${R.life - b}.`); }
-      else R.players.forEach(p => { const pool = PLAYER_CARDS.filter(d => d.fac === p.faction && d.rar === 'R'); const d = pool[rint(pool.length)]; gain(p, d.id); res.push(`${p.name} gains ${d.name}.`); });
+      else R.players.forEach(p => { const pool = PLAYER_CARDS.filter(d => d.fac === p.faction && d.rar === 'R'); const d = pool[rint(pool.length)]; gain(p, d.id, 'Blessing of fortune'); res.push(`${p.name} gains ${d.name}.`); });
     }
-    V.result = res.join(' '); V.stage = 'deck'; UI.deckPi = 0;
+    V.result = res.join(' '); V.gains = gains; V.stage = 'deck'; UI.deckPi = 0;
   }
 
   // ---------- pack screen ----------
@@ -1333,6 +1348,12 @@
     const direct = MO.direct; MO.direct = null;
     if (!p || quiet || !G || S.screen !== 'battle' || motionOff() || G.round < p.round) { moApply(); MO.model = moModel(); return 0; }
     const K = MK(), P = G.players[UI.pi], sameSeat = p.pi === UI.pi;
+    // Edicts: a new one unfurls; one whose effect resolves flashes and sends sparks to what it changed.
+    for (const e of evs) if (e.k === 'edict' || e.k === 'edictfx') {
+      const b = document.querySelector(`.edban[data-edict="${e.uid}"]`); if (!b) continue;
+      const cls = e.k === 'edict' ? 'edin' : 'edflash'; b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls);
+      if (e.k === 'edictfx') { const s0 = rectOf(b); for (const r of effTargets(evs).slice(0, 5)) { moFly('<i class="spark"></i>', { x: s0.x + s0.w / 2 - 9, y: s0.y + s0.h / 2 - 9, w: 18, h: 18 }, { x: r.x + r.w / 2 - 9, y: r.y + r.h / 2 - 9, w: 18, h: 18 }, { dur: 520 * K, cls: 'sparkf edspark', arc: -80 }); moRing(r, 'ed', 480 * K); } }
+    }
     const T = { fly: 460 * K, draw: 520 * K, res: 420 * K };
     let resWait = 0;
     // 1. The front of the Queue resolved: it flies at what it changed.
@@ -1732,6 +1753,7 @@
       case 'echoose': doCmd({ k: 'echoose', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'epick': doCmd({ k: 'epick', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'eapply': doCmd({ k: 'eapply' }); break;
+      case 'egainok': if (S.evt) UI.gainSeen = S.evt.id + S.evt.result; render(); break;
       case 'dtab': UI.deckPi = +t.dataset.i; break;
       case 'dplus': doCmd({ k: 'dplus', i: UI.deckPi, v: t.dataset.v }); break;
       case 'dminus': doCmd({ k: 'dminus', i: UI.deckPi, v: t.dataset.v }); break;
@@ -2443,6 +2465,25 @@
   };
   if (LOCAL) ensureStart();
   startApp({});
+  // Deckbuilder cards all share one size; rules text too long for its box is marked (a fade and an arrow)
+  // and scrolls slowly while the card is hovered, then springs back.
+  (() => {
+    let pend = false;
+    const mark = () => { pend = false; document.querySelectorAll('.dbgrid .card.mini .tx').forEach(tx => tx.classList.toggle('more', tx.scrollHeight > tx.clientHeight + 8)); };
+    new MutationObserver(() => { if (!pend) { pend = true; requestAnimationFrame(mark); } }).observe(document.getElementById('app'), { childList: true, subtree: true });
+    let cur = null;
+    const stop = () => { if (!cur) return; cancelAnimationFrame(cur.raf); clearTimeout(cur.t); cur.tx.scrollTop = 0; cur.tx.classList.remove('rolling'); cur = null; };
+    document.addEventListener('pointerover', e => {
+      const card = e.target.closest && e.target.closest('.dbgrid .card.mini'); const tx = card && card.querySelector('.tx');
+      if (cur && (!tx || cur.tx !== tx)) stop();
+      if (!tx || cur || tx.scrollHeight <= tx.clientHeight + 8) return;
+      const d = tx.scrollHeight - tx.clientHeight, me = cur = { tx };
+      tx.classList.add('rolling');
+      me.t = setTimeout(() => { const t0 = performance.now(), dur = Math.max(900, d * 45);
+        const step = now => { if (cur !== me) return; const p = Math.min(1, (now - t0) / dur); tx.scrollTop = d * p; if (p < 1) me.raf = requestAnimationFrame(step); };
+        me.raf = requestAnimationFrame(step); }, 450);
+    });
+  })();
   window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
   startOnline();
 }
