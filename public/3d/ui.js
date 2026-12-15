@@ -631,11 +631,15 @@
       if (pv.lost.length) pvt += `<p class="pvx bad">You lose ${names(pv.lost)}</p>`;
       if (pv.killed.length) pvt += `<p class="pvx good">Enemies lose ${names(pv.killed)}</p>`;
     }
-    // Party life as a target: every revealed intent aimed at the players' life, shown on the life gem itself.
+    // Party life as a target. Each revealed intent aimed at the players' life clamps onto the gem as a bomb
+    // with a lit fuse, and the life it will take shows as a red, cracked band at the top of the liquid.
     const atLife = G.intents.map((I, i) => ({ I, i })).filter(({ I }) => !I.done && !I.hidden && !I.cancelled && !I.locked && I.tgt && I.tgt.k === 'player');
-    const tgt = atLife.length ? `<div class="lifetg" role="note"><b>Targeted</b>${atLife.map(({ I, i }) => `<span data-h="i:${i}" data-ii="${i}" tabindex="0">${esc(E.cname(G, I.uid))}</span>`).join('')}</div>` : '';
-    return `<div class="lifeorb lifebox ally ${atLife.length ? 'tgt' : ''}" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}${atLife.length ? ', targeted' : ''}"><span class="liq" aria-hidden="true"></span><span class="lv"><b>${G.life}</b><small>/ ${G.lifeMax}</small></span></div>
-      ${tgt}<span class="olab">Party life</span>${pv ? `<div class="pv">${pvt}</div>` : ''}`;
+    const dmgOf = I => { const m = /deal (\d+) damage/i.exec(D(G.c[I.uid].id).text || ''); return m ? +m[1] : 0; };
+    const dmg = Math.min(G.life, atLife.reduce((t, { I }) => t + dmgOf(I), 0));
+    const band = dmg ? `<span class="liqhit" style="--hb:${Math.min((100 * (G.life - dmg)) / G.lifeMax, Math.max(0, (100 * G.life) / G.lifeMax - 18))};--hh:${Math.max((100 * dmg) / G.lifeMax, Math.min(18, (100 * G.life) / G.lifeMax))}" aria-hidden="true"></span>` : '';
+    const bombs = atLife.map(({ I, i }, k) => `<span class="lbomb ${D(G.c[I.uid].id).speed}" style="--k:${k}" data-h="i:${i}" data-ii="${i}" tabindex="0" aria-label="${esc(E.cname(G, I.uid))} will hit Party life for ${dmgOf(I) || 'some'}">${art(G.c[I.uid].id, 'lbart')}<i class="fuse" aria-hidden="true"></i><b>−${dmgOf(I) || '?'}</b></span>`).join('');
+    return `<div class="lifewrap ${dmg ? 'threat' : ''}"><div class="lifeorb lifebox ally" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}${dmg ? `, ${dmg} incoming` : ''}"><span class="liq" aria-hidden="true"></span>${band}<span class="lv"><b>${G.life}</b><small>${dmg ? `<em>−${dmg} incoming</em>` : `/ ${G.lifeMax}`}</small></span></div>${bombs}</div>
+      <span class="olab">Party life</span>${pv ? `<div class="pv">${pvt}</div>` : ''}`;
   }
   function toolsBar() {
     return `<section class="tools" aria-label="Testing tools">
@@ -658,9 +662,9 @@
     if (I.hidden && !I.done) return `<div class="intent hidden ${d.speed}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}"><span class="ic"><span class="qmark">?</span></span>
       <span class="ib"><span class="ih"><b>Hidden intent</b>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span><span class="why">Reveal turns it face up.</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
     const line = I.locked ? 'Locked: it won\'t resolve this round.' : I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
-    return `<div class="intent ${d.speed} ${I.tgt && I.tgt.k === 'player' && !I.done ? 'atlife' : ''} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''} ${pick ? 'pick' : ''}" data-h="i:${i}" data-ii="${i}" ${pick ? `data-a="itgt" data-i="${i}" role="button"` : ''} tabindex="0" style="--pc:${pc(I.for)}">
+    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''} ${pick ? 'pick' : ''}" data-h="i:${i}" data-ii="${i}" ${pick ? `data-a="itgt" data-i="${i}" role="button"` : ''} tabindex="0" style="--pc:${pc(I.for)}">
       <span class="ic">${art(d.id, 'ia')}<span class="tcost" title="Threat cost">${d.tc || 1}</span></span>
-      <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${I.tgt && I.tgt.k === 'player' && !I.done ? '<span class="atlife" title="Aimed at Party life">→ ♥ Party life</span>' : ''}${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
+      <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
       <span class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
   }
   // What the front item of the Queue acts from and on, so the board can show it.
@@ -982,33 +986,40 @@
   // still to come, intents aimed here, auras from other cards, and the Edicts in force for its owners.
   // `brief` (under a unit's own card) leaves out the unit itself.
   function laneTip(G, l, brief) {
-    const own = G.lanes[l].owners, rows = [];
-    const encRow = (en, side) => {
+    const own = G.lanes[l].owners, groups = [];
+    const item = (cls, id, title, sub, body, now) => `<li class="${cls}">${art(id, 'lt-art')}<span><b>${esc(title)}</b>${sub ? ` <small>${esc(sub)}</small>` : ''}<br>${esc(body || '')}${now ? `<em>Now: ${esc(now)}</em>` : ''}</span></li>`;
+    const grp = (title, rows) => { if (rows.length) groups.push(`<h5>${title}</h5><ul>${rows.join('')}</ul>`); };
+    const encRows = side => {
+      const en = (side === 'a' ? G.aen : G.een)[l]; if (!en) return [];
       const c = G.c[en], d = D(c.id), unit = (side === 'a' ? G.ally : G.enemy)[l];
       const L = unit && E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
-      return `<li class="lt-ench ${E.isP(c.owner) ? 'p' : 'f'}">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>${side === 'a' ? 'on your space' : 'on the enemy space'}</small><br>${esc(d.text || '')}${L && L.label ? `<br><em>Now: ${esc(E.cname(G, unit))} ${esc(L.label)}.</em>` : ''}</span></li>`;
+      return [item(`lt-ench ${E.isP(c.owner) ? 'p' : 'f'}`, d.id, d.name, E.isP(c.owner) ? `Enchant · ${G.players[c.owner].name}` : 'Enemy Enchant', d.text, L && L.label ? `${E.cname(G, unit)} ${L.label}.` : unit ? '' : 'Waiting: no unit on this space.')];
     };
-    for (const side of ['e', 'a']) { const en = (side === 'a' ? G.aen : G.een)[l]; if (en) rows.push(encRow(en, side)); }
-    G.intents.forEach((I, i) => {
+    grp('Enemy space', encRows('e'));
+    grp('Your space', encRows('a'));
+    const inc = [];
+    G.intents.forEach(I => {
       if (I.done || I.hidden) return; const d = D(G.c[I.uid].id);
       const here = I.lane === l || (I.tgt && I.tgt.k === 'unit' && G.c[I.tgt.uid] && G.c[I.tgt.uid].lane === l) || (I.tgt && I.tgt.k === 'lane' && I.tgt.lane === l);
-      if (here) rows.push(`<li class="lt-inc">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>incoming · ${d.speed === 'fast' ? 'Fast' : 'Slow'}</small><br>${esc(d.type === 'unit' ? 'Enters this lane.' : d.text || '')}</span></li>`);
+      if (here) inc.push(item('lt-inc', d.id, d.name, `Incoming · ${d.speed === 'fast' ? 'Fast' : 'Slow'}`, d.type === 'unit' ? 'Enters this lane.' : d.text));
     });
-    const seen = new Set();
+    grp('Incoming', inc);
+    const fx = [], seen = new Set();
     for (const uid of [G.ally[l], G.enemy[l]]) {
       if (!uid) continue;
       for (const L of E.stats(G, uid).layers) {
         if (L.src === 'Status' || L.on === 'space' || !L.label) continue;
         const k = L.src + '|' + L.label; if (seen.has(k)) continue; seen.add(k);
-        rows.push(`<li class="lt-fx"><span><b>${esc(L.src || 'An effect')}</b>: ${esc(E.cname(G, uid))} ${esc(L.label)}${L.dur ? ` <small>(${esc(L.dur)})</small>` : ''}</span></li>`);
+        fx.push(`<li class="lt-fx"><span><b>${esc(L.src || 'An effect')}</b>: ${esc(E.cname(G, uid))} ${esc(L.label)}${L.dur ? ` <small>(${esc(L.dur)})</small>` : ''}</span></li>`);
       }
     }
-    for (const pi of own) for (const u of (G.players[pi] && G.players[pi].edicts) || []) {
-      const d = D(G.c[u].id); rows.push(`<li class="lt-edict">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>Edict · ${esc(G.players[pi].name)}</small><br>${esc((d.text || '').replace(/^Edict\.\s*/, ''))}</span></li>`);
-    }
-    if (!rows.length) return ''; // an empty lane with nothing on it: no hover card
+    grp('Other effects', fx);
+    if (!groups.length) return ''; // nothing on this lane but units: their own cards say it all
+    const eds = [];
+    for (const pi of own) for (const u of (G.players[pi] && G.players[pi].edicts) || []) { const d = D(G.c[u].id); eds.push(item('lt-edict', d.id, d.name, `Edict · ${G.players[pi].name}`, (d.text || '').replace(/^Edict\.\s*/, ''))); }
+    grp('Edicts in force', eds);
     const who = G.players.length > 1 ? ` · ${own.map(p => esc(G.players[p].name)).join(' & ')}` : '';
-    return `<div class="lanetip"><p class="tl"><b>Lane ${l + 1}</b>${who}${own.length > 1 ? ' · shared' : ''}</p><ul>${rows.join('')}</ul></div>`;
+    return `<div class="lanetip ${brief ? 'brief' : ''}"><p class="lth"><b>Lane ${l + 1}</b>${who}${own.length > 1 ? ' · shared' : ''}${G.ally[l] || G.enemy[l] ? '' : ' · <span>no units</span>'}</p>${groups.join('')}</div>`;
   }
   function unitTip(G, uid) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];
@@ -1350,6 +1361,10 @@
     const f = document.createElement('div'); f.className = 'lifepop ' + (n < 0 ? 'hurt' : 'heal') + ' ' + side; f.textContent = (n > 0 ? '+' : '−') + Math.abs(n);
     f.style.left = (r.x + r.w + 34) + 'px'; f.style.top = (r.y + r.h / 2) + 'px'; layer.appendChild(f); setTimeout(() => f.remove(), 1700);
     const orb = $(side === 'a' ? '.lifeorb' : '.crest'); if (orb && n < 0) { orb.classList.remove('lifeshake'); void orb.offsetWidth; orb.classList.add('lifeshake'); }
+    if (n < 0 && side === 'a') { // the bomb that was clamped to the gem goes off
+      const b = document.createElement('div'); b.className = 'lifeboom'; b.style.left = (r.x + r.w / 2) + 'px'; b.style.top = (r.y + r.h / 2) + 'px';
+      b.innerHTML = Array.from({ length: 12 }, (_, k) => `<i style="--a:${k * 30}deg;--d:${50 + (k * 23) % 40}px"></i>`).join(''); layer.appendChild(b); setTimeout(() => b.remove(), 1100);
+    }
   }
   function moRing(r, cls = '', wait = 0) {
     const layer = $('#fx'); if (!layer || !r) return; const c = ctr(r);

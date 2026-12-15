@@ -310,8 +310,11 @@ function enchTex(id, foe) {
   const [c, x] = hiCanvas(40, 40);
   x.fillStyle = '#0b0806'; x.beginPath(); x.moveTo(20, 0); x.lineTo(40, 20); x.lineTo(20, 40); x.lineTo(0, 20); x.fill();
   x.fillStyle = foe ? '#9a3a2a' : '#c9a24e'; x.beginPath(); x.moveTo(20, 2); x.lineTo(38, 20); x.lineTo(20, 38); x.lineTo(2, 20); x.fill();
-  x.save(); x.beginPath(); x.moveTo(20, 5); x.lineTo(35, 20); x.lineTo(20, 35); x.lineTo(5, 20); x.clip(); drawArt(x, id, 5, 5, 30, 30); x.restore();
-  return texOf(c);
+  const paint = () => { x.save(); x.beginPath(); x.moveTo(20, 5); x.lineTo(35, 20); x.lineTo(20, 35); x.lineTo(5, 20); x.clip(); drawArt(x, id, 5, 5, 30, 30); x.restore(); };
+  paint(); const t = texOf(c);
+  // the picture may still be loading: paint it again once it can be drawn
+  whenArt(id, () => { paint(); t.needsUpdate = true; st.dirty = true; });
+  return t;
 }
 
 // ---------- the post filter: posterise with an ordered dither, grade toward moonlight and firelight ----------
@@ -840,8 +843,13 @@ W.sync = function (G, o = {}) {
     const ek = e.uid; eseen.add(ek);
     let v = st.ench.get(ek);
     if (!v) { const c = G.c[e.uid]; const m = new THREE.Mesh(new THREE.PlaneGeometry(.46 * L.s, .46 * L.s), new THREE.MeshLambertMaterial({ map: enchTex(c ? c.id : '', e.foe), transparent: true, alphaTest: .4, emissive: '#fff', emissiveIntensity: .3 })); m.rotation.order = 'YXZ'; m.renderOrder = 4; crisp(m); v = { m }; st.ench.set(ek, v); st.ring.add(m); m.material.emissiveMap = m.material.map; }
-    const r = e.side === 'a' ? L.Ra + L.ah / 2 - .05 : L.Re - L.eh / 2 + .05, a = L.th(e.lane) + ((e.side === 'a' ? L.aw : L.ew) / 2) / r;
-    v.m.position.set(Math.sin(a) * r, .1, Math.cos(a) * r); v.m.rotation.set(-Math.PI / 2, a, 0); v.side = e.side; v.lane = e.lane; v.a = a; v.r = r;
+    // On an empty space the Enchant is a large rune in the middle of it; under a unit, a token at the corner.
+    const occ = !!(B.sp[e.side + '-' + e.lane] && (B.sp[e.side + '-' + e.lane].uid || B.sp[e.side + '-' + e.lane].ghost != null));
+    const rc = e.side === 'a' ? L.Ra : L.Re, r = occ ? (e.side === 'a' ? L.Ra + L.ah / 2 - .05 : L.Re - L.eh / 2 + .05) : rc;
+    const a = occ ? L.th(e.lane) + ((e.side === 'a' ? L.aw : L.ew) / 2) / r : L.th(e.lane);
+    const sc = occ ? 1.3 : 2.6; v.m.scale.set(sc, sc, sc);
+    v.m.position.set(Math.sin(a) * r, occ ? .1 : .03, Math.cos(a) * r); v.m.rotation.set(-Math.PI / 2, a, 0); v.side = e.side; v.lane = e.lane; v.a = a; v.r = r; v.occ = occ;
+    const hov = st.hover && +st.hover.split('-')[1] === e.lane; v.m.material.emissiveIntensity = hov ? .9 : .45;
   }
   for (const [k, v] of st.ench) if (!eseen.has(k)) { st.ring.remove(v.m); v.m.geometry.dispose(); v.m.material.map.dispose(); v.m.material.dispose(); st.ench.delete(k); }
   const dseen = new Set();
@@ -1217,7 +1225,8 @@ function stepHighlights(dt) {
       if (c.includes(' t-atk ')) { col = '#ff4a34'; a = .75; } else if (c.includes(' t-move ')) { col = '#4aa8ff'; a = .75; } else if (c.includes(' t-play ')) { col = '#ffd060'; a = .7; } else if (c.includes(' t-spell ')) { col = '#9a7aff'; a = .75; }
       else if (c.includes(' qtgt ')) { col = '#ffb040'; a = .6; }
       if (a) a *= pulse; if (drop) a = 1.25;
-      if (!a && st.hover === h.side + '-' + h.l) { col = '#fff2c8'; a = .18; }
+      if (!a && st.hover === h.side + '-' + h.l) { col = '#fff2c8'; a = .32; }
+      else if (!a && st.hover && +st.hover.split('-')[1] === h.l) { col = '#fff2c8'; a = .2; } // the rest of the hovered lane
       if (!a && c.includes(' mine ') && !sp.uid) { col = '#d0b080'; a = .06; }
     }
     h.cur = lerp(h.cur, a, 1 - Math.exp(-dt * 12)); h.col.set(col);
