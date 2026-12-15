@@ -99,6 +99,7 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function rid8() { return Math.random().toString(36).slice(2, 10); }
   const ACC = { token: '', name: '', open: false, busy: false, err: '', tab: 'up' };
+  UI.menu = 'title'; // title, main, solo or online (the deckbuilder is UI.decks)
   try { const a = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); if (a && a.token && a.name) { ACC.token = a.token; ACC.name = a.name; ACC.dev = !!a.dev; } } catch (e) { /* storage unavailable */ }
   // The stand-alone edition (window.DT_LOCAL, as published outside the game server) has no accounts:
   // your collection and decks stay in this browser, and there are no testing tools.
@@ -160,38 +161,23 @@
       // A new account starts fresh, with 3 random rulers from different factions.
       const fresh = kind === 'up' ? Object.assign(blankProf(), { rulers: startRulers() }) : null;
       const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: fresh } : { name: name.trim(), pass });
-      setAccount(j.token, j.name, j.data || fresh, j.dev); ensureStart(); fixMine(); ACC.open = false; ACC.pv = '';
+      setAccount(j.token, j.name, j.data || fresh, j.dev); ensureStart(); fixMine(); ACC.open = false; ACC.pv = ''; UI.menu = 'main';
       toast(kind === 'up' ? `Account created. Welcome, ${j.name}. Your rulers: ${PROF.rulers.map(r => RULERS.find(x => x.id === r).name).join(', ')}.` : `Signed in as ${j.name}.`);
     } catch (e) { ACC.err = e.message; }
     ACC.busy = false; render();
   }
   async function accSignOut() {
     try { if (ACC.token) await api('POST', 'logout'); } catch (e) { /* signed out here either way */ }
-    setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; toast('Signed out.'); render();
+    setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; UI.menu = 'title'; UI.decks = false; toast('Signed out.'); render();
   }
   // On load, refresh the account's collection from the server.
   if (ACC.token && !LOCAL) api('GET', 'me').then(j => { if (!!j.dev !== !!ACC.dev) setAccount(ACC.token, ACC.name, j.data, j.dev); PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
     .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
-  // Signed out, the whole app is this page: you need an account to play.
-  function gateView() {
-    const f = ACC.tab !== 'in';
-    return `<main class="setup gate"><section class="hero"><div class="hcopy"><h1>The Dragon Tower</h1>
-      <p>A co-op lane battler for two to four players: play with friends online, or solo with AI teammates. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do.</p>
-      <p>You need an account to play. It keeps your unlocked cards, rulers and decks on any device. A new account starts with every common card and <b>3 random rulers</b>, each from a different faction; you find the rest in packs.</p></div></section>
-      <section class="cfg acc"><div class="seg" role="tablist">${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}</div>
-        <p class="muted">${f ? 'No email needed: pick a name and a password.' : 'Sign in to load your cards, rulers and decks.'}</p>
-        <form class="accform" data-a="accform" data-v="${f ? 'up' : 'in'}" onsubmit="return false">
-          <label>Name <input id="accname" autocomplete="username" maxlength="20" required value="${esc(ACC.nv || '')}"></label>
-          <label>Password <input id="accpass" type="password" autocomplete="${f ? 'new-password' : 'current-password'}" maxlength="200" required value="${esc(ACC.pv || '')}"></label>
-          ${ACC.err ? `<p class="bad" role="alert">${esc(ACC.err)}</p>` : ''}
-          <div class="row">${btn('accgo', ACC.busy ? 'Please wait…' : f ? 'Create account' : 'Sign in', `data-v="${f ? 'up' : 'in'}" ${ACC.busy ? 'disabled' : ''}`, 'primary')}</div>
-        </form></section></main>`;
-  }
   function accountView() {
     const f = ACC.tab === 'up';
     const body = ACC.token
-      ? `<p>Signed in as <b>${esc(ACC.name)}</b>. Your unlocked cards and decks are saved to this account.</p>${ACC.dev ? '<p>Developer account: every card and ruler is unlocked.</p>' : ''}
-         <p class="muted">Unlocked: ${plural(Object.keys(PROF.coll).length, 'uncommon or rare card', 'uncommon or rare cards')} and ${plural(PROF.rulers.length, 'ruler', 'rulers')} of ${RULERS.length}. ${plural(PROF.decks.length, 'saved deck', 'saved decks')}.</p>
+      ? `<p>Signed in as <b>${esc(ACC.name)}</b>${ACC.dev ? ' (developer: everything unlocked)' : ''}</p>
+         <ul class="accstats"><li><b>${PROF.rulers.length}</b>/${RULERS.length} rulers</li><li><b>${Object.keys(PROF.coll).length}</b> uncommon or rare cards</li><li><b>${PROF.decks.length}</b> decks</li></ul>
          <div class="row">${btn('accout', 'Sign out')}${btn('accclose', 'Close', '', 'primary')}</div>`
       : `<div class="seg" role="tablist">${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}</div>
          <p class="muted">${f ? 'No email needed: pick a name and a password. You start with every common card and 3 random rulers, each from a different faction. Packs unlock the rest.' : 'Sign in to load your unlocked cards and decks on any device.'}</p>
@@ -502,46 +488,71 @@
   }
   const btn = (a, label, extra = '', cls = '') => `<button type="button" class="b ${cls}" data-a="${a}" ${extra}>${label}</button>`;
 
-  // ---------- setup screen ----------
-  function setupView() {
+  // ---------- menus ----------
+  // Title Screen (account) → Main Screen (Play online, Play solo, Deckbuilder) → each sub-screen.
+  // UI.menu is this page's own place in the menus; the shared state only says the table is setting up.
+  const LOGO = (cls = '') => `<div class="logo ${cls}"><i class="sigil" aria-hidden="true"></i><h1>The Dragon Tower</h1><p>A co-op lane battler</p></div>`;
+  const subHead = (title, extra = '', back = 'back') => `<div class="subhead">${btn(back, '<span aria-hidden="true">◂</span> Back', '', 'quiet')}<h2>${title}</h2><span class="grow"></span>${extra}</div>`;
+  function titleView() {
+    let panel;
+    if (ACC.token) {
+      panel = LOCAL ? btn('continue', 'Play', '', 'primary big')
+        : `<p class="who">Signed in as</p><p class="accname">${esc(ACC.name)}</p>${btn('continue', 'Play', '', 'primary big')}
+          <button type="button" class="linkb" data-a="swapacc">Not you? Use another account</button>`;
+    } else {
+      const f = ACC.tab !== 'in';
+      panel = `<div class="seg tabs" role="tablist">${btn('acctab', 'New account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}</div>
+        <form class="accform" data-a="accform" data-v="${f ? 'up' : 'in'}" onsubmit="return false">
+          <label>Name <input id="accname" autocomplete="username" maxlength="20" required value="${esc(ACC.nv || '')}"></label>
+          <label>Password <input id="accpass" type="password" autocomplete="${f ? 'new-password' : 'current-password'}" maxlength="200" required value="${esc(ACC.pv || '')}"></label>
+          ${ACC.err ? `<p class="bad" role="alert">${esc(ACC.err)}</p>` : ''}
+          ${btn('accgo', ACC.busy ? 'Please wait…' : f ? 'Create account' : 'Sign in', `data-v="${f ? 'up' : 'in'}" ${ACC.busy ? 'disabled' : ''}`, 'primary big')}
+        </form>${f ? '<p class="muted small">No email needed. You start with every common card and 3 rulers.</p>' : ''}`;
+    }
+    return `<main class="title">${LOGO()}<section class="tpanel" aria-label="Account">${panel}</section><p class="tfoot">Playtest build</p></main>`;
+  }
+  function mainView() {
+    const saved = isClient() ? null : loadSaved(), canResume = saved && saved.screen && saved.screen !== 'setup' && saved.run;
+    const open = ON.status === 'ready' ? tableList().filter(t => t.open || t.room).length : 0;
+    const tile = (a, pic, name, sub, badge = '') => `<button type="button" class="mtile" data-a="${a}">${art(pic, 'mart')}<b>${name}</b><span>${sub}</span>${badge}</button>`;
+    return `<main class="menu mainmenu">${online() ? '' : tablesBanner()}${LOGO('small')}
+      <nav class="mtiles" aria-label="Main menu">
+        ${tile('goonline', 'e_warlord', 'Play online', online() ? `At table ${esc(ON.code)}` : 'Host or join a table', open && !online() ? `<em class="mbadge">${open} open</em>` : '')}
+        ${tile('gosolo', 'e_golem', 'Play solo', 'With AI teammates')}
+        ${tile('godecks', 'e_warlock', 'Deckbuilder', plural(PROF.decks.length, 'deck', 'decks'))}
+      </nav>
+      ${canResume ? `<div class="mresume">${btn('resume', 'Continue saved game', '', 'big')}</div>` : ''}</main>`;
+  }
+  function soloView() { return `<main class="menu sub">${subHead('Play solo')}${setupPanel()}</main>`; }
+  function onlineView() {
+    if (!online()) return `<main class="menu sub">${subHead('Play online')}${lobbyHTML()}</main>`;
+    const leave = isHost() ? btn('n-close', 'Close table') : btn('n-leave', 'Leave table');
+    return `<main class="menu sub">${subHead(`Table ${esc(ON.code)}`, btn('n-invite', 'Copy invite link', 'data-i="-1"') + leave)}${seatsPanel()}${setupPanel()}</main>`;
+  }
+  // The settings for a game: seats, factions, rulers, decks, mode. Online, the host sets the table and each player their own seat.
+  function setupPanel() {
     fixMine();
-    const st = S.setup, saved = isClient() ? null : loadSaved(), dis = isClient() ? 'disabled' : '';
-    const canResume = saved && saved.screen && saved.screen !== 'setup' && saved.run;
+    const st = S.setup, dis = isClient() ? 'disabled' : '';
     const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
     const pl = st.players.slice(0, st.n).map((p, i) => {
       const rulers = RULERS.filter(r => r.fac === p.faction), dd = setsSeat(i) ? '' : 'disabled';
       const locked = r => mySeat(i) && !ownsRuler(r.id);
       const decks = mySeat(i) ? PROF.decks.filter(d => d.faction === p.faction && !DECK.problems(p.ruler, d.cards).length) : [];
-      const deckSel = mySeat(i) ? `<label class="sel">Deck <select data-a="sdeck" data-i="${i}">${[`<option value="">Starter deck (${DECK.size(p.ruler)} cards)</option>`, ...decks.map(d => `<option value="${esc(d.id)}" ${p.deckId === d.id ? 'selected' : ''}>${esc(d.name)} (${d.cards.length} cards)</option>`)].join('')}</select></label>
-        ${btn('godecks', 'Build decks')}` : p.deckName && !isAI(i) ? `<span class="muted">Deck: ${esc(p.deckName)}</span>` : '<span class="muted">Starter deck</span>';
+      const deckSel = mySeat(i) ? `<label class="sel">Deck <select data-a="sdeck" data-i="${i}">${[`<option value="">Starter deck</option>`, ...decks.map(d => `<option value="${esc(d.id)}" ${p.deckId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`)].join('')}</select></label>
+        ${btn('godecks', 'Edit decks', '', 'quiet')}` : `<span class="muted">${p.deckName && !isAI(i) ? 'Deck: ' + esc(p.deckName) : 'Starter deck'}</span>`;
       return `<div class="pset" style="--pc:${pc(i)}">
-        <h3>Player ${i + 1} <span class="who">${esc(seatWho(i))}</span></h3>
-        <div class="seg" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => { const no = mySeat(i) && !ownedIn(f).length; return `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" ${dd || (no ? 'disabled title="Locked: you have no ruler from this faction yet. Rulers are found in packs."' : '')}>${FACTIONS[f].name}${no ? ' 🔒' : ''}</button>`; }).join('')}</div>
-        <p class="muted">${esc(FACTIONS[p.faction].blurb)}</p>
+        <h3>P${i + 1} <span class="who">${esc(seatWho(i))}</span></h3>
+        <div class="seg facs" role="group" aria-label="Faction for player ${i + 1}">${FACS.map(f => { const no = mySeat(i) && !ownedIn(f).length; return `<button type="button" class="${p.faction === f ? 'on' : ''}" data-a="sfac" data-i="${i}" data-v="${f}" title="${esc(FACTIONS[f].blurb)}" ${dd || (no ? 'disabled' : '')}>${FACTIONS[f].name}${no ? ' 🔒' : ''}</button>`; }).join('')}</div>
+        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''} ${locked(r) ? 'locked' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" data-h="d:${r.id}" ${dd || (locked(r) ? 'disabled' : '')}>${art(r.id, 'rart')}
+          <b>${esc(r.name)}</b><i class="rtitle">${esc(r.title)}</i>${locked(r) ? '<span class="lock">Locked</span>' : `<span class="pass">${esc(r.passive)}</span>`}</button>`).join('')}</div>
         <div class="row deckrow">${deckSel}</div>
-        <div class="rulers">${rulers.map(r => `<button type="button" class="ruler-pick ${p.ruler === r.id ? 'on' : ''} ${locked(r) ? 'locked' : ''}" data-a="sruler" data-i="${i}" data-v="${r.id}" ${dd || (locked(r) ? 'disabled' : '')}>${art(r.id, 'rart')}
-          ${locked(r) ? '<span class="lock">Locked · found in packs</span>' : ''}<b>${esc(r.name)}</b><i class="rtitle">${esc(r.title)}</i>${r.lore ? `<span class="lore">${esc(r.lore)}</span><span class="style"><b>Playstyle:</b> ${esc(r.style)}</span>` : ''}<span>Passive: ${esc(r.passive)}</span><span>Signature: <b>${esc(D(r.sig).name)}</b> (${esc(sigNote(r))}). ${esc(D(r.sig).text)}</span>${r.deckRule ? `<span class="muted">Deck: ${esc(r.deckRule.text)}</span>` : ''}</button>`).join('')}</div>
       </div>`;
     }).join('');
-    return `<main class="setup">
-      ${online() ? '' : tablesBanner()}<section class="hero">
-        <div class="hcopy"><h1>The Dragon Tower</h1>
-        <p>A co-op lane battler for two to four players: play with friends online, or solo with AI teammates. Lead a faction of Dragontierra up the Dragon Tower, floor by floor, against foes who show you what they're about to do, then turn the fight with your ruler's signature card.</p>
-        ${LOCAL ? '<p class="muted">Your collection and decks are kept in this browser.</p>' : '<p class="muted">Playtest build: names, numbers and art can still change.</p>'}</div>
-        <div class="minib" aria-hidden="true">${Array.from({ length: 7 }, (_, l) => `<span class="ml"><i class="me${[1, 4].includes(l) ? ' f' : ''}"></i><i class="ma${[2, 3, 5].includes(l) ? ' f' : ''}"></i></span>`).join('')}</div>
-      </section>
-      ${online() ? seatsPanel() : lobbyHTML()}
-      <section class="cfg">
-        ${`<div class="row"><h2>Players</h2><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div>
-          <p class="muted">${online() ? 'Each player plays on their own screen. An AI teammate plays any seat nobody takes.' : 'You play P1 and AI teammates play the other seats. To play with friends, host a table under Play online: each player joins on their own screen.'} ${7 * st.n} lanes in a ring: each player shares a lane with the players on both sides.</p></div>`}
-        <div class="psets">${pl}</div>
-        <div class="row"><h2>Mode</h2>
-          <div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
-          ${st.mode === 'run' ? '<p class="muted">Battle → Battle → Event → Battle → Elite → Boss. Life carries over, and you open a pack at the end.</p>' : `<label class="sel">Encounter <select id="enc" data-a="senc" ${dis}>${encOpts}</select></label>`}
-        </div>
-        <div class="row go">${isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big') + btn('godecks', 'Deckbuilder', '', 'big') + (canResume ? btn('resume', 'Continue saved game', '', 'big') : '')}</div>
-      </section>
-    </main>`;
+    const count = isClient() || online() ? '' : `<div class="opt1"><span class="lbl">Players</span><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div></div>`;
+    const mode = `<div class="opt1"><span class="lbl">Mode</span><div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
+      ${st.mode === 'run' ? '<span class="muted" title="Battle, Battle, Event, Battle, Elite, Boss. Life carries over, and you open a pack at the end.">6 floors, then a pack</span>' : `<select id="enc" data-a="senc" aria-label="Encounter" ${dis}>${encOpts}</select>`}</div>`;
+    const go = isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big');
+    return `<section class="cfg setupp"><div class="opts">${count}${mode}<span class="grow"></span>${go}</div><div class="psets">${pl}</div></section>`;
   }
 
   // ---------- battle screen ----------
@@ -550,11 +561,12 @@
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token && !LOCAL ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
     const pix = W3 ? `<label class="sel small">Picture <select id="pixf" title="How the table is drawn">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
-    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `${brand}<span class="grow"></span>${pix}${acct}${btn('help', 'Rules and help')}`;
+    const books = btn('rules', 'Rulebook') + btn('help', 'Help');
+    if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `<button type="button" class="brandb" data-a="${UI.decks ? 'dbback' : 'back'}" title="Main menu">${brand}</button><span class="grow"></span>${acct}${books}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
     return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
-      ${pix}${S.screen === 'battle' && !isClient() && !LOCAL ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${btn('help', 'Help')}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
+      ${pix}${S.screen === 'battle' && !isClient() && !LOCAL ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
   }
   // The online strip: the table, its seats, and how to invite people.
   function onlineBar() {
@@ -1090,20 +1102,17 @@
       const head = `<label class="dbname">Deck name <input id="dbname" maxlength="40" value="${esc(DB.name)}"></label>
         <div class="dbruler"><span>Ruler</span><div class="seg small">${rulers.map(r => `<button type="button" class="${E2.ruler === r.id ? 'on' : ''}" data-a="dbruler" data-v="${r.id}" data-h="d:${r.id}" ${ownsRuler(r.id) ? '' : 'disabled title="Locked: found in packs"'}>${esc(r.name)}${ownsRuler(r.id) ? '' : ' 🔒'}</button>`).join('')}</div></div>`;
       const foot = `${probs.length ? `<span class="bad">${esc(probs.join(' '))}</span>` : ''}${btn('dbsave', 'Save deck', probs.length ? 'disabled' : '', 'primary')}${btn('dbstarter', 'Start from the starter deck')}${btn('dbclear', 'Clear')}${btn('dbcancel', 'Cancel')}`;
-      return `<main class="eventpage decks"><section class="hero ev"><h1>${E2.id ? 'Edit deck' : 'New deck'} · ${esc(FACTIONS[E2.faction].name)}</h1>
-        <p class="muted">Click a card to add it; click a card in the deck list to take one out. Hover any card to read it, or hold Alt for a closer look. Greyed cards are still locked: open packs at the end of runs to unlock them.</p></section>
+      return `<main class="menu sub decks">${subHead(`${E2.id ? 'Edit deck' : 'New deck'} · ${esc(FACTIONS[E2.faction].name)}`, '<span class="muted">Click a card to add it, or to take it out of the deck list. Hold Alt for a closer look.</span>', 'dbcancel')}
         <section class="cfg">${builder({ pool: ownedColl(), faction: E2.faction, ruler: E2.ruler, deck: E2.cards, add: 'dbadd', rem: 'dbrem', locked: true, head, foot })}</section></main>`;
     }
     const list = PROF.decks.map(d => { const r = RULERS.find(x => x.id === d.ruler); return `<div class="dbitem" style="--fc:var(--f${d.faction})"><span data-h="d:${d.ruler}">${art(d.ruler, 'rart')}</span>
       <div><b>${esc(d.name)}</b><span class="muted">${esc(FACTIONS[d.faction].name)} · ${esc(r ? r.name : '')} · ${d.cards.length} cards${d.cards.length < 30 ? ' (unfinished)' : ''}</span></div>
       <div class="row">${btn('dbedit', 'Edit', `data-v="${esc(d.id)}"`, 'primary')}${btn('dbcopy', 'Copy', `data-v="${esc(d.id)}"`)}${DB.confirm === d.id ? btn('dbdel', 'Really delete?', `data-v="${esc(d.id)}"`, 'danger') : btn('dbdelask', 'Delete', `data-v="${esc(d.id)}"`)}</div></div>`; }).join('');
     const nOwned = Object.keys(PROF.coll).length, nAll = PLAYER_CARDS.filter(d => d.fac && (d.rar === 'U' || d.rar === 'R')).length;
-    return `<main class="eventpage decks"><section class="hero ev"><h1>Deckbuilder</h1>
-      <p>Build decks from the cards you've unlocked, then pick one for a player before you start a run.</p>
-      <p class="muted">Collection: every common, ${nOwned} of ${nAll} uncommons and rares, ${PROF.rulers.length} of ${RULERS.length} rulers. ${LOCAL ? 'Kept in this browser.' : `Saved to ${esc(ACC.name)}'s account.`}</p></section>
+    return `<main class="menu sub decks">${subHead('Deckbuilder', `<span class="muted">${nOwned}/${nAll} uncommons and rares · ${PROF.rulers.length}/${RULERS.length} rulers</span>`, 'dbback')}
       <section class="cfg"><div class="row"><h2>New deck</h2><div class="seg" role="group" aria-label="Faction">${FACS.map(f => `<button type="button" class="${DB.newFac === f ? 'on' : ''}" data-a="dbnewfac" data-v="${f}" ${ownedIn(f).length ? '' : 'disabled title="Locked: you have no ruler from this faction yet. Rulers are found in packs."'}>${esc(FACTIONS[f].name)}${ownedIn(f).length ? '' : ' 🔒'}</button>`).join('')}</div>${btn('dbnew', 'Build a deck', ownedIn(DB.newFac).length ? '' : 'disabled', 'primary')}</div>
         <h2>Your decks</h2><div class="dbitems">${list || '<p class="muted">No decks yet.</p>'}</div>
-        <div class="row">${btn('dbback', 'Back to the main menu', '', 'big')}</div></section></main>`;
+</section></main>`;
   }
   function dbClick(a, t) {
     const v = t.dataset.v, E2 = DB.edit;
@@ -1115,7 +1124,7 @@
       case 'dbedit': case 'dbcopy': { const d = PROF.decks.find(x => x.id === v); if (!d) return true; DB.edit = { id: a === 'dbedit' ? d.id : '', faction: d.faction, ruler: ownsRuler(d.ruler) ? d.ruler : (ownedIn(d.faction)[0] || {}).id || d.ruler, cards: d.cards.slice() }; DB.name = a === 'dbcopy' ? d.name + ' (copy)' : d.name; DB.mode = 'edit'; DB.fac = 'own'; DB.q = ''; return true; }
       case 'dbdelask': DB.confirm = v; return true;
       case 'dbdel': PROF.decks = PROF.decks.filter(x => x.id !== v); DB.confirm = ''; saveProf(); toast('Deck deleted.'); return true;
-      case 'dbback': UI.decks = false; DB.mode = 'list'; return true;
+      case 'dbback': UI.decks = false; DB.mode = 'list'; UI.menu = UI.deckFrom || 'main'; return true;
       case 'dbcancel': DB.mode = 'list'; DB.edit = null; return true;
       case 'dbruler': if (E2 && ownsRuler(v) && RULERS.some(r => r.id === v && r.fac === E2.faction)) E2.ruler = v; return true;
       case 'dbclear': if (E2) E2.cards = []; return true;
@@ -1430,13 +1439,17 @@
     const focusA = document.activeElement && document.activeElement.dataset ? [document.activeElement.dataset.a, document.activeElement.dataset.uid, document.activeElement.dataset.i, document.activeElement.dataset.v] : null;
     const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     const top = $('#topin'); if (top) top.innerHTML = topBar();
-    let html = ACC.token ? onlineBar() : '';
     if (S.screen === 'decks') S.screen = 'setup'; // older saves kept the deckbuilder as a screen
     if (S.screen !== 'setup' && S.screen !== 'wait') UI.decks = false; // the game started: leave the deckbuilder
-    if (!ACC.token) html += gateView();
+    if (online() && UI.menu === 'title') UI.menu = 'online'; // an invite link took this page straight to a table
+    const title = !ACC.token || (UI.menu === 'title' && S.screen === 'setup');
+    document.body.classList.toggle('titlescr', title);
+    // the table strip, except where the table's own seats are already on the page
+    let html = ACC.token && !title && !(S.screen === 'setup' && UI.menu === 'online' && !UI.decks) ? onlineBar() : '';
+    if (title) html += titleView();
     else if (UI.decks) html += decksView();
     else if (S.screen === 'wait') html += waitView();
-    else if (S.screen === 'setup') html += setupView();
+    else if (S.screen === 'setup') html += UI.menu === 'solo' && !online() ? soloView() : UI.menu === 'online' ? onlineView() : mainView();
     else if (S.screen === 'battle') html += battleView();
     else if (S.screen === 'event') html += eventView();
     else if (S.screen === 'pack') html += packView();
@@ -1595,7 +1608,8 @@
     }
   }
   function helpView() {
-    return `<div class="ov" data-a="closehelp-bg"><div class="dlg wide help" role="dialog" aria-label="Help">${$('#helptext').innerHTML}<div class="row">${btn('closehelp', 'Close', '', 'primary')}</div></div></div>`;
+    const rules = UI.help === 'rules';
+    return `<div class="ov" data-a="closehelp-bg"><div class="dlg wide help" role="dialog" aria-label="${rules ? 'Rulebook' : 'Help'}">${$(rules ? '#rulestext' : '#helptext').innerHTML}<div class="row">${btn('closehelp', 'Close', '', 'primary')}</div></div></div>`;
   }
 
   // ---------- input ----------
@@ -1633,7 +1647,7 @@
       case 'sn': doCmd({ k: 'sn', v: +t.dataset.v }); break;
       case 'sfac': doCmd({ k: 'sfac', i: +t.dataset.i, v: t.dataset.v, r: (ownedIn(t.dataset.v)[0] || {}).id, coll: isClient() ? sentColl() : undefined }); break;
       case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? sentColl() : undefined }); break;
-      case 'godecks': openDecks(); break;
+      case 'godecks': UI.deckFrom = UI.menu; openDecks(); break;
       case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
       case 'start': if (isClient()) return; newRun(); return;
       case 'resume': { if (isClient()) return; const s = loadSaved(); if (s) { S = s; UI.undo = []; UI.sel = null; UI.cd = null; if (isHost()) fixSeats(); if (S.G) { UI.pi = firstMine(S.G); changed(); } render(); schedule(300); } return; }
@@ -1642,11 +1656,17 @@
       case 'n-join': joinTable(t.dataset.v, t.dataset.i != null ? +t.dataset.i : -1); return;
       case 'n-invite': copyInvite(+t.dataset.i); return;
       case 'n-retry': startOnline(); return;
-      case 'n-see': { const l = document.getElementById('lobby'); if (l) { l.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const h = l.querySelector('h3') || l.querySelector('h2'); if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.focus({ preventScroll: true }); } } return; }
+      case 'n-see': UI.menu = 'online'; render(); return;
       case 'n-leave': leaveTable(); return;
       case 'n-close': closeTable(); return;
       case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
-      case 'help': UI.help = true; break;
+      case 'help': UI.help = 'help'; break;
+      case 'rules': UI.help = 'rules'; break;
+      case 'continue': UI.menu = 'main'; break;
+      case 'swapacc': accSignOut(); return;
+      case 'gosolo': if (online()) { UI.menu = 'online'; break; } UI.menu = 'solo'; break;
+      case 'goonline': UI.menu = 'online'; break;
+      case 'back': UI.menu = 'main'; break;
       case 'acc': ACC.open = true; ACC.err = ''; break;
       case 'accclose': ACC.open = false; break;
       case 'accclose-bg': if (e.target === t) ACC.open = false; else return; break;
@@ -1658,7 +1678,7 @@
       case 'closepile': UI.pile = null; break;
       case 'closepile-bg': if (e.target === t) UI.pile = null; else return; break;
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
-      case 'quit': UI.pile = null; if (isClient()) { leaveTable(); return; } clearTimeout(timer); S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
+      case 'quit': UI.pile = null; if (isClient()) { leaveTable(); UI.menu = 'online'; return; } clearTimeout(timer); UI.menu = isHost() ? 'online' : 'main'; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
       case 'tools': if (isClient() || LOCAL) return; UI.tools = !UI.tools; break;
       case 'stab': UI.stab = t.dataset.v; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
@@ -2113,16 +2133,16 @@
     const tiles = Array.from({ length: n }, (_, i) => {
       const st = seats[i], p = S.setup.players[i];
       if (!st) return `<li class="seat open" style="--pc:${pc(i)}">
-        <button type="button" class="seatbtn" data-a="n-invite" data-i="${i}"><b>P${i + 1}</b><span>Open seat · AI teammate</span><small>Click to copy an invite link</small></button>
+        <button type="button" class="seatbtn" data-a="n-invite" data-i="${i}"><b>P${i + 1}</b><span>Open seat · AI teammate</span><small>Copy invite</small></button>
         ${watcher || (host && i === n - 1 && n > 2) ? `<div class="seatx">${watcher ? btn('n-seat', 'Sit here', `data-i="${i}"`, 'primary') : ''}${host && i === n - 1 && n > 2 ? btn('sn', 'Remove seat', `data-v="${n - 1}"`) : ''}</div>` : ''}</li>`;
       const me = mySeat(i) && (host ? !!st.host : st.peer === ON.peer), r = RULERS.find(x => x.id === p.ruler);
       return `<li class="seat" style="--pc:${pc(i)}"><div class="seatbtn"><b>P${i + 1}</b><span>${esc(nm(st.name) || 'Player')}${st.host ? ' <i class="tag">Host</i>' : ''}${me ? ' <i class="tag you">You</i>' : ''}</span>
         <small>${esc(FACTIONS[p.faction].name)}${r ? ` · ${esc(r.name)}` : ''}${host && st.peer && ON.miss[st.peer] ? ' · reconnecting…' : ''}</small></div>
         ${isClient() && me ? `<div class="seatx">${btn('n-seat', 'Watch instead', 'data-i="-1"')}</div>` : ''}</li>`;
     }).join('');
-    const add = host && n < 4 ? `<li class="seat add"><button type="button" class="seatbtn" data-a="sn" data-v="${n + 1}"><b>+</b><span>Add a seat</span><small>Then click it to copy an invite link</small></button></li>` : '';
-    return `<section class="cfg seats" aria-label="Seats"><div class="row"><h2>Seats at table ${esc(ON.code)}</h2>
-      <p class="muted">Click an open seat to copy an invite link to it.${host ? ' An AI teammate plays any seat nobody takes.' : watcher ? ' You\'re watching: choose Sit here to play.' : ''}</p></div>
+    const add = host && n < 4 ? `<li class="seat add"><button type="button" class="seatbtn" data-a="sn" data-v="${n + 1}"><b>+</b><span>Add a seat</span><small>Up to 4</small></button></li>` : '';
+    return `<section class="cfg seats" aria-label="Seats"><div class="row"><h2>Seats</h2>
+      <p class="muted">${watcher ? 'You\'re watching: choose Sit here to play.' : 'Open seats are played by AI. Click one to copy an invite.'}</p></div>
       <ol class="seatgrid">${tiles}${add}</ol></section>`;
   }
   function hostPeers(ps, ch) {
@@ -2350,7 +2370,7 @@
       : `<p class="muted">${t.taken} of ${t.n} seat${t.n > 1 ? 's' : ''} taken</p>`;
     return `<li class="tcard"><div class="th"><b>${esc(t.name)}'s table</b>${badge}<span class="grow"></span><span class="muted code">${t.code}</span></div>
       <p class="muted">${what}</p>${seats}
-      <div class="tgo">${btn('n-join', t.open || t.room ? 'Join' : 'Watch', `data-v="${t.code}" ${dis}`, t.open || t.room ? 'primary' : '')}<span class="muted">${t.open ? 'Join takes the first open seat.' : t.room ? 'Joining adds a seat.' : 'Every seat is taken; you can watch, and sit if one opens.'}</span></div></li>`;
+      <div class="tgo">${btn('n-join', t.open || t.room ? 'Join' : 'Watch', `data-v="${t.code}" ${dis}`, t.open || t.room ? 'primary' : '')}</div></li>`;
   }
   // A strip at the top of the start screen, so open tables are seen before anything else.
   function tablesBanner() {
@@ -2366,21 +2386,17 @@
   function lobbyHTML() {
     let body;
     if (ON.status === 'connecting') body = '<p class="muted">Connecting…</p>';
-    else if (ON.status !== 'ready' && LOCAL) body = `<p class="muted">Online play needs you signed in to claude.ai with access to this page, and isn't available in this view. You can still play with AI teammates below.</p>
-      <div class="row">${btn('n-retry', 'Try again', '')}</div>`;
-    else if (ON.status !== 'ready') body = `<p class="bad">Couldn't reach the game server.</p>
-      <p>Check your connection, then try again. You can still play with AI teammates below.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
+    else if (ON.status !== 'ready' && LOCAL) body = `<p class="muted">Online play isn't available in this view.</p><div class="row">${btn('n-retry', 'Try again')}</div>`;
+    else if (ON.status !== 'ready') body = `<p class="bad">Couldn't reach the game server.</p><div class="row">${btn('n-retry', 'Try again', '', 'primary')}</div>`;
     else {
       const last = lastTable(), saved = loadSaved(), list = tableList();
-      const tables = list.length ? `<ul class="tables">${list.map(tableCard).join('')}</ul>`
-        : '<p class="muted">No tables are open right now. Host one, then click an open seat to copy an invite link for the people you want to play with.</p>';
-      body = `<div class="row"><label class="sel">Your name <input id="nname" type="text" maxlength="16" autocomplete="nickname" value="${esc(ON.me)}" placeholder="Name"></label>
+      const tables = list.length ? `<ul class="tables">${list.map(tableCard).join('')}</ul>` : '<p class="muted empty">No open tables. Host one and invite your friends.</p>';
+      body = `<div class="hostrow"><label class="sel">Your name <input id="nname" type="text" maxlength="16" autocomplete="nickname" value="${esc(ON.me)}" placeholder="Name"></label>
         ${btn('n-host', 'Host a table', ON.busy ? 'disabled' : '', 'primary')}${last && saved && saved.screen ? btn('n-reopen', 'Reopen your last table', ON.busy ? 'disabled' : '') : ''}</div>
         ${ON.err ? `<p class="bad">${esc(ON.err)}</p>` : ''}
-        <h3 tabindex="-1">Open tables${list.length ? ` <span class="badge">${list.length}</span>` : ''}</h3>${tables}
-        <p class="muted">The list updates by itself. The host's screen runs the game, so the host keeps this page open and chooses the settings below, before or after opening the table. People who join take open seats, and an AI teammate plays any seat nobody takes.</p>`;
+        <h3 tabindex="-1">Open tables${list.length ? ` <span class="badge">${list.length}</span>` : ''}</h3>${tables}`;
     }
-    return `<section class="cfg lobby" id="lobby" aria-label="Play online"><h2>Play online</h2>${body}</section>`;
+    return `<section class="cfg lobby" id="lobby" aria-label="Play online">${body}</section>`;
   }
   async function startOnline() {
     if (ON.room) return;
