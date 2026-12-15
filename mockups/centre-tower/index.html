@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Centre tower: mock-up</title>
+<meta name="claude:search" content="Mock-up of a miniature Dragon Tower as the centrepiece of the ring board in The Dragon Tower card game, rendered in the real game with a patched copy of world.js. Screenshots of the menu camera, run floors, boss phase flare, win and loss, the battle camera with 1 to 4 players in Pixel, Chunky and Crisp modes, the fade over cards, and a variant with a smaller banner. Finding: in the default battle camera the HUD hides the tower.">
+<style>
+:root{--bg:#0e0c12;--panel:#17141d;--line:#2f2836;--ink:#efe4cc;--muted:#b3a68f;--gold:#e2b04f;--warn:#ffb36b;--code:#221d29}
+[data-theme=light]{--bg:#f6f1e6;--panel:#fffaf0;--line:#dccfb8;--ink:#2a2118;--muted:#6b5c48;--gold:#9a6a12;--warn:#a2460f;--code:#efe6d4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1{font:600 clamp(28px,4vw,40px)/1.15 Georgia,serif;margin:0 0 6px;color:var(--gold)}
+h2{font:600 24px/1.2 Georgia,serif;margin:44px 0 6px;color:var(--gold)}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:6px 0 10px;max-width:78ch}
+.lede{color:var(--muted);font-size:17px}
+.note{border-left:4px solid var(--warn);background:var(--panel);padding:12px 16px;margin:18px 0;max-width:none}
+.note b{color:var(--warn)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));margin-top:14px}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;image-rendering:auto}
+figure.px img{image-rendering:pixelated}
+figcaption{padding:10px 12px 12px;font-size:14px;color:var(--muted)}
+figcaption b{color:var(--ink);font-weight:600}
+code{font:13px ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:3px}
+table{border-collapse:collapse;margin:10px 0;font-size:14px}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+.theme{position:fixed;right:14px;top:12px;font:13px system-ui;padding:8px 12px;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;cursor:pointer}
+ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="theme" aria-label="Switch light or dark page">Light page</button>
+<main>
+<h1>Centre tower: mock-up</h1>
+<p class="lede">A miniature Dragon Tower as the centrepiece of the ring board, on the stone dais and rune disc, behind the foe's frame. Every picture is from the real game running locally, with the proposed <code>centre-tower.js</code> and a patched copy of <code>world.js</code> served in place of the real one. The game's files are unchanged.</p>
+
+<p class="note"><b>Main finding:</b> as briefed, the tower can hardly be seen from the battle camera. The camera frames the near arc, and the HUD across the top covers the middle of the ring. With 2 players, the foe's frame already reaches the HUD, so the tower behind it sits under the panels. With 3 or 4 players, and on the solo board, the centre is further up still. Zoomed fully out with 2 players, only the crown and the top of the upper tier peek over the banner. The tower shows well in the menus, and in battle only if the banner gets smaller (variant B below) or the camera changes.</p>
+
+<h2>1. Menu camera</h2>
+<p>The tower stands on the dais in the middle of the empty ring, turning with it, with the dragon's heart floating in its broken crown in place of the heart that floated on its own.</p>
+<div class="grid">
+  <figure><a href="img/menu-ui.jpg"><img src="img/menu-ui.jpg" alt="Main menu with the tower and heart behind the logo and tiles" loading="lazy"></a><figcaption><b>Main menu, as players see it.</b> The logo and tiles cover most of it; the heart's red glow shows above the middle tile.</figcaption></figure>
+  <figure><a href="img/menu-camera.jpg"><img src="img/menu-camera.jpg" alt="Menu camera with the page hidden: small tower in the middle of the ring" loading="lazy"></a><figcaption><b>The same camera, page hidden.</b> From the menu camera's distance it is a small piece in the middle of the ring.</figcaption></figure>
+  <figure><a href="img/menu-close.jpg"><img src="img/menu-close.jpg" alt="Close view of the tower with a red crystal heart floating over the crown" loading="lazy"></a><figcaption><b>Close up.</b> Three fluted tiers ringed with shafts, the crumbled crown and two needles, floating stones, two rings of pale light. Floor bands unlit outside a run.</figcaption></figure>
+</div>
+
+<h2>2. Through a run (close-up camera)</h2>
+<p>A fixed camera beside the tower, past the edge of the banner, so the floor bands can be seen. Six bands, two per tier, from the bottom: Battle, Battle, Event, Battle, Elite, Boss.</p>
+<div class="grid">
+  <figure><a href="img/front-floor1.jpg"><img src="img/front-floor1.jpg" alt="Front view: the foe's frame like a banner with the tower rising behind it" loading="lazy"></a><figcaption><b>From the front.</b> The frame reads as a banner hung on the tower's face; the upper tier and crown rise above it.</figcaption></figure>
+  <figure><a href="img/run-floor1.jpg"><img src="img/run-floor1.jpg" alt="Side view, floor 1: bottom band pulsing, the rest dark" loading="lazy"></a><figcaption><b>Floor 1.</b> The bottom band pulses; nothing cleared yet.</figcaption></figure>
+  <figure><a href="img/run-floor4.jpg"><img src="img/run-floor4.jpg" alt="Floor 4: three gold bands, the fourth pale and pulsing" loading="lazy"></a><figcaption><b>Floor 4.</b> Floors 1 to 3 glow gold, floor 4 pulses pale, 5 and 6 are dark.</figcaption></figure>
+  <figure><a href="img/run-boss.jpg"><img src="img/run-boss.jpg" alt="Boss floor: five gold bands and a lit crown" loading="lazy"></a><figcaption><b>Boss.</b> Five floors gold, the sixth pulsing, and the crown lit.</figcaption></figure>
+  <figure><a href="img/run-boss-life30.jpg"><img src="img/run-boss-life30.jpg" alt="Boss at 30 percent life: rings of light dimmer" loading="lazy"></a><figcaption><b>Enemy life at 30%.</b> The rings of light dim with enemy life.</figcaption></figure>
+  <figure><a href="img/run-boss-phase.jpg"><img src="img/run-boss-phase.jpg" alt="Phase event: red glow at the crown, a stone falling" loading="lazy"></a><figcaption><b>Boss phase (half life).</b> The crown flares red, a stone breaks off the upper tier and falls, and the tower shakes for 0.7 s.</figcaption></figure>
+  <figure><a href="img/won-1.jpg"><img src="img/won-1.jpg" alt="Won, early: rings and crown out, bands still gold" loading="lazy"></a><figcaption><b>Won, 0.7 s in.</b> The rings of light go out, then the crown.</figcaption></figure>
+  <figure><a href="img/won-2.jpg"><img src="img/won-2.jpg" alt="Won, later: the top bands dark" loading="lazy"></a><figcaption><b>Won, 2 s in.</b> Then the floor bands, one by one from the top.</figcaption></figure>
+  <figure><a href="img/lost.jpg"><img src="img/lost.jpg" alt="Lost: bands, crown and rings red" loading="lazy"></a><figcaption><b>Lost.</b> Bands, crown and rings burn a slow pulsing red, with a red glow round the tower.</figcaption></figure>
+</div>
+
+<h2>3. Battle camera, as briefed</h2>
+<p>The real battle camera, in a run, on floor 1 or 2. In every case the tower is behind the banner and under the HUD.</p>
+<div class="grid">
+  <figure><a href="img/b2-battlecam.jpg"><img src="img/b2-battlecam.jpg" alt="Two players, battle camera" loading="lazy"></a><figcaption><b>2 players (wrapping ring of 14).</b></figcaption></figure>
+  <figure class="px"><a href="img/crop-b2-battlecam.jpg"><img src="img/crop-b2-battlecam.jpg" alt="Crop at twice the size: the frame's top meets the HUD" loading="lazy"></a><figcaption><b>2 players, crop at 2×.</b> The frame's top edge meets the HUD; the tower is above it, under the panels.</figcaption></figure>
+  <figure><a href="img/b3-battlecam.jpg"><img src="img/b3-battlecam.jpg" alt="Three players, battle camera" loading="lazy"></a><figcaption><b>3 players (ring of 21).</b> The middle of the ring is under the HUD.</figcaption></figure>
+  <figure><a href="img/b4-battlecam.jpg"><img src="img/b4-battlecam.jpg" alt="Four players, battle camera" loading="lazy"></a><figcaption><b>4 players (ring of 28).</b> The middle is above the top of the screen.</figcaption></figure>
+  <figure><a href="img/b1-battlecam.jpg"><img src="img/b1-battlecam.jpg" alt="Solo non-wrapping board, battle camera" loading="lazy"></a><figcaption><b>Solo, non-wrapping board of 7.</b> The frame shows at the top; the tower is behind it, under the HUD.</figcaption></figure>
+  <figure class="px"><a href="img/crop-b1-battlecam.jpg"><img src="img/crop-b1-battlecam.jpg" alt="Solo crop at twice the size" loading="lazy"></a><figcaption><b>Solo, crop at 2×.</b></figcaption></figure>
+</div>
+<h3 style="margin-top:22px">Picture modes</h3>
+<p>The tower is drawn on the CRISP layer, at full resolution like the cards and the foe frame, so it looks the same in all three modes; its stone is a 32-pixel tile with nearest filtering, to sit with the pixel look. Only the room behind changes.</p>
+<div class="grid">
+  <figure><a href="img/b4-battlecam.jpg"><img src="img/b4-battlecam.jpg" alt="Four players, Pixel" loading="lazy"></a><figcaption><b>4 players, Pixel.</b></figcaption></figure>
+  <figure><a href="img/b4-battlecam-chunky.jpg"><img src="img/b4-battlecam-chunky.jpg" alt="Four players, Chunky" loading="lazy"></a><figcaption><b>4 players, Chunky.</b></figcaption></figure>
+  <figure><a href="img/b4-battlecam-crisp.jpg"><img src="img/b4-battlecam-crisp.jpg" alt="Four players, Crisp (shown as Fine)" loading="lazy"></a><figcaption><b>4 players, Crisp</b> (labelled “Fine” in the Picture menu).</figcaption></figure>
+  <figure><a href="img/b1-battlecam-chunky.jpg"><img src="img/b1-battlecam-chunky.jpg" alt="Solo, Chunky" loading="lazy"></a><figcaption><b>Solo, Chunky.</b></figcaption></figure>
+  <figure><a href="img/b1-battlecam-crisp.jpg"><img src="img/b1-battlecam-crisp.jpg" alt="Solo, Crisp" loading="lazy"></a><figcaption><b>Solo, Crisp.</b></figcaption></figure>
+  <figure><a href="img/b1-side.jpg"><img src="img/b1-side.jpg" alt="Solo board, close-up of the tower on the larger dais" loading="lazy"></a><figcaption><b>Solo board, close up.</b> The solo dais is the largest (radius 4.4); the tower keeps one size on every board.</figcaption></figure>
+</div>
+
+<h2>4. Zoomed out, and the fade over cards</h2>
+<p>Scrolling out to the furthest zoom (1.6). With 2 players the crown and the top of the upper tier peek over the banner. To test the fade, every enemy space is filled: where a far-arc card lies behind the tower, the tower eases to 30%.</p>
+<div class="grid">
+  <figure><a href="img/b2-zoomout.jpg"><img src="img/b2-zoomout.jpg" alt="Two players zoomed out" loading="lazy"></a><figcaption><b>2 players, zoomed out.</b></figcaption></figure>
+  <figure><a href="img/b4-zoomout.jpg"><img src="img/b4-zoomout.jpg" alt="Four players zoomed out" loading="lazy"></a><figcaption><b>4 players, zoomed out.</b> Still under the HUD.</figcaption></figure>
+  <figure><a href="img/b1-zoomout.jpg"><img src="img/b1-zoomout.jpg" alt="Solo zoomed out" loading="lazy"></a><figcaption><b>Solo, zoomed out.</b> A small tower shows above the frame, near the HUD.</figcaption></figure>
+</div>
+<div class="grid two">
+  <figure class="px"><a href="img/crop-b2-zoomout-cards-fade.jpg"><img src="img/crop-b2-zoomout-cards-fade.jpg" alt="Crop: tower at 30 percent over a card" loading="lazy"></a><figcaption><b>Fade on:</b> the tower at 30% over the far-arc card behind it.</figcaption></figure>
+  <figure class="px"><a href="img/crop-b2-zoomout-cards-nofade.jpg"><img src="img/crop-b2-zoomout-cards-nofade.jpg" alt="Crop: tower opaque over a card" loading="lazy"></a><figcaption><b>Fade off, for comparison:</b> the tower hides most of that card.</figcaption></figure>
+</div>
+
+<h2>5. Variant B: a smaller banner</h2>
+<p>Not in the brief. The same build with the foe frame at 80% and lowered by 0.45, so more of the tower rises above it. With 2 players the upper tier, a ring of light and a floor band show in the battle camera, with the crown just under the HUD; with 4 players it is still hidden. A real fix for 3 and 4 players would need the camera or the HUD to leave room at the top.</p>
+<div class="grid">
+  <figure><a href="img/varB-b2.jpg"><img src="img/varB-b2.jpg" alt="Variant B, two players" loading="lazy"></a><figcaption><b>Variant B, 2 players.</b></figcaption></figure>
+  <figure class="px"><a href="img/crop-varB-b2.jpg"><img src="img/crop-varB-b2.jpg" alt="Variant B, crop at twice the size" loading="lazy"></a><figcaption><b>Variant B, 2 players, crop at 2×.</b> The tower's upper tier with a lit floor band rises above the banner.</figcaption></figure>
+  <figure><a href="img/varB-b4.jpg"><img src="img/varB-b4.jpg" alt="Variant B, four players" loading="lazy"></a><figcaption><b>Variant B, 4 players.</b> No change: the middle is under the HUD.</figcaption></figure>
+</div>
+
+<h2>6. How it is built</h2>
+<table>
+  <tr><th>Piece</th><th>What it does</th></tr>
+  <tr><td><code>centre-tower.js</code></td><td><code>buildCentreTower(THREE, { glow })</code> returns the group plus <code>setRun</code>, <code>setBoss</code>, <code>setLife</code>, <code>setResult</code>, <code>flare</code>, <code>setFade</code>, <code>update</code> and <code>dispose</code>. About 4 units tall, radius 0.62, low-poly (6- to 14-sided), flat-shaded.</td></tr>
+  <tr><td>Cost</td><td>About 60 meshes. The stone, shaft and rubble materials and the 32-pixel texture are shared by every tower; each tower has 10 small materials of its own: six floor bands, the crown, the rings and two glows. No new lights and no shadows; the two glows reuse the soft round texture <code>world.js</code> already has.</td></tr>
+  <tr><td><code>world.js</code> changes (145-line diff)</td><td>The dais and rune disc move into <code>daisInto()</code> so the menus can use them. <code>buildFoe</code> adds the tower behind the frame, on the CRISP layer, turning with the ring and facing the seat like the frame. <code>W.sync</code> passes the run floor, the boss flag, enemy life and won or lost; a <code>phase</code> event calls <code>flare()</code>. Spaces behind the tower stay clickable, because it fades instead of hiding them.</td></tr>
+  <tr><td>Fade test</td><td>Each frame, the tower's screen rectangle against every enemy card further from the camera than the tower: if one is more than 15% covered, the tower eases to 30%.</td></tr>
+  <tr><td><code>ui.js</code> change</td><td>One line: the <code>W3.sync</code> call also passes <code>run</code> (mode and stop) and <code>boss</code>.</td></tr>
+</table>
+<p>The repository has the module, both diffs, the patch script and the screenshot scripts in <code>mockups/centre-tower/</code>.</p>
+
+<h2>7. To decide before building it</h2>
+<ul>
+  <li><b>Where it should be seen in battle.</b> As briefed it is a menu piece that peeks out only when zoomed out. Options: a smaller banner (variant B; helps 2 players only), a battle camera that leaves room above the board, or a slimmer HUD across the top.</li>
+  <li><b>Run progress</b> is shown on the lower bands, which the banner covers in battle. If progress matters there, the current floor could also light a pip on the banner.</li>
+  <li><b>Not checked:</b> online games (a guest's page gets the run stop from the host's state, which should work the same way) and a real boss fight reaching half life; the phase flare was triggered by hand.</li>
+</ul>
+</main>
+<script>
+{
+  const b = document.getElementById('theme'), root = document.documentElement;
+  const setT = t => { root.dataset.theme = t; b.textContent = t === 'dark' ? 'Light page' : 'Dark page'; };
+  if (matchMedia('(prefers-color-scheme: light)').matches) setT('light');
+  b.addEventListener('click', () => setT(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+}
+</script>
+</body>
+</html>

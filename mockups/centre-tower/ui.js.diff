@@ -1,0 +1,11 @@
+--- a/public/3d/ui.js
++++ b/public/3d/ui.js
+@@ -1495,7 +1495,7 @@
+     const G = S.screen === 'battle' ? S.G : null;
+     if (!G) { W3.sync(null); return; }
+     const enc = ENCOUNTERS.find(e => e.id === G.enc) || {};
+-    W3.sync(G, { board: $('.board'), pc, pi: UI.pi, foe: FOEART[G.enc] || 'e_grunt', foeName: enc.foe || '', gid: (S.run ? S.run.stop : '') + ':' + G.enc + ':' + G.seats.join(''), focus: E.lanesOf(G, UI.pi) });
++    W3.sync(G, { board: $('.board'), pc, pi: UI.pi, foe: FOEART[G.enc] || 'e_grunt', foeName: enc.foe || '', gid: (S.run ? S.run.stop : '') + ':' + G.enc + ':' + G.seats.join(''), focus: E.lanesOf(G, UI.pi), run: S.run ? { mode: S.run.mode, stop: S.run.stop } : null, boss: !!enc.boss });
+   }
+   // Keep the board steady (see the note below).
+   function holdBoard() {

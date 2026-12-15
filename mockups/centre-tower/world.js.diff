@@ -1,0 +1,144 @@
+--- a/public/3d/world.js
++++ b/public/3d/world.js
+@@ -4,6 +4,7 @@
+ // cards work through the same page elements as before.
+ import * as THREE from './vendor/three.min.js';
+ import { buildTower } from './tower.js';
++import { buildCentreTower } from './centre-tower.js';
+ 
+ const PI2 = Math.PI * 2;
+ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+@@ -651,19 +652,17 @@
+ // The foe, painted on a standing frame in the middle of the ring.
+ function buildFoe(id) {
+   if (st.foe) { st.foe.g.parent.remove(st.foe.g); st.foe = null; }
++  if (st.ctw) { st.ctw.dispose(); st.ctw = null; }
+   st.fires = st.fires.filter(f => !f.local);
+   // The foe stands on the table, so it turns with the ring; it faces this player's seat.
+   const g = new THREE.Group(); st.ring.add(g);
+   const L = st.layout;
+-  const dais = new THREE.Mesh(new THREE.CylinderGeometry(L.Rin - .3, L.Rin - .1, .5, 40), new THREE.MeshLambertMaterial({ map: texOf(stoneTex(31, ['#2a2626', '#312c2c'], [16, 16, 16, 16, 16, 16, 16, 16], 20, 16, true), [4, 1]) }));
+-  dais.position.y = -.4; g.add(dais);
+-  // a rune disc on the dais, so its turning can be seen
+-  { const S2 = 256, [dc, dx] = mkCanvas(S2, S2), h = S2 / 2, r0 = rng(5);
+-    dx.fillStyle = '#1e1a1c'; dx.beginPath(); dx.arc(h, h, h, 0, PI2); dx.fill();
+-    for (const [rr, col, lw] of [[h - 6, '#b8893c', 4], [h - 30, '#6a4818', 2], [h * .42, '#b8893c', 3]]) { dx.strokeStyle = col; dx.lineWidth = lw; dx.beginPath(); dx.arc(h, h, rr, 0, PI2); dx.stroke(); }
+-    for (let i = 0; i < 24; i++) { const a = i / 24 * PI2; dx.save(); dx.translate(h + Math.sin(a) * (h - 18), h + Math.cos(a) * (h - 18)); dx.rotate(-a); dx.fillStyle = 'rgba(255,170,90,.55)'; const gl = (r0() * 4096) | 0; for (let b = 0; b < 12; b++) if (gl & (1 << b)) dx.fillRect(((b % 3) - 1.5) * 3, ((b / 3 | 0) - 2) * 3, 2, 2); dx.restore(); }
+-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI2; dx.strokeStyle = 'rgba(184,137,60,.6)'; dx.lineWidth = 2; dx.beginPath(); dx.moveTo(h + Math.sin(a) * h * .42, h + Math.cos(a) * h * .42); dx.lineTo(h + Math.sin(a) * (h - 30), h + Math.cos(a) * (h - 30)); dx.stroke(); }
+-    const disc = new THREE.Mesh(new THREE.CircleGeometry(L.Rin - .32, 48), new THREE.MeshLambertMaterial({ map: texOf(dc) })); disc.rotation.x = -Math.PI / 2; disc.position.y = -.14; disc.receiveShadow = true; g.add(disc); }
++  daisInto(g, L);
++  // the Dragon Tower in miniature, behind the foe's frame, so the frame hangs on its face like a banner
++  st.ctw = buildCentreTower(THREE, { glow: st.tex.glow });
++  st.ctwPivot = new THREE.Group(); st.ctwPivot.position.y = -.14; st.ctwPivot.add(st.ctw.g); g.add(st.ctwPivot);
++  st.ctw.g.position.z = -clamp(L.Rin - .76, .42, .8);
++  crisp(st.ctwPivot); st.ctwPivot.traverse(o => (o.userData.ct = 1));
+   const fr = new THREE.Group(); g.add(fr);
+   const [c, x] = hiCanvas(116, 92);
+   const paint = () => {
+@@ -703,6 +702,36 @@
+   allLights();
+ }
+ 
++// The stone dais in the middle of the ring, with a rune disc on it, so its turning can be seen.
++function daisInto(g, L) {
++  const dais = new THREE.Mesh(new THREE.CylinderGeometry(L.Rin - .3, L.Rin - .1, .5, 40), new THREE.MeshLambertMaterial({ map: texOf(stoneTex(31, ['#2a2626', '#312c2c'], [16, 16, 16, 16, 16, 16, 16, 16], 20, 16, true), [4, 1]) }));
++  dais.position.y = -.4; g.add(dais);
++  // a rune disc on the dais, so its turning can be seen
++  { const S2 = 256, [dc, dx] = mkCanvas(S2, S2), h = S2 / 2, r0 = rng(5);
++    dx.fillStyle = '#1e1a1c'; dx.beginPath(); dx.arc(h, h, h, 0, PI2); dx.fill();
++    for (const [rr, col, lw] of [[h - 6, '#b8893c', 4], [h - 30, '#6a4818', 2], [h * .42, '#b8893c', 3]]) { dx.strokeStyle = col; dx.lineWidth = lw; dx.beginPath(); dx.arc(h, h, rr, 0, PI2); dx.stroke(); }
++    for (let i = 0; i < 24; i++) { const a = i / 24 * PI2; dx.save(); dx.translate(h + Math.sin(a) * (h - 18), h + Math.cos(a) * (h - 18)); dx.rotate(-a); dx.fillStyle = 'rgba(255,170,90,.55)'; const gl = (r0() * 4096) | 0; for (let b = 0; b < 12; b++) if (gl & (1 << b)) dx.fillRect(((b % 3) - 1.5) * 3, ((b / 3 | 0) - 2) * 3, 2, 2); dx.restore(); }
++    for (let i = 0; i < 6; i++) { const a = i / 6 * PI2; dx.strokeStyle = 'rgba(184,137,60,.6)'; dx.lineWidth = 2; dx.beginPath(); dx.moveTo(h + Math.sin(a) * h * .42, h + Math.cos(a) * h * .42); dx.lineTo(h + Math.sin(a) * (h - 30), h + Math.cos(a) * (h - 30)); dx.stroke(); }
++    const disc = new THREE.Mesh(new THREE.CircleGeometry(L.Rin - .32, 48), new THREE.MeshLambertMaterial({ map: texOf(dc) })); disc.rotation.x = -Math.PI / 2; disc.position.y = -.14; disc.receiveShadow = true; g.add(disc); }
++}
++
++// Would the centre tower cover an enemy card from where the camera is? Then it fades.
++const _p = new THREE.Vector3(), _c = new THREE.Vector3();
++function screenRect(pts) { let x0 = 9, y0 = 9, x1 = -9, y1 = -9; for (const p of pts) { p.project(camera); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x0, y0, x1, y1 }; }
++function ctwCovers() {
++  const g = st.ctw.g; g.updateWorldMatrix(true, false);
++  const pts = []; for (const x of [-.66, .66]) for (const y of [0, 4.1]) for (const z of [-.66, .66]) pts.push(new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld));
++  const T = screenRect(pts), dT = g.getWorldPosition(_c).distanceTo(camera.position), L = st.layout, R = Math.max(L.ew, L.eh) / 2;
++  for (const v of st.units.values()) {
++    if (v.side !== 'e' || !v.g.visible) continue;
++    v.g.getWorldPosition(_p); if (_p.distanceTo(camera.position) < dT) continue;
++    const C = screenRect([[R, 0], [-R, 0], [0, R], [0, -R]].map(([dx, dz]) => new THREE.Vector3(_p.x + dx, _p.y, _p.z + dz)));
++    const w = Math.min(T.x1, C.x1) - Math.max(T.x0, C.x0), h = Math.min(T.y1, C.y1) - Math.max(T.y0, C.y0);
++    if (w > 0 && h > 0 && w * h > .15 * (C.x1 - C.x0) * (C.y1 - C.y0)) return true;
++  }
++  return false;
++}
++
+ // ---------- cards on the table ----------
+ const geoCache = {};
+ // A flat w×h plane whose sides lean in like those of a wedge card cw×ch (t: its narrow edge over its wide one),
+@@ -781,6 +810,10 @@
+   st.G = G;
+   if (o.focus && o.focus.length) { const L0 = st.layout; st.foeFace = L0.wrap ? L0.th(o.focus[0]) + ((o.focus.length - 1) / 2) * L0.D : 0; }
+   if (o.foe && (o.foe !== st.foeId || !st.foe)) { st.foeId = o.foe; st.foeName = o.foeName; buildFoe(o.foe); }
++  if (st.ctw) {
++    st.ctw.setRun(o.run && o.run.mode === 'run' ? o.run.stop : null); st.ctw.setBoss(!!o.boss);
++    st.ctw.setLife(G.emax ? G.elife / G.emax : 1); st.ctw.setResult(G.phase === 'won' || G.phase === 'lost' ? G.phase : null);
++  }
+   const B = readBoard(st.boardEl); st.B = B;
+   const L = st.layout, E = window.E;
+   const seen = new Set();
+@@ -873,7 +906,7 @@
+ function hidden(p) {
+   if (!st.foe) return false;
+   const d = camera.position.distanceTo(p); ray.set(camera.position, vA.clone().copy(p).sub(camera.position).normalize()); ray.far = d - .05;
+-  if (!st.foeMeshes || st.foeMeshes.g !== st.foe.g) { const m = []; st.foe.g.traverse(o => { if (o.isMesh && o.visible) m.push(o); }); st.foeMeshes = { g: st.foe.g, m }; }
++  if (!st.foeMeshes || st.foeMeshes.g !== st.foe.g) { const m = []; st.foe.g.traverse(o => { if (o.isMesh && o.visible && !o.userData.ct) m.push(o); }); st.foeMeshes = { g: st.foe.g, m }; }
+   return ray.intersectObjects(st.foeMeshes.m, false).length > 0;
+ }
+ function positionSpaces() {
+@@ -948,6 +981,8 @@
+       const p = unitPos(e.uid); if (p) { const w = world(p); later(wait, () => emit(w.x, .2, w.z, 12, { color: e.k === 'heal' ? '#7dffa0' : '#8fc8ff', up: 1.2, speed: .4, life: 1, size: .07, grav: -.3 })); }
+     } else if (e.k === 'enter') {
+       const v = st.units.get(e.uid); if (v) { v.anims.push({ k: 'drop', t: -wait / 1000, d: .5 }); v.isNew = false; const p = unitPos(e.uid); if (p) { const w = world(p); later(wait + 380, () => emit(w.x, .05, w.z, 18, { color: '#d8c8a8', up: .5, speed: 1.6, life: .55, size: .06, grav: 1, flat: true })); } }
++    } else if (e.k === 'phase') {
++      if (st.ctw) later(wait, () => st.ctw && st.ctw.flare());
+     } else if (e.k === 'life') {
+       if (e.side === 'e' && e.n < 0 && st.foe) later(wait, () => { st.foe.shake = .5; st.foe.flash = 1; emit(0, 1.6, 0, 22, { color: '#ff7040', up: 1.5, speed: 2, life: .7, size: .09, grav: 3 }); });
+       if (e.side === 'a' && e.n < 0) later(wait, () => { st.hurt = 1; st.shake = .35; });
+@@ -968,6 +1003,7 @@
+     for (const v of st.decals.values()) st.ring.remove(v.m); st.decals.clear();
+     W.arrows([]);
+     if (st.foe) { st.foe.g.parent.remove(st.foe.g); st.foe = null; st.foeId = null; st.fires = st.fires.filter(f => !f.local); }
++    if (st.ctw) { st.ctw.dispose(); st.ctw = null; }
+     layoutFor(null); buildBoard(null, () => '#6a5a4a', -1);
+     menuHeart(true);
+   } else menuHeart(false);
+@@ -975,14 +1011,16 @@
+ // In the menus the ring is empty and a dragon's heart hangs over it.
+ function menuHeart(on) {
+   if (on && !st.heart) {
+-    const g = new THREE.Group(); g.position.y = 2.2;
++    const tg = new THREE.Group(); st.ring.add(tg); daisInto(tg, st.layout);
++    const T = buildCentreTower(THREE, { glow: st.tex.glow }); T.g.position.y = -.14; tg.add(T.g); st.menuTower = T; st.menuTowerG = tg;
++    const g = new THREE.Group(); g.position.y = T.crownY + .42; g.scale.setScalar(.26);
+     const m = new THREE.Mesh(new THREE.OctahedronGeometry(.9, 0), new THREE.MeshLambertMaterial({ color: '#ff5a2a', emissive: '#c0200a', emissiveIntensity: 1.2, flatShading: true }));
+     m.scale.y = 1.5; g.add(m);
+     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff5a2a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55, fog: false })); halo.scale.set(5, 5, 1); g.add(halo);
+     const L = new THREE.PointLight('#ff4a1a', 30, 14, 1.3); g.add(L);
+-    scene.add(g); st.heart = { g, m };
++    T.g.add(g); crisp(T.g); st.heart = { g, m, y0: g.position.y };
+   }
+-  if (st.heart) st.heart.g.visible = on;
++  if (st.heart) { st.heart.g.visible = on; st.menuTowerG.visible = on; }
+ }
+ 
+ // ---------- size, camera and view ----------
+@@ -1104,7 +1142,11 @@
+     if (f.L) f.L.intensity = f.base * fl; if (f.gl) f.gl.material.opacity = .3 * fl;
+   }
+   for (const c of st.candles || []) c.material.opacity = .75 + .2 * Math.sin(st.t * 11 + c.id);
+-  if (st.heart && st.heart.g.visible) { st.heart.m.rotation.y += dt * .6; st.heart.g.position.y = 2.2 + Math.sin(st.t * 1.2) * .18; }
++  if (st.heart && st.heart.g.visible) { st.heart.m.rotation.y += dt * .6; st.heart.g.position.y = st.heart.y0 + Math.sin(st.t * 1.2) * .06; st.menuTower.update(dt, st.t); }
++  if (st.ctw) {
++    st.ctwPivot.rotation.y = st.foe ? st.foe.fr.rotation.y : 0; st.ctw.update(dt, st.t);
++    if (st.mode === 'battle') st.ctw.setFade(ctwCovers() ? .3 : 1);
++  }
+   if (st.foe && camera) {
+     const f = st.foe; f.fr.rotation.y += angDiff(f.fr.rotation.y, st.foeFace || 0) * (1 - Math.exp(-dt * 6));
+     f.shake = Math.max(0, f.shake - dt); f.flash = Math.max(0, f.flash - dt * 2.2);
