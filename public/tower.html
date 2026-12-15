@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Dragon Tower</title>
+<meta name="claude:search" content="An interactive 3D mock-up of the Dragon Tower seen from outside: a colossal ruined stone tower rising through the clouds from a mountain pinnacle, reached only by a spindly arched bridge from a small watchtower. Drag to orbit, scroll to zoom, jump between viewpoints, and switch between a pale colour look and a black-and-white ink look like a manga panel, or a pixelated look.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0a10;color:#f3e7cc;font:16px/1.45 system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+body.px canvas{image-rendering:pixelated}
+header{position:fixed;left:16px;top:14px;pointer-events:none;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.6)}
+h1{margin:0;font:400 clamp(34px,5vw,52px)/1.05 Georgia,'Times New Roman',serif;color:#ffd98a}
+header p{margin:4px 0 0;font-size:15px;color:#efe2c4}
+nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 20px);padding:8px;background:rgba(14,12,20,.88);box-shadow:0 0 0 2px #05040a,0 0 0 4px #5e4a26,0 8px 24px rgba(0,0,0,.5)}
+nav .grp{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+nav .sep{width:2px;background:#3a3044;margin:4px 4px}
+button{font:600 14px system-ui,sans-serif;min-height:44px;padding:0 11px;border:0;color:#f3e7cc;background:#26212f;box-shadow:inset 0 -3px 0 #120f18,inset 0 2px 0 #3d3548;cursor:pointer}
+button:hover{background:#332c3f}
+button:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+button[aria-pressed=true]{background:#d9a243;color:#2a1504;box-shadow:inset 0 -3px 0 #9a6420,inset 0 2px 0 #ffe3a0}
+.hint{position:fixed;right:16px;top:18px;font-size:13px;color:#d8cbb0;text-shadow:0 1px 0 #000;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a10;font-size:18px;transition:opacity .6s}
+@media(max-width:700px){.hint{display:none}nav .sep{display:none}button{padding:0 10px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){#load{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the Dragon Tower"></canvas>
+<header><h1>The Dragon Tower</h1><p>Exterior mock-up</p></header>
+<p class="hint">Drag to orbit · scroll or pinch to zoom</p>
+<nav aria-label="View">
+  <div class="grp" id="views"></div><span class="sep"></span>
+  <div class="grp" id="looks"></div><span class="sep"></span>
+  <div class="grp"><button id="spin" aria-pressed="true">Orbit</button><button id="pix" aria-pressed="false">Pixel</button></div>
+</nav>
+<div id="load">Raising the tower…</div>
+<script type="module">
+// MODEL:BEGIN (scripts/tower-standalone.py swaps this block for an inlined copy of the model)
+import * as THREE from '/3d/vendor/three.min.js';
+import { buildTower } from '/3d/tower.js';
+// MODEL:END
+const $ = s => document.querySelector(s);
+const cv = $('#c');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
+const cam = new THREE.PerspectiveCamera(42, 1, 2, 30000);
+const TW = buildTower(THREE), { scene, H, VIEWS } = TW;
+
+// ---------- camera: orbit round a target, and set views ----------
+const O = { t: new THREE.Vector3(), th: 0, ph: 1, r: 1000 }, goal = { t: new THREE.Vector3(), th: 0, ph: 1, r: 1000 };
+function toSph(t, p) { const v = new THREE.Vector3(...p).sub(new THREE.Vector3(...t)); return { t: new THREE.Vector3(...t), r: v.length(), th: Math.atan2(v.x, v.z), ph: Math.acos(v.y / v.length()) }; }
+function view(k, snap) { const v = VIEWS.find(x => x.k === k), s = toSph(v.t, v.p); goal.t.copy(s.t); goal.r = s.r; goal.ph = s.ph; goal.th = O.th + (((s.th - O.th) % 6.283) + 9.425) % 6.283 - 3.1416;
+  if (snap) { O.t.copy(goal.t); Object.assign(O, { th: goal.th, ph: goal.ph, r: goal.r }); }
+  for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', b.dataset.k === k); }
+function look(k) { TW.look(k); for (const b of document.querySelectorAll('#looks button')) b.setAttribute('aria-pressed', b.dataset.k === k); }
+let spin = true; const ptr = new Map(); let pinch = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); });
+cv.addEventListener('pointermove', e => { if (!ptr.has(e.pointerId)) return; const [x0, y0] = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) goal.r = Math.min(9000, Math.max(40, goal.r * pinch / d)); pinch = d; return; }
+  goal.th -= (e.clientX - x0) * .005; goal.ph = Math.min(1.62, Math.max(.08, goal.ph - (e.clientY - y0) * .004)); });
+const up = e => { ptr.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); goal.r = Math.min(9000, Math.max(40, goal.r * Math.exp(e.deltaY * .0012))); }, { passive: false });
+
+// ---------- controls ----------
+$('#views').innerHTML = VIEWS.map(v => `<button data-k="${v.k}" aria-pressed="false">${v.name}</button>`).join('');
+$('#looks').innerHTML = [['colour', 'Day'], ['dusk', 'Dusk'], ['ink', 'Ink']].map(([k, n]) => `<button data-k="${k}" aria-pressed="false">${n}</button>`).join('');
+$('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(b.dataset.k); });
+$('#looks').addEventListener('click', e => { const b = e.target.closest('button'); if (b) look(b.dataset.k); });
+$('#spin').addEventListener('click', () => { spin = !spin; $('#spin').setAttribute('aria-pressed', spin); });
+let pix = false;
+$('#pix').addEventListener('click', () => { pix = !pix; $('#pix').setAttribute('aria-pressed', pix); document.body.classList.toggle('px', pix); size(); });
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) { spin = false; $('#spin').setAttribute('aria-pressed', 'false'); }
+function size() { R.setPixelRatio(pix ? .3 : Math.min(2, devicePixelRatio || 1)); R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size();
+
+look('colour'); view('valley', true);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (spin && !ptr.size) goal.th += dt * .035;
+  const k = 1 - Math.exp(-dt * 3.2);
+  O.t.lerp(goal.t, k); O.th += (goal.th - O.th) * k; O.ph += (goal.ph - O.ph) * k; O.r += (goal.r - O.r) * k;
+  cam.position.set(O.t.x + O.r * Math.sin(O.ph) * Math.sin(O.th), O.t.y + O.r * Math.cos(O.ph), O.t.z + O.r * Math.sin(O.ph) * Math.cos(O.th));
+  const g = H(cam.position.x, cam.position.z) + 6; if (cam.position.y < g) cam.position.y = g;
+  cam.lookAt(O.t);
+  if (!still) TW.tick(dt, now / 1000);
+  R.render(scene, cam); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+$('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700);
+</script>
+</body>
+</html>

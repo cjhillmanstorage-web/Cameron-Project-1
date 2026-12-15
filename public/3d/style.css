@@ -413,6 +413,15 @@ body.w3.titlescr .top{display:none}
 .w3 .logo.small h1{font-size:clamp(40px,5.4vw,72px)}
 .w3 .logo.small .sigil{display:none}
 .w3 .logo.small p{margin-top:6px;font-size:12px}
+/* the title intro: the tower from outside fades up from black, then the logo, then the sign-in panel;
+   then the view dips to dark and comes back up in the tower room */
+#introfade{position:fixed;inset:0;z-index:0;background:#07060c;pointer-events:none;opacity:1;transition:opacity 1.4s ease}
+#introfade.clear{opacity:0}
+#introfade.dark{opacity:1;transition-duration:.9s}
+.w3 main.title .logo,.w3 main.title .tpanel,.w3 main.title .tfoot{transition:opacity 1.3s ease,transform 1.3s ease,visibility 1.3s}
+body[data-intro="0"] main.title .logo,body[data-intro="0"] main.title .tpanel,body[data-intro="0"] main.title .tfoot,
+body[data-intro="1"] main.title .tpanel,body[data-intro="1"] main.title .tfoot{opacity:0;visibility:hidden;transform:translateY(14px)}
+body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 main.title{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(24px,5vh,52px);padding:24px 16px 56px}
 .w3 .tpanel{width:min(380px,100%);display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:20px 22px;border:12px solid transparent;border-image:var(--px-panel) 4 fill / 12px stretch;box-shadow:0 14px 0 rgba(0,0,0,.3)}
 .w3 .tpanel .who{margin:0;text-align:center;font:12px var(--tiny);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}

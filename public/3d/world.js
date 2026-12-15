@@ -3,6 +3,7 @@
 // on it, and keeps one invisible box over every space of the board, so pointing, dragging and the hover
 // cards work through the same page elements as before.
 import * as THREE from './vendor/three.min.js';
+import { buildTower } from './tower.js';
 
 const PI2 = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1028,6 +1029,50 @@ function placeCamera(dt) {
   camera.updateProjectionMatrix();
 }
 
+// ---------- the title intro: the tower from outside, then in to the room ----------
+// Plays once, on the title screen at page load. The page shows the title in stages through
+// body[data-intro]: 0 nothing, 1 the logo, 2 the logo and the sign-in panel. Then the view goes dark and
+// comes back up in the tower room, which stays the title's background from then on.
+const intro = { on: false, done: false };
+const INTRO = { logo: 1.6, panel: 3.6, out: 7.4, room: 8.3 };
+W.intro = function () {
+  if (!W.ok || intro.done || intro.on || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { intro.T = buildTower(THREE, { look: 'dusk' }); } catch (e) { intro.done = true; return false; }
+  intro.cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 2, 30000);
+  intro.t = 0; intro.on = true; intro.stage = 0;
+  document.body.dataset.intro = '0';
+  const fade = document.createElement('div'); fade.id = 'introfade'; canvasEl.after(fade); intro.fade = fade;
+  requestAnimationFrame(() => requestAnimationFrame(() => fade.classList.add('clear')));
+  // a click or a key shows the title at once, and goes in to the room soon after
+  intro.skip = e => { if (e.type === 'keydown' && (e.key === 'Shift' || e.key === 'Tab')) return; if (intro.t < INTRO.panel) intro.t = INTRO.out - 1.4; };
+  addEventListener('pointerdown', intro.skip, true); addEventListener('keydown', intro.skip, true);
+  return true;
+};
+W.introOn = () => intro.on;
+function stepIntro(dt) {
+  const t = intro.t += dt, T = intro.T, c = intro.cam;
+  const stage = t >= INTRO.panel ? 2 : t >= INTRO.logo ? 1 : 0;
+  if (stage !== intro.stage) { intro.stage = stage; document.body.dataset.intro = String(stage); }
+  if (t >= INTRO.out && !intro.fade.classList.contains('dark')) intro.fade.classList.add('dark');
+  if (t >= INTRO.room) { endIntro(); return false; }
+  // a slow crane shot: up from the valley floor beside the bridge, round, and up the face of the tower
+  const k = t / INTRO.room, e = k * k * (3 - 2 * k);
+  const th = lerp(.5, .82, e), r = lerp(1300, 1620, e), y = lerp(240, 720, e);
+  c.position.set(Math.sin(th) * r, y, 160 + Math.cos(th) * r);
+  c.position.y = Math.max(c.position.y, T.H(c.position.x, c.position.z) + 8);
+  c.lookAt(0, lerp(820, 1450, e), 160);
+  c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix();
+  T.tick(dt, st.t);
+  return true;
+}
+function endIntro() {
+  intro.on = false; intro.done = true;
+  removeEventListener('pointerdown', intro.skip, true); removeEventListener('keydown', intro.skip, true);
+  intro.T.dispose(); intro.T = null;
+  delete document.body.dataset.intro;
+  const fade = intro.fade; fade.classList.remove('dark'); setTimeout(() => fade.remove(), 1500);
+}
+
 // ---------- the frame loop ----------
 let last = performance.now();
 function allLights() { scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); }
@@ -1036,6 +1081,11 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; st.t += dt;
   for (let i = timers.length - 1; i >= 0; i--) if (now >= timers[i].at) { const f = timers[i].fn; timers.splice(i, 1); f(); }
   if (st.dirty) { st.dirty = false; if (st.G && st.ctx) W.sync(st.G, st.ctx); }
+  if (intro.on && stepIntro(dt)) {
+    renderer.setRenderTarget(rt); renderer.render(intro.T.scene, intro.cam);
+    renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    return;
+  }
   // ring spin: drag, then glide, then settle on a target if one was asked for
   const before = st.ring.rotation.y;
   if (!st.drag) {

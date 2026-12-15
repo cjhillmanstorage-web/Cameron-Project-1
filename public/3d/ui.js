@@ -1449,6 +1449,7 @@
     if (online() && UI.menu === 'title') UI.menu = 'online'; // an invite link took this page straight to a table
     const title = !ACC.token || (UI.menu === 'title' && S.screen === 'setup');
     document.body.classList.toggle('titlescr', title);
+    if (!UI.introChecked) { UI.introChecked = true; if (title && W3 && W3.intro) W3.intro(); } // the opening shot of the tower, once per visit
     // the table strip, except where the table's own seats are already on the page
     let html = ACC.token && !title && !(S.screen === 'setup' && UI.menu === 'online' && !UI.decks) ? onlineBar() : '';
     if (title) html += titleView();
