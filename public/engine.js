@@ -519,6 +519,8 @@
     if (it.kind === 'act') G.chain = 0;
     G.hits = {};
     G.now = it;
+    // An Edict's effect is resolving: let the views flash its banner and point at what it changes.
+    if (it.kind === 'trig' && G.c[it.src] && G.c[it.src].zone === 'edict') ev(G, { k: 'edictfx', uid: it.src });
     try { RES[it.type](G, it); } catch (e) { (G.errs = G.errs || []).push(`${e.message} @ ${it.desc || it.type}${it.hook ? ' [' + it.hook + ']' : ''} ${(e.stack || '').split('\n')[1] || ''}`.trim()); log(G, 'Engine error: ' + e.message, 'bad'); if (typeof console !== 'undefined') console.error(e); }
     G.now = null;
     E.check(G); E.flush(G);
@@ -712,6 +714,11 @@
     const c = G.c[uid];
     return { atk: c.atks < E.maxAtk(G, uid) && c.noAtkR !== G.round ? E.atkTargets(G, uid) : [], mv: E.moveOpts(G, uid) };
   };
+  // Whether a unit has anything to do with a Mobilise right now: one left AND a legal move or attack.
+  // E.canMob stays the rules check; this one drives the pips and the "ready" glow.
+  E.hasMobChoice = (G, uid) => { const o = E.mobOptions(G, uid); return o.atk.length > 0 || o.mv.length > 0; };
+  // Units that can never Mobilise by themselves (Immobile and Can't attack): show no pips at all.
+  E.neverMobs = (G, uid) => { const kw = E.stats(G, uid).kw; return kw.includes('Immobile') && kw.includes('CantAttack'); };
   const tdesc = (G, t) => (t.k === 'unit' ? `${E.cname(G, t.uid)} (${E.ln(G.c[t.uid].lane)})` : `the empty ${E.ln(t.lane)}`);
   const attackTriggers = (G, uid, tgt) => {
     const c = G.c[uid], d = D(c.id);
