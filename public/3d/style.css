@@ -154,6 +154,9 @@ body.w3::before,body.w3::after{display:none}
 /* ---------- battle: panels float over the room, the middle is the table ---------- */
 .w3 .game.table{--lw:190px;--side:300px;grid-template-columns:190px minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(0,1fr) auto;
   grid-template-areas:"tools tools tools" "hud hud hud" "life centre side" "dock dock dock";column-gap:12px;row-gap:4px;padding:6px 12px 0}
+/* the table fills the window below the top bar (its height comes from --toph, measured in ui.js); the room behind
+   is the 3D canvas, so a short window shrinks the open middle instead of pushing the hand off the bottom */
+.w3 .game.table{min-height:420px}
 .w3 .game.table::before{z-index:0}
 .w3 .game.table>*{position:relative;z-index:3}
 .w3 .game.table .centre{z-index:1;grid-area:centre}

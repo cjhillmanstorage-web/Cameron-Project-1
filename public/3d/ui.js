@@ -1471,7 +1471,7 @@
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
-    holdBoard(); fitHand(); banner(); climbCheck();
+    fitTable(); holdBoard(); fitHand(); banner(); climbCheck();
     { const w = $('.boardwrap'); if (w) w.classList.toggle('canpan', w.scrollWidth > w.clientWidth + 2); }
     if (ZM.on) zoomShow();
     if (S.screen === 'battle' && S.G) {
@@ -1512,6 +1512,13 @@
   // Fan the hand: cards overlap enough to fit, and only scroll when they would get too thin to pick.
   // The hand's zone has a fixed width between the mana pool and End turn, so a bigger hand overlaps more
   // and nothing around it moves. Each side keeps room for the fan's tilt and a hovered card's growth.
+  // The battle fills the window below whatever sits above it: the top bar wraps to two rows on narrower
+  // windows, and the table strip can join it, so measure rather than assume one row (it pushed the hand off screen).
+  function fitTable() {
+    const g = $('.game.table'); if (!g) return;
+    const t = Math.max(0, Math.round(g.getBoundingClientRect().top + scrollY)) + 'px';
+    if (document.documentElement.style.getPropertyValue('--toph') !== t) document.documentElement.style.setProperty('--toph', t);
+  }
   function fitHand() {
     const h = $('.pp .hand.fan'); if (!h) return;
     const cs = h.querySelectorAll('.card'), n = cs.length; if (!n) return;
@@ -2021,7 +2028,7 @@
     e.preventDefault();
     if (DR.st && DR.st.started) endDrag(e, true); else { DR.st = null; UI.sel = null; render(); }
   });
-  window.addEventListener('resize', () => { w3view(); if (S.screen === 'battle') { drawArrows(); fitHand(); } hideTip(); });
+  window.addEventListener('resize', () => { fitTable(); w3view(); if (S.screen === 'battle') { drawArrows(); fitHand(); } hideTip(); });
   window.addEventListener('scroll', () => { if (tip.el) placeTip(tip.el); }, { passive: true });
 
   // ---------- commands: every change to the game goes through runCmd, so the host can run a follower's too ----------
