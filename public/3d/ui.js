@@ -982,9 +982,6 @@
     if (d.tax) bits.push(`Enchanting over it costs ${d.tax} more.`);
     return `${big(d)}${bits.length ? `<p class="why">${bits.join(' ')}</p>` : ''}${termsHTML(d, d.kw)}`;
   }
-  // Everything acting on one lane: both spaces' Enchants (with what they're doing now), Enchants and units
-  // still to come, intents aimed here, auras from other cards, and the Edicts in force for its owners.
-  // `brief` (under a unit's own card) leaves out the unit itself.
   // The Enchants on a lane, both spaces and any on their way, each cut to what it does and what it's doing now.
   // No Enchant on the lane: no panel (and nothing extra under a unit's own card).
   function laneTip(G, l, brief) {
