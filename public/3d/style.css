@@ -540,7 +540,6 @@ body.w3:has(.intent.atlife:hover) .lifec .lifeorb,body.w3:has(.intent.atlife:foc
 .w3 .pstat i.edban .edart>*{width:100%;height:100%;object-fit:cover;display:block}
 .w3 .pstat i.edban span{display:flex;flex-direction:column;line-height:1.1}
 .w3 .pstat i.edban small{font-family:var(--tiny);font-size:9px;color:#c9b58a}
-.w3 .pstat i.edban.empty{min-height:22px;background:rgba(20,16,10,.55);box-shadow:inset 0 0 0 2px rgba(201,162,78,.35);color:rgba(255,238,192,.45);font-family:var(--tiny);font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding-left:10px;cursor:default}
 .w3 .pstat i.edban.shared{box-shadow:inset 0 0 0 2px #8fb8e8,0 3px 0 rgba(0,0,0,.4)}
 .w3 .pstat i.edban.edin{animation:edIn .7s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes edIn{0%{transform:translateX(-40px) scaleX(.2);opacity:0}100%{transform:none;opacity:1}}

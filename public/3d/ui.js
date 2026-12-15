@@ -855,12 +855,11 @@
     if (G.monarch === P.i) chips.push('<i class="crown" data-h="x:monarch" tabindex="0">Monarch</i>');
     if (P.overload) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overload ${P.overload} next round</i>`);
     else if (P.ovNow) chips.push(`<i class="bad" data-h="x:overload" tabindex="0">Overloaded: −${P.ovNow} mana</i>`);
-    // Edicts hang as banners: one per slot (empty slots dimmed once you have any), art and name on each.
+    // Edicts hang as banners, art and name on each: shown only while you have one in force.
     if (P.edicts.length) {
       const own = P.edicts.filter(u => !G.c[u].shared), max = E.edictMax(G, P.i), shared = P.edicts.filter(u => G.c[u].shared);
       const ban = u => `<i class="edban ${G.c[u].shared ? 'shared' : ''}" data-h="e:${u}" data-edict="${u}" tabindex="0">${art(G.c[u].id, 'edart')}<span>${esc(E.cname(G, u))}${G.c[u].shared ? '<small>shared</small>' : ''}</span></i>`;
-      const empty = Array.from({ length: Math.max(0, max - own.length) }, () => '<i class="edban empty" title="Empty Edict slot"><span>Empty slot</span></i>').join('');
-      chips.push(`<span class="edicts" aria-label="Edicts ${own.length} of ${max}"><b class="edhead">Edicts ${own.length}/${max}</b>${own.map(ban).join('')}${empty}${shared.map(ban).join('')}</span>`);
+      chips.push(`<span class="edicts" aria-label="Edicts ${own.length} of ${max}"><b class="edhead">Edicts ${own.length}/${max}</b>${own.map(ban).join('')}${shared.map(ban).join('')}</span>`);
     }
     if (P.peek) chips.push(`<i class="muted">Foe's next card: ${esc(D(P.peek).name)}</i>`);
     return chips.length ? `<span class="pstat">${chips.join('')}</span>` : '';
