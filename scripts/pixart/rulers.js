@@ -79,7 +79,7 @@
     vig: .45,
   }));
 
-  // Lord Aldric Pyrulia: the Drakmetamorph noble, wings breaking out, fire in both fists, before an erupting caldera.
+  // Sir Aldric Pyrulia: the Drakmetamorph noble, wings breaking out, fire in both fists, before an erupting caldera.
   D('r_aldric', () => ({
     bg: {
       far(c) {
