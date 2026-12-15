@@ -985,41 +985,25 @@
   // Everything acting on one lane: both spaces' Enchants (with what they're doing now), Enchants and units
   // still to come, intents aimed here, auras from other cards, and the Edicts in force for its owners.
   // `brief` (under a unit's own card) leaves out the unit itself.
+  // The Enchants on a lane, both spaces and any on their way, each cut to what it does and what it's doing now.
+  // No Enchant on the lane: no panel (and nothing extra under a unit's own card).
   function laneTip(G, l, brief) {
-    const own = G.lanes[l].owners, groups = [];
-    const item = (cls, id, title, sub, body, now) => `<li class="${cls}">${art(id, 'lt-art')}<span><b>${esc(title)}</b>${sub ? ` <small>${esc(sub)}</small>` : ''}<br>${esc(body || '')}${now ? `<em>Now: ${esc(now)}</em>` : ''}</span></li>`;
-    const grp = (title, rows) => { if (rows.length) groups.push(`<h5>${title}</h5><ul>${rows.join('')}</ul>`); };
-    const encRows = side => {
-      const en = (side === 'a' ? G.aen : G.een)[l]; if (!en) return [];
+    // "Enchant an enemy space in or next to your lanes: the next unit … takes 2 damage." → "The next unit … takes 2 damage."
+    const short = d => { let t = (d.text || '').replace(/^Enchant[^:]*:\s*/i, ''); t = t.charAt(0).toUpperCase() + t.slice(1); return t.length > 80 ? t.slice(0, 78).replace(/\s+\S*$/, '') + '…' : t; };
+    const rows = [];
+    for (const side of ['e', 'a']) {
+      const en = (side === 'a' ? G.aen : G.een)[l]; if (!en) continue;
       const c = G.c[en], d = D(c.id), unit = (side === 'a' ? G.ally : G.enemy)[l];
       const L = unit && E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
-      return [item(`lt-ench ${E.isP(c.owner) ? 'p' : 'f'}`, d.id, d.name, E.isP(c.owner) ? `Enchant · ${G.players[c.owner].name}` : 'Enemy Enchant', d.text, L && L.label ? `${E.cname(G, unit)} ${L.label}.` : unit ? '' : 'Waiting: no unit on this space.')];
-    };
-    grp('Enemy space', encRows('e'));
-    grp('Your space', encRows('a'));
-    const inc = [];
+      const now = L && L.label ? `${E.cname(G, unit)} ${L.label}` : unit ? '' : 'Waiting for a unit';
+      rows.push(`<li class="${E.isP(c.owner) ? 'p' : 'f'}">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>${side === 'a' ? 'your space' : 'enemy space'}</small><br>${esc(short(d))}${now ? `<em>${esc(now)}</em>` : ''}</span></li>`);
+    }
     G.intents.forEach(I => {
       if (I.done || I.hidden) return; const d = D(G.c[I.uid].id);
-      const here = I.lane === l || (I.tgt && I.tgt.k === 'unit' && G.c[I.tgt.uid] && G.c[I.tgt.uid].lane === l) || (I.tgt && I.tgt.k === 'lane' && I.tgt.lane === l);
-      if (here) inc.push(item('lt-inc', d.id, d.name, `Incoming · ${d.speed === 'fast' ? 'Fast' : 'Slow'}`, d.type === 'unit' ? 'Enters this lane.' : d.text));
+      if (d.type === 'enchant' && I.lane === l) rows.push(`<li class="lt-inc">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>incoming</small><br>${esc(short(d))}</span></li>`);
     });
-    grp('Incoming', inc);
-    const fx = [], seen = new Set();
-    for (const uid of [G.ally[l], G.enemy[l]]) {
-      if (!uid) continue;
-      for (const L of E.stats(G, uid).layers) {
-        if (L.src === 'Status' || L.on === 'space' || !L.label) continue;
-        const k = L.src + '|' + L.label; if (seen.has(k)) continue; seen.add(k);
-        fx.push(`<li class="lt-fx"><span><b>${esc(L.src || 'An effect')}</b>: ${esc(E.cname(G, uid))} ${esc(L.label)}${L.dur ? ` <small>(${esc(L.dur)})</small>` : ''}</span></li>`);
-      }
-    }
-    grp('Other effects', fx);
-    if (!groups.length) return ''; // nothing on this lane but units: their own cards say it all
-    const eds = [];
-    for (const pi of own) for (const u of (G.players[pi] && G.players[pi].edicts) || []) { const d = D(G.c[u].id); eds.push(item('lt-edict', d.id, d.name, `Edict · ${G.players[pi].name}`, (d.text || '').replace(/^Edict\.\s*/, ''))); }
-    grp('Edicts in force', eds);
-    const who = G.players.length > 1 ? ` · ${own.map(p => esc(G.players[p].name)).join(' & ')}` : '';
-    return `<div class="lanetip ${brief ? 'brief' : ''}"><p class="lth"><b>Lane ${l + 1}</b>${who}${own.length > 1 ? ' · shared' : ''}${G.ally[l] || G.enemy[l] ? '' : ' · <span>no units</span>'}</p>${groups.join('')}</div>`;
+    if (!rows.length) return '';
+    return `<div class="lanetip ${brief ? 'brief' : ''}"><p class="lth"><b>Lane ${l + 1} Enchants</b></p><ul>${rows.join('')}</ul></div>`;
   }
   function unitTip(G, uid) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];

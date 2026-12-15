@@ -580,6 +580,6 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .dbcard .card.mini .tx::-webkit-scrollbar{display:none}
 .w3 .dbcard .card.mini .tx.more:not(.rolling){-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent)}
 .w3 .dbcard .card.mini:has(.tx.more:not(.rolling))::after{content:"▾";position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;color:#6a4a20;pointer-events:none;z-index:6}
-.w3 #tip:has(.lanetip){width:390px}
+.w3 #tip:has(.lanetip:not(.brief)){width:320px}
 .w3 #tip .lanetip{min-width:0;max-width:none}
 .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
