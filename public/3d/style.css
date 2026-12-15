@@ -486,3 +486,7 @@ body.w3.titlescr .top{display:none}
 .w3 .logo p{display:inline-block;padding:4px 10px;background:rgba(6,5,10,.55);box-shadow:0 0 18px 8px rgba(6,5,10,.45)}
 .w3 .dlg.acc h2{font-size:clamp(34px,4vw,46px)}
 @media (max-width:860px){.w3 .logo.small{display:none}}
+.w3 .dlg.acc .dname{display:flex;flex-direction:column;gap:4px;margin-top:10px;font:14px var(--pixel);color:var(--ink2)}
+.w3 .dlg.acc .dname input{min-height:42px;max-width:320px}
+.w3 .dlg.acc .small{margin:4px 0 0;font-size:13px}
+.w3 .lobby .hostrow{align-items:center}

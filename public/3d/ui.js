@@ -161,22 +161,24 @@
       // A new account starts fresh, with 3 random rulers from different factions.
       const fresh = kind === 'up' ? Object.assign(blankProf(), { rulers: startRulers() }) : null;
       const j = await api('POST', kind === 'up' ? 'signup' : 'login', kind === 'up' ? { name: name.trim(), pass, data: fresh } : { name: name.trim(), pass });
-      setAccount(j.token, j.name, j.data || fresh, j.dev); ensureStart(); fixMine(); ACC.open = false; ACC.pv = ''; UI.menu = 'main';
+      setAccount(j.token, j.name, j.data || fresh, j.dev); loadName(); ensureStart(); fixMine(); ACC.open = false; ACC.pv = ''; UI.menu = 'main';
       toast(kind === 'up' ? `Account created. Welcome, ${j.name}. Your rulers: ${PROF.rulers.map(r => RULERS.find(x => x.id === r).name).join(', ')}.` : `Signed in as ${j.name}.`);
     } catch (e) { ACC.err = e.message; }
     ACC.busy = false; render();
   }
   async function accSignOut() {
     try { if (ACC.token) await api('POST', 'logout'); } catch (e) { /* signed out here either way */ }
-    setAccount('', '', null); ACC.open = false; ACC.tab = 'in'; UI.menu = 'title'; UI.decks = false; toast('Signed out.'); render();
+    setAccount('', '', null); loadName(); ACC.open = false; ACC.tab = 'in'; UI.menu = 'title'; UI.decks = false; toast('Signed out.'); render();
   }
   // On load, refresh the account's collection from the server.
   if (ACC.token && !LOCAL) api('GET', 'me').then(j => { if (!!j.dev !== !!ACC.dev) setAccount(ACC.token, ACC.name, j.data, j.dev); PROF = cleanProf(j.data); try { localStorage.setItem(profKey(), JSON.stringify(PROF)); } catch (e) { /* ignore */ } ensureStart(); fixMine(); render(); })
-    .catch(e => { if (e.status === 401) { setAccount('', '', null); toast('Your sign-in has expired. Please sign in again.'); render(); } });
+    .catch(e => { if (e.status === 401) { setAccount('', '', null); loadName(); toast('Your sign-in has expired. Please sign in again.'); render(); } });
   function accountView() {
     const f = ACC.tab === 'up';
     const body = ACC.token
       ? `<p>Signed in as <b>${esc(ACC.name)}</b>${ACC.dev ? ' (developer: everything unlocked)' : ''}</p>
+         <label class="dname">Display name <input id="nname" type="text" maxlength="16" autocomplete="nickname" value="${esc(ON.me)}" placeholder="${esc(nm(ACC.name))}"></label>
+         <p class="muted small">Shown to other players at online tables.</p>
          <ul class="accstats"><li><b>${PROF.rulers.length}</b>/${RULERS.length} rulers</li><li><b>${Object.keys(PROF.coll).length}</b> uncommon or rare cards</li><li><b>${PROF.decks.length}</b> decks</li></ul>
          <div class="row">${btn('accout', 'Sign out')}${btn('accclose', 'Close', '', 'primary')}</div>`
       : `<div class="seg" role="tablist">${btn('acctab', 'Sign in', `data-v="in" role="tab" aria-selected="${!f}"`, f ? '' : 'on')}${btn('acctab', 'Create account', `data-v="up" role="tab" aria-selected="${f}"`, f ? 'on' : '')}</div>
@@ -196,7 +198,10 @@
   const ON = { mode: 'off', status: 'connecting', room: null, T: null, link: null, code: null, seats: [null, null, null, null], me: '', peer: null,
     tables: [], peers: [], hostHere: false, conn: true, err: '', local: null, known: {}, miss: {}, adv: '', sweep: 0, offConn: null };
   const nm = v => String(v == null ? '' : v).replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-  try { ON.me = nm(localStorage.getItem('coop-demo-name')) || ''; } catch (e) { /* storage unavailable */ }
+  // Your display name at online tables: kept for each account on this browser, and your account name until you change it.
+  const nameKey = () => 'coop-demo-name' + (ACC.token && !LOCAL ? ':' + ACC.name.toLowerCase() : '');
+  function loadName() { let v = ''; try { v = localStorage.getItem(nameKey()) || ''; } catch (e) { /* storage unavailable */ } ON.me = nm(v) || nm(ACC.name) || ''; }
+  loadName();
   const online = () => ON.mode !== 'off';
   const isHost = () => ON.mode === 'host';
   const isClient = () => ON.mode === 'client';
@@ -1966,7 +1971,7 @@
   document.addEventListener('click', onClick);
   { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
   document.addEventListener('change', onChange);
-  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; });
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.accform')) { e.preventDefault(); accSubmit(e.target.closest('.accform').dataset.v); } });
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
@@ -2251,7 +2256,10 @@
     else done(legacyCopy(url));
   }
   const setHash = h => { try { if (h ? location.hash !== '#' + h : location.hash) location.hash = h; } catch (e) { /* ignore */ } };
-  function setName(v) { ON.me = nm(v); try { localStorage.setItem('coop-demo-name', ON.me); } catch (e) { /* ignore */ } }
+  function setName(v) {
+    ON.me = nm(v) || nm(ACC.name) || '';
+    try { if (nm(v) && nm(v) !== nm(ACC.name)) localStorage.setItem(nameKey(), nm(v)); else localStorage.removeItem(nameKey()); } catch (e) { /* ignore */ }
+  }
 
   // ---------- online: hosting, joining, leaving ----------
   function watchConn(T) {
@@ -2268,7 +2276,7 @@
   }
   async function hostTable(code, seats) {
     if (!ON.room || online() || ON.busy) return false;
-    if (!ON.me) { ON.err = 'Type your name first.'; render(); const f = $('#nname'); if (f) f.focus(); return false; }
+    if (!ON.me) { ACC.open = true; render(); const f = $('#nname'); if (f) f.focus(); return false; }
     ON.busy = true; ON.err = ''; render();
     code = code || NET.rid(6);
     let T = null;
@@ -2391,7 +2399,7 @@
     else {
       const last = lastTable(), saved = loadSaved(), list = tableList();
       const tables = list.length ? `<ul class="tables">${list.map(tableCard).join('')}</ul>` : '<p class="muted empty">No open tables. Host one and invite your friends.</p>';
-      body = `<div class="hostrow"><label class="sel">Your name <input id="nname" type="text" maxlength="16" autocomplete="nickname" value="${esc(ON.me)}" placeholder="Name"></label>
+      body = `<div class="hostrow"><span class="muted">Playing as <b>${esc(ON.me)}</b></span>
         ${btn('n-host', 'Host a table', ON.busy ? 'disabled' : '', 'primary')}${last && saved && saved.screen ? btn('n-reopen', 'Reopen your last table', ON.busy ? 'disabled' : '') : ''}</div>
         ${ON.err ? `<p class="bad">${esc(ON.err)}</p>` : ''}
         <h3 tabindex="-1">Open tables${list.length ? ` <span class="badge">${list.length}</span>` : ''}</h3>${tables}`;
