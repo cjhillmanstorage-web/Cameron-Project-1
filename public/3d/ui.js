@@ -631,7 +631,14 @@
       if (pv.lost.length) pvt += `<p class="pvx bad">You lose ${names(pv.lost)}</p>`;
       if (pv.killed.length) pvt += `<p class="pvx good">Enemies lose ${names(pv.killed)}</p>`;
     }
-    return `<div class="lifeorb lifebox ally" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}"><span class="liq" aria-hidden="true"></span><span class="lv"><b>${G.life}</b><small>/ ${G.lifeMax}</small></span></div>
+    // Party life as a target. Each revealed intent aimed at the players' life clamps onto the gem as a bomb
+    // with a lit fuse, and the life it will take shows as a red, cracked band at the top of the liquid.
+    const atLife = G.intents.map((I, i) => ({ I, i })).filter(({ I }) => !I.done && !I.hidden && !I.cancelled && !I.locked && I.tgt && I.tgt.k === 'player');
+    const dmgOf = I => { const m = /deal (\d+) damage/i.exec(D(G.c[I.uid].id).text || ''); return m ? +m[1] : 0; };
+    const dmg = Math.min(G.life, atLife.reduce((t, { I }) => t + dmgOf(I), 0));
+    const band = dmg ? `<span class="liqhit" style="--hb:${Math.min((100 * (G.life - dmg)) / G.lifeMax, Math.max(0, (100 * G.life) / G.lifeMax - 18))};--hh:${Math.max((100 * dmg) / G.lifeMax, Math.min(18, (100 * G.life) / G.lifeMax))}" aria-hidden="true"></span>` : '';
+    const bombs = atLife.map(({ I, i }, k) => `<span class="lbomb ${D(G.c[I.uid].id).speed}" style="--k:${k}" data-h="i:${i}" data-ii="${i}" tabindex="0" aria-label="${esc(E.cname(G, I.uid))} will hit Party life for ${dmgOf(I) || 'some'}">${art(G.c[I.uid].id, 'lbart')}<i class="fuse" aria-hidden="true"></i><b>−${dmgOf(I) || '?'}</b></span>`).join('');
+    return `<div class="lifewrap ${dmg ? 'threat' : ''}"><div class="lifeorb lifebox ally" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}${dmg ? `, ${dmg} incoming` : ''}"><span class="liq" aria-hidden="true"></span>${band}<span class="lv"><b>${G.life}</b><small>${dmg ? `<em>−${dmg} incoming</em>` : `/ ${G.lifeMax}`}</small></span></div>${bombs}</div>
       <span class="olab">Party life</span>${pv ? `<div class="pv">${pvt}</div>` : ''}`;
   }
   function toolsBar() {
@@ -1309,6 +1316,16 @@
     f.animate(k, { duration: dur, delay: wait, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' }).onfinish = () => f.remove();
     setTimeout(() => f.remove(), dur + wait + 400);
   }
+  function lifePop(side, n) {
+    const layer = document.body, r = rectOf($(side === 'a' ? '.lifeorb' : '.crest')); if (!r) return;
+    const f = document.createElement('div'); f.className = 'lifepop ' + (n < 0 ? 'hurt' : 'heal') + ' ' + side; f.textContent = (n > 0 ? '+' : '−') + Math.abs(n);
+    f.style.left = (r.x + r.w + 34) + 'px'; f.style.top = (r.y + r.h / 2) + 'px'; layer.appendChild(f); setTimeout(() => f.remove(), 1700);
+    const orb = $(side === 'a' ? '.lifeorb' : '.crest'); if (orb && n < 0) { orb.classList.remove('lifeshake'); void orb.offsetWidth; orb.classList.add('lifeshake'); }
+    if (n < 0 && side === 'a') { // the bomb that was clamped to the gem goes off
+      const b = document.createElement('div'); b.className = 'lifeboom'; b.style.left = (r.x + r.w / 2) + 'px'; b.style.top = (r.y + r.h / 2) + 'px';
+      b.innerHTML = Array.from({ length: 12 }, (_, k) => `<i style="--a:${k * 30}deg;--d:${50 + (k * 23) % 40}px"></i>`).join(''); layer.appendChild(b); setTimeout(() => b.remove(), 1100);
+    }
+  }
   function moRing(r, cls = '', wait = 0) {
     const layer = $('#fx'); if (!layer || !r) return; const c = ctr(r);
     const f = document.createElement('div'); f.className = 'impact ' + cls; f.style.left = c.x + 'px'; f.style.top = c.y + 'px'; f.style.animationDelay = wait + 'ms';
@@ -1348,6 +1365,8 @@
     const direct = MO.direct; MO.direct = null;
     if (!p || quiet || !G || S.screen !== 'battle' || motionOff() || G.round < p.round) { moApply(); MO.model = moModel(); return 0; }
     const K = MK(), P = G.players[UI.pi], sameSeat = p.pi === UI.pi;
+    // Life hits get a big number on the life gem, above any phase banner, so a hit on the players is never missed.
+    for (const e of evs) if (e.k === 'life' && e.n) lifePop(e.side, e.n);
     // Edicts: a new one unfurls; one whose effect resolves flashes and sends sparks to what it changed.
     for (const e of evs) if (e.k === 'edict' || e.k === 'edictfx') {
       const b = document.querySelector(`.edban[data-edict="${e.uid}"]`); if (!b) continue;
