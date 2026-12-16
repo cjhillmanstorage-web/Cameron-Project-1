@@ -136,7 +136,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:17:27.353087167 +0000
++++ b/public/3d/style.css	2026-12-16 21:20:46.182740956 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -170,11 +170,11 @@
 +.w3 .card .ct.long b{font-size:9px}
 +.w3 .card .cs{display:flex;justify-content:space-between;align-items:flex-end;height:28px;line-height:1}
 +/* rules text: damage bow, small mana gem, pale inline tags, bold terms */
-+.w3 .card .tx .dmg{display:inline-block;width:1.5em;height:1.375em;margin:0 .04em;vertical-align:-.3em;font-style:normal}
++.w3 .card .tx .dmg{display:inline-block;width:1.45em;height:1.33em;margin:-.3em .06em;vertical-align:middle;font-style:normal}
 +.w3 .card .tx .dmg svg{display:block;width:100%;height:100%}
-+.w3 .card .tx .mn{display:inline-grid;place-items:center;width:1.45em;height:1.6em;margin:0 .08em;vertical-align:-.42em;font-style:normal;font-family:var(--pixel);font-weight:700;font-size:1em;line-height:1;color:#fff;
++.w3 .card .tx .mn{display:inline-grid;place-items:center;width:1.25em;height:1.38em;margin:-.3em .08em;vertical-align:middle;font-style:normal;font-family:var(--pixel);font-weight:700;font-size:.92em;line-height:1;color:#fff;
 +  text-shadow:-1px 0 #1a3466,1px 0 #1a3466,0 -1px #1a3466,0 1px #1a3466;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(135deg,#cfe4ff 0 22%,#6fa4ea 22% 55%,#3f6cb8 55%)}
-+.w3 .card .tx .tgi{display:inline-block;max-width:100%;margin:0 .05em;padding:.28em .4em .22em;vertical-align:.08em;font-style:normal;font-family:var(--tiny);font-weight:400;font-size:.6em;line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.w3 .card .tx .tgi{display:inline-block;max-width:100%;margin:-.3em .18em;padding:.3em .42em .24em;vertical-align:middle;font-style:normal;font-family:var(--tiny);font-weight:400;font-size:.6em;line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 +.w3 .card .tx .tgi.tribe{color:#6a4c2c;background:rgba(255,250,235,.55);box-shadow:inset 0 0 0 1px #b59a6c}
 +.w3 .card .tx .tgi.kw{color:#fff4dc;background:#8a6a48;box-shadow:0 0 0 1px #5a4028}
 +.w3 .card .tx .kwb{font-weight:900;color:#5a1a08}

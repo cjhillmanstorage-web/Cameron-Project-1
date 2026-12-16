@@ -87,6 +87,7 @@ ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
 <h2>Rules text overhaul</h2>
 <div class="grid two">
 <figure><a href="img/text_spread.png"><img src="img/text_spread.png" alt="Eight cards with the new rules text"></a><figcaption><b>Side by side.</b> Ember-Eyed Tracker and Smoulderscale Page are the two examples from the request.</figcaption></figure>
+<figure><a href="img/text_zoom.png"><img src="img/text_zoom.png" alt="Close-up of rules text with inline tags and symbols"></a><figcaption><b>Close-up</b> of the inline tags, mana gem and bow.</figcaption></figure>
 <figure><a href="img/text_hover.png"><img src="img/text_hover.png" alt="Ember-Eyed Tracker hovered in the hand"></a><figcaption><b>In the hand</b>, Ember-Eyed Tracker hovered.</figcaption></figure>
 </div>
 <ul>
@@ -95,6 +96,7 @@ ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
 <li><b>Token names</b> are in quotes: 3/4 ‘Smoulder Whelp’. A keyword inside a name (‘Royal Guard’) stays plain.</li>
 <li><b>Inline tags</b>: a creature type in brackets, "(Dragon)", and keywords a card grants (Swift, Guard, Mobile 2, Overrun…) become smaller, paler tags inside the sentence.</li>
 <li><b>Bold</b>: ability words and other game terms (Burn, Slay, Order, On play, Transform, Inspire, Summon, Shielded 2, Flank, Mobilise…) are extra bold in a dark red-brown. This adds the Black (900) weight of Alegreya Sans to the font link in <code>index.html</code>. The 600 weight used for body text isn't in the font, so it shows as 700, and 800 looked almost the same.</li>
+<li><b>Alignment</b>: tags, the mana gem and the bow are centred on the text's middle, and negative margins stop them stretching the line. Every line is now exactly one line-height tall, and each symbol's centre is within about 1px of the text beside it. Tags have a small space on each side.</li>
 <li><b>No overflow</b>: tags wrap onto the next line, and a tag wider than the box is cut short with "…". Every test card's text box measured no wider than its space.</li>
 <li>Every player card's text was run through the new formatter in the browser, with no broken output.</li>
 </ul>
