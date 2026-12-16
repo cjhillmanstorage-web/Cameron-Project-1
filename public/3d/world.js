@@ -239,15 +239,17 @@ function drawGhost(x, o) {
   path(2); x.fillStyle = 'rgba(40,6,4,.55)'; x.fill();
   x.save(); path(6); x.clip(); x.globalAlpha = .55; x.filter = 'grayscale(1) contrast(1.2) brightness(1.15)'; drawArt(x, o.id, 6, 18, CTW - 12, 60); x.filter = 'none'; x.globalAlpha = 1;
   x.fillStyle = 'rgba(255,80,50,.22)'; x.fillRect(0, 0, CTW, CTH); x.restore();
-  // The keywords it will have, as plates over the grey picture (more than 3 fold into '+N MORE'), and a mark when it has rules text
+  // The keywords it will have, as plates over the grey picture. Three plates fit: when it also has rules text, or more
+  // keywords than fit, the last plate is '...' to say the preview isn't everything (the hover card has the rest).
   {
-    const ks = (o.kw || []).map(k => (k === 'CantAttack' ? 'CAN\'T ATTACK' : k.toUpperCase())), show = ks.length > 3 ? [...ks.slice(0, 2), '+' + (ks.length - 2) + ' MORE'] : ks;
+    const ks = (o.kw || []).map(k => (k === 'CantAttack' ? 'CAN\'T ATTACK' : k.toUpperCase())), more = o.tx || ks.length > 3;
+    const show = more ? [...ks.slice(0, 2), '...'] : ks;
     let y = show.length === 3 ? 20 : show.length === 2 ? 26 : 32;
     for (const k of show) {
-      x.fillStyle = '#0b0806'; x.fillRect(10, y, CTW - 20, 16); x.fillStyle = '#4a1a10'; x.fillRect(11, y + 1, CTW - 22, 14); x.fillStyle = '#7a3420'; x.fillRect(11, y + 1, CTW - 22, 1);
-      pixText(x, k, CTW / 2, y + 8, { font: '8px Silkscreen', color: '#ffe2b0', maxW: CTW - 26 }); y += 18;
+      const dots = k === '...';
+      x.fillStyle = '#0b0806'; x.fillRect(10, y, CTW - 20, 16); x.fillStyle = dots ? '#2a120c' : '#4a1a10'; x.fillRect(11, y + 1, CTW - 22, 14); x.fillStyle = dots ? '#4a2418' : '#7a3420'; x.fillRect(11, y + 1, CTW - 22, 1);
+      pixText(x, k, CTW / 2, y + 8, { font: '8px Silkscreen', color: dots ? '#ffd27a' : '#ffe2b0', maxW: CTW - 26 }); y += 18;
     }
-    if (o.tx) pixText(x, show.length ? '+ ABILITY' : 'HAS AN ABILITY', CTW / 2, show.length === 3 ? 75 : y + 5, { font: '8px Tiny5', color: '#ffd27a', maxW: CTW - 20 });
   }
   x.save(); x.setLineDash([7, 5]); x.lineWidth = 3; x.strokeStyle = '#ff7a50'; path(3); x.stroke(); x.restore();
   // INCOMING plate, with Fast or Slow under it
@@ -867,7 +869,8 @@ W.sync = function (G, o = {}) {
     let v = st.ghosts.get(gk); if (!v) { v = new CardView('e', L.ew, L.eh); st.ghosts.set(gk, v); st.ring.add(v.g); v.mat.opacity = 0; }
     v.lane = sp.lane; v.tgt = { a: L.th(sp.lane), r: L.Re };
     const d = CARDS()[G.c[I.uid].id] || {};
-    const tx = !!(d.text || ['onPlay', 'ambush', 'act', 'slay', 'onAttack', 'breach', 'onEnter', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura'].some(h => d[h] && d[h].text));
+    // anything the card says beyond its keywords (the same parts the hover card lists, less where it enters)
+    const tx = !!(d.text || d.aiText || d.costText || (d.adv && d.adv.text) || ['onPlay', 'ambush', 'act', 'slay', 'onAttack', 'breach', 'onEnter', 'onCast', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura', 'upkeep'].some(h => d[h] && d[h].text));
     v.setFace({ id: d.id || G.c[I.uid].id, side: 'e', kw: d.kw || [], atk: d.atk, rem: d.def, ghost: d.speed === 'fast' ? 'FAST' : 'SLOW', tx });
     v.state = { ghost: true, qsrc: / qsrc /.test(' ' + sp.gcls + ' ') };
   }
