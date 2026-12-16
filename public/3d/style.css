@@ -221,9 +221,9 @@ body.w3::before,body.w3::after{display:none}
 .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
 .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
 /* bigger, flatter cards that read at a glance; the fan's curve and tilt stay inside the hand's box */
-.w3 .game.table .pbar .hand.fan{--chh:calc(var(--cw) * 1.13);height:calc(var(--chh) + 34px);padding:10px 12px 0;align-items:flex-start}
+.w3 .game.table .pbar .hand.fan{--chh:calc(var(--cw) * 1.222);height:calc(var(--chh) + 34px);padding:10px 12px 0;align-items:flex-start}
 .w3 .game.table .pbar .hand.fan .card{width:var(--cw)}
-.w3 .game.table .pbar .hand.fan .card .art{height:calc(var(--chh) * .4)}
+.w3 .game.table .pbar .hand.fan .card .art{height:calc(var(--cw) * .511)}
 .w3 .game.table .pbar .hand.fan.scroll{height:auto}
 .w3 .game.table .hwrap::before{display:none}
 /* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
@@ -584,3 +584,49 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 #tip:has(.lanetip:not(.brief)){width:320px}
 .w3 #tip .lanetip{min-width:0;max-width:none}
 .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* ---------- card face: type symbol, slim name strip, tags in the rules box, no bar under the rules ---------- */
+.w3 .card{padding:6px 6px 6px}
+.w3 .card .ct{margin:-9px 4px 0;padding:1px 9px 0;min-height:15px;gap:3px}
+.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
+.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.15;gap:2px}
+.w3 .card .tx{display:block}
+.w3 .card .tx>span{display:block;margin:0}
+/* every line break is the same: no extra space between abilities, or between the tags and the first line */
+.w3 .card .tx .tags{margin:0 0 .15em}
+/* units: the rules box ends just above the tops of Atk and Def (gems are 28px, 5px up from a 6px frame) */
+.w3 .card .tx.hasst{padding-bottom:27px}
+.w3 .card .tx .tg{font-family:var(--tiny);font-weight:400;font-size:.66em;letter-spacing:.05em;padding:.3em .45em .25em}
+/* Atk and Def sit in the bottom corners of the rules box, over the parchment rather than on a black strip */
+.w3 .card .cs{position:absolute;left:5px;right:5px;bottom:5px;margin:0;padding:0;z-index:4;pointer-events:none}
+.w3 .card .cs .atk,.w3 .card .cs .def{min-width:28px;height:28px;font-size:17px}
+.w3 .pp .hand.fan .card:hover .tx,.w3 .pp .hand.fan .card:focus-visible .tx,.w3 .pp .hand.fan .card.sel .tx{zoom:1}
+.w3 .card .tx .tags{display:flex}
+.w3 .card .ct.long b{font-size:9px}
+.w3 .card .cs{display:flex;justify-content:space-between;align-items:flex-end;height:28px;line-height:1}
+/* rules text: damage bow, small mana gem, pale inline tags, bold terms */
+.w3 .card .tx .dmg{display:inline-block;width:1.45em;height:1.33em;margin:-.3em .06em;vertical-align:middle;font-style:normal}
+.w3 .card .tx .dmg svg{display:block;width:100%;height:100%}
+.w3 .card .tx .mn{display:inline-grid;place-items:center;width:1.25em;height:1.38em;margin:-.3em .08em;vertical-align:middle;font-style:normal;font-family:var(--pixel);font-weight:700;font-size:.92em;line-height:1;color:#fff;
+  text-shadow:-1px 0 #1a3466,1px 0 #1a3466,0 -1px #1a3466,0 1px #1a3466;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(135deg,#cfe4ff 0 22%,#6fa4ea 22% 55%,#3f6cb8 55%)}
+.w3 .card .tx .tgi{display:inline-block;max-width:100%;margin:-.3em .18em;padding:.3em .42em .24em;vertical-align:middle;font-style:normal;font-family:var(--tiny);font-weight:400;font-size:.6em;line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w3 .card .tx .tgi.tribe{color:#6a4c2c;background:rgba(255,250,235,.55);box-shadow:inset 0 0 0 1px #b59a6c}
+.w3 .card .tx .tgi.kw{color:#fff4dc;background:#8a6a48;box-shadow:0 0 0 1px #5a4028}
+.w3 .card .tx .kwb{font-weight:900;color:#5a1a08}
+.w3 .card .tx span span{display:inline}
+.w3 .card .tx>span{overflow-wrap:break-word}
+/* header tags: wrap, and a tag wider than the box is cut with … rather than running off the card */
+.w3 .card .tx .tags{max-width:100%}
+.w3 .card .tx .tg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* tags: one box height per section, text centred in it. Every border is drawn inside the box, so no tag looks bigger. */
+.w3 .card .tx .tg,.w3 .card .tx .tgi{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:1.8em;line-height:1;padding:0 .4em .14em .45em}
+.w3 .card .tx .tg.sig{box-shadow:inset 0 0 0 1px #5a3a0c}
+.w3 .card .tx .tg.kw{box-shadow:inset 0 0 0 1px #05040a}
+.w3 .card .tx .tgi.kw{box-shadow:inset 0 0 0 1px #5a4028}
+/* a card you can cast: its green ring slowly fades in and out */
+.w3 .card.play>.frame{animation:playpulse 2.4s ease-in-out infinite}
+@keyframes playpulse{
+  0%,100%{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.85)}
+  50%{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.12)}}
+.w3 .card.play.sel>.frame{animation:none}
+@media (prefers-reduced-motion:reduce){.w3 .card.play>.frame{animation:none}}

@@ -491,24 +491,75 @@
     if (d.burnInstead) L.push(d.burnInstead.text);
     return L;
   }
+  // A small pixel symbol in the top-right corner says what kind of card it is.
+  const TYPEICON = {
+    unit: ['Unit', '<path d="M5 1h1v1h-1zM4 2h1v1h-1zM3 3h1v1h-1z" fill="#ffffff"/><path d="M6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM10 12h1v1h-1z" fill="#c9d3e2"/><path d="M10 1h1v1h-1zM11 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM12 11h1v1h-1zM3 12h1v1h-1zM11 12h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM10 13h1v1h-1z" fill="#7d8aa0"/><path d="M4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM11 6h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM9 11h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1z" fill="#1e2330"/>'],
+    spell: ['Spell', '<path d="M7 0h2v4H7zM7 12h2v4H7zM0 7h4v2H0zM12 7h4v2h-4zM6 4h4v8H6zM4 6h8v4H4z" fill="#c9a8ff"/><path d="M7 5h2v6H7zM5 7h6v2H5z" fill="#fff"/><path d="M2 2h2v2H2zM12 12h2v2h-2zM12 2h2v2h-2zM2 12h2v2H2z" fill="#8a6ae0"/>'],
+    enchant: ['Enchant', '<path d="M7 0h2v2h2v2h2v2h2v4h-2v2h-2v2H9v2H7v-2H5v-2H3v-2H1V6h2V4h2V2h2z" fill="#4fd6c8"/><path d="M7 3h2v2h2v2h1v2h-1v2H9v2H7v-2H5V9H4V7h1V5h2z" fill="#173a44"/><path d="M7 6h2v4H7z" fill="#bff8f0"/>'],
+  };
+  function typeIcon(t) {
+    const x = TYPEICON[t]; if (!x) return '';
+    return `<span class="typ typ-${t}" title="${x[0]}" aria-label="${x[0]}"><svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges">${x[1]}</svg></span>`;
+  }
+  // The tags in a card's rules box: Signature first, then its creature types (or school), then its keywords.
+  function cardTags(d, kws) {
+    const t = [];
+    if (d.rar === 'S') t.push(['sig', 'Signature']);
+    for (const w of String(d.tribe || d.school || '').split(/[\s·,]+/).filter(Boolean)) t.push(['tribe', w]);
+    for (const k of kws) t.push(['kw', kwName(k)]);
+    return t.length ? `<span class="tags">${t.map(([c, n]) => `<i class="tg ${c}">${esc(n)}</i>`).join('')}</span>` : '';
+  }
+  // ---------- rules text: symbols and inline tags ----------
+  // "deal N damage" becomes N and a bow; "N-mana" becomes a small mana gem; a token's name is quoted;
+  // creature types and keywords a card grants become small pale tags; other game terms are bold.
+  const BOW = `<i class="dmg" title="damage" aria-label="damage"><svg viewBox="0 0 12 11" shape-rendering="crispEdges"><path d="M2 0h1v1h-1zM3 0h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 2h1v1h-1zM7 3h1v1h-1zM7 4h1v1h-1zM7 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1z" fill="#b8642a"/><path d="M2 1h1v1h-1zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z" fill="#8a7a66"/><path d="M3 1h1v1h-1zM5 2h1v1h-1zM6 3h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM3 9h1v1h-1z" fill="#6a3412"/><path d="M0 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1z" fill="#c83a2a"/><path d="M10 4h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1z" fill="#4a5468"/><path d="M2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1z" fill="#2e2014"/></svg></i>`;
+  let RX = null;
+  function textRx() {
+    if (RX) return RX;
+    const kws = new Set(), tribes = new Set();
+    for (const id in CARDS) { const c = CARDS[id];
+      for (const k of c.kw || []) if (k !== 'CantAttack') kws.add(kwName(k).replace(/ \d+$/, ''));
+      for (const w of String(c.tribe || '').split(/[\s·,]+/)) if (w) tribes.add(w); }
+    const bold = new Set(['Burn', 'Mobilise', 'Summon', 'Shielded', 'Empowered', 'Weakened', 'Exposed', 'Stunned', 'Stun']);
+    for (const k of Object.keys(KW)) if (k !== 'CantAttack' && !kws.has(k) && k !== 'Signature') bold.add(k);
+    for (const k of kws) bold.delete(k);
+    const alt = a => [...a].sort((x, y) => y.length - x.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    RX = { tribe: new RegExp(`\\((${alt(tribes)})\\)`, 'g'), kw: new RegExp(`\\b(${alt(kws)})( \\d+)?\\b`, 'g'),
+      bold: new RegExp(`\\b(${alt(bold)})(?: \\d+)?\\b|(^|\\. |&quot;)([A-Z][A-Za-z\u2019&#39; -]{1,22}):`, 'g') };
+    return RX;
+  }
+  // Applies fn to the text between tags only, so later passes never touch markup an earlier pass made.
+  const onText = (h, fn) => h.split(/(<[^>]+>)/).map((x, i) => (i % 2 ? x : fn(x))).join('');
+  function richLine(l) {
+    const R = textRx();
+    let h = esc(l);
+    h = h.replace(/\b[Dd]eal (\d+|X) damage\b/g, `$1 ${BOW}`).replace(/\b[Dd]eal (\d+|X)(?= instead| to\b)/g, `$1 ${BOW}`).replace(/\b[Dd]eal damage\b/g, BOW)
+      .replace(/\b(\d+|X) damage\b/g, `$1 ${BOW}`);
+    h = h.replace(/\b(an?) (\d+|X)-mana\b/g, 'a <i class="mn">$2</i>').replace(/\b(\d+|X)-mana\b/g, '<i class="mn">$1</i>');
+    // token names are held aside so a keyword in a name ("Royal Guard") is not made a tag
+    const names = [];
+    h = h.replace(/(\d+\/\d+) ((?:[A-Z][\w\u2019-]*)(?: (?:of the|of|the|[A-Z][\w\u2019-]*))*?)(?= \(| with\b| into\b|[.,;]|$)/g, (m, st, n) => `${st} \u0001${names.push(n) - 1}\u0002`);
+    h = onText(h, x => x.replace(R.tribe, '<i class="tgi tribe">$1</i>'));
+    // one pass for keywords and bold terms, so a tag's own word is never bolded again
+    h = onText(h, x => x.replace(new RegExp(R.kw.source + '|' + R.bold.source, 'g'), (m, k, kn, b, pre, lab) =>
+      k ? `<i class="tgi kw">${k}${kn || ''}</i>` : b ? `<b class="kwb">${m}</b>` : `${pre}<b class="kwb">${lab}</b>:`));
+    return h.replace(/\u0001(\d+)\u0002/g, (m, i) => `<span class="tok">\u2018${names[i]}\u2019</span>`);
+  }
   function cardFace(d, o = {}) {
     const kws = o.kw || d.kw;
     const cost = o.cost != null ? o.cost : d.cost;
     const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
-    // Rarity shows as the gem, so the line stays short enough for one row.
-    const sub = d.tribe || d.school || '';
-    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : cap(d.type) + (d.rar === 'S' ? ' · Signature' : sub ? ' · ' + sub : d.fac && FACTIONS[d.fac] ? ' · ' + FACTIONS[d.fac].name : '');
     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
     const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'D'})`;
-    // A frame in the card's colour, a cost gem on the corner, the picture, then a name banner across its foot.
     const spd = d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : '';
-    const gem = RARN[d.rar] && !d.enemy ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
+    const gem = RARN[d.rar] && !d.enemy && d.rar !== 'S' ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
+    const unit = d.type === 'unit';
+    // Frame, cost gem, picture with the type symbol, a slim name strip, then the rules box: tags first, then the text.
     return `<span class="frame" style="--fc:${fc}" aria-hidden="true"></span>${costEl}
-      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}</span>` : spd}<span class="ct" style="--fc:${fc}"><b>${esc(d.name)}</b></span>
-      <span class="ty">${gem}${esc(ty)}</span>${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
-      ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
-      <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
-      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
+      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}${typeIcon(d.type)}</span>` : spd}<span class="ct${d.name.length > 17 ? ' long' : ''}" style="--fc:${fc}">${gem}<b>${esc(d.name)}</b></span>
+      ${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
+      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
+      ${unit ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
   }
   // Definitions of every keyword, status and term on a card, for the hover card.
   function termsHTML(d, kw, st) {
@@ -1715,7 +1766,7 @@
     if (cw + ov < 24) { scroll = true; ov = 6; }
     h.classList.toggle('scroll', scroll);
     if (scroll) h.style.setProperty('--hang', '0px');
-    for (const c of cs) { const t = c.querySelector('.tx'); if (!t) continue; c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); c.style.setProperty('--fz', fitText(t)); }
+    for (const c of cs) { const t = c.querySelector('.tx'); if (!t) continue; fitText(t); c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
     h.style.setProperty('--ov', Math.floor(ov) + 'px');
   }
   // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
@@ -1936,10 +1987,19 @@
   }
   // ---------- hover cards ----------
   // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
+  // Rules text has one standard size and shrinks only as far as it must to fit its box. On units the box stops at the
+  // top of Atk and Def: the strip between them is kept clear for Enchant and other information.
   function fitText(t) {
-    if (t.scrollHeight <= t.clientHeight + 1) return 1;
-    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
-    t.style.zoom = ''; return z;
+    t.style.removeProperty('--fz');
+    // Measured from the last line, not scrollHeight: a flex box's scrollHeight can leave out its bottom padding,
+    // and that padding is what keeps text clear of Atk and Def. Offsets ignore the hand's tilt.
+    const fits = () => { const l = t.lastElementChild; if (!l) return true;
+      const pb = parseFloat(getComputedStyle(t).paddingBottom) || 0;
+      return l.offsetTop + l.offsetHeight - t.offsetTop <= t.clientHeight - pb + 0.5 && t.scrollWidth <= t.clientWidth + 1; };
+    if (fits()) return 1;
+    let lo = 0.5, hi = 1;
+    while (hi - lo > 0.01) { const m = (lo + hi) / 2; t.style.setProperty('--fz', m); if (fits()) lo = m; else hi = m; }
+    t.style.setProperty('--fz', lo.toFixed(3)); return lo;
   }
   const tip = { key: null, el: null, t: 0, touch: 0 };
   function placeTip(el) {
@@ -1956,7 +2016,7 @@
     if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
     tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
     tip.key = el.dataset.h;
-    const t = $('#tip'); t.innerHTML = h; t.hidden = false; for (const tx of t.querySelectorAll('.card.big .tx')) tx.style.zoom = fitText(tx); placeTip(el);
+    const t = $('#tip'); t.innerHTML = h; t.hidden = false; for (const tx of t.querySelectorAll('.card.big .tx')) fitText(tx); placeTip(el);
   }
   function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
   // Hold Alt to see the card under the pointer at a large size.
@@ -1967,7 +2027,7 @@
     const card = tmp.querySelector('.card.big');
     if (!card) { if (z) z.remove(); return; }
     if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
-    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); for (const tx of card.querySelectorAll('.tx')) tx.style.zoom = fitText(tx); }
+    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); for (const tx of card.querySelectorAll('.tx')) fitText(tx); }
   }
   function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
   document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
