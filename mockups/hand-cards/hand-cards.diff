@@ -1,5 +1,5 @@
 --- a/public/3d/ui.js	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/ui.js	2026-12-16 20:53:39.279173004 +0000
++++ b/public/3d/ui.js	2026-12-16 21:01:51.609606606 +0000
 @@ -491,24 +491,39 @@
      if (d.burnInstead) L.push(d.burnInstead.text);
      return L;
@@ -59,20 +59,29 @@
      h.style.setProperty('--ov', Math.floor(ov) + 'px');
    }
    // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
-@@ -1937,9 +1952,10 @@
+@@ -1936,10 +1951,18 @@
+   }
    // ---------- hover cards ----------
    // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
++  // Rules text has one standard size and shrinks only as far as it must to fit its box (and stay above Atk and Def).
    function fitText(t) {
-+    t.style.removeProperty('--fz');
-     if (t.scrollHeight <= t.clientHeight + 1) return 1;
+-    if (t.scrollHeight <= t.clientHeight + 1) return 1;
 -    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
 -    t.style.zoom = ''; return z;
-+    let z = 1; for (; z > 0.55; z = Math.round((z - 0.05) * 100) / 100) { t.style.setProperty('--fz', z); if (t.scrollHeight <= t.clientHeight + 1) break; }
-+    return z;
++    t.style.removeProperty('--fz');
++    // Measured from the last line, not scrollHeight: a flex box's scrollHeight can leave out its bottom padding,
++    // and that padding is what keeps text clear of Atk and Def. Offsets ignore the hand's tilt.
++    const fits = () => { const l = t.lastElementChild; if (!l) return true;
++      const pb = parseFloat(getComputedStyle(t).paddingBottom) || 0;
++      return l.offsetTop + l.offsetHeight - t.offsetTop <= t.clientHeight - pb + 0.5 && t.scrollWidth <= t.clientWidth + 1; };
++    if (fits()) return 1;
++    let lo = 0.5, hi = 1;
++    while (hi - lo > 0.01) { const m = (lo + hi) / 2; t.style.setProperty('--fz', m); if (fits()) lo = m; else hi = m; }
++    t.style.setProperty('--fz', lo.toFixed(3)); return lo;
    }
    const tip = { key: null, el: null, t: 0, touch: 0 };
    function placeTip(el) {
-@@ -1956,7 +1972,7 @@
+@@ -1956,7 +1979,7 @@
      if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
      tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
      tip.key = el.dataset.h;
@@ -81,7 +90,7 @@
    }
    function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
    // Hold Alt to see the card under the pointer at a large size.
-@@ -1967,7 +1983,7 @@
+@@ -1967,7 +1990,7 @@
      const card = tmp.querySelector('.card.big');
      if (!card) { if (z) z.remove(); return; }
      if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
@@ -91,8 +100,20 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 20:39:23.115142385 +0000
-@@ -584,3 +584,18 @@
++++ b/public/3d/style.css	2026-12-16 21:04:28.683196228 +0000
+@@ -221,9 +221,9 @@
+ .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
+ .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
+ /* bigger, flatter cards that read at a glance; the fan's curve and tilt stay inside the hand's box */
+-.w3 .game.table .pbar .hand.fan{--chh:calc(var(--cw) * 1.13);height:calc(var(--chh) + 34px);padding:10px 12px 0;align-items:flex-start}
++.w3 .game.table .pbar .hand.fan{--chh:calc(var(--cw) * 1.222);height:calc(var(--chh) + 34px);padding:10px 12px 0;align-items:flex-start}
+ .w3 .game.table .pbar .hand.fan .card{width:var(--cw)}
+-.w3 .game.table .pbar .hand.fan .card .art{height:calc(var(--chh) * .4)}
++.w3 .game.table .pbar .hand.fan .card .art{height:calc(var(--cw) * .511)}
+ .w3 .game.table .pbar .hand.fan.scroll{height:auto}
+ .w3 .game.table .hwrap::before{display:none}
+ /* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
+@@ -584,3 +584,19 @@
  .w3 #tip:has(.lanetip:not(.brief)){width:320px}
  .w3 #tip .lanetip{min-width:0;max-width:none}
  .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -101,8 +122,8 @@
 +.w3 .card{padding:6px 6px 6px}
 +.w3 .card .ct{margin:-9px 4px 0;padding:1px 9px 0;min-height:15px;gap:3px}
 +.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
-+.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));line-height:1.2;gap:2px}
-+.w3 .card .tx.hasst{padding-bottom:24px}
++.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.2;gap:2px}
++.w3 .card .tx.hasst{padding-bottom:28px}
 +.w3 .card .tx .tags{margin-bottom:1px}
 +.w3 .card .tx .tg{font-family:var(--tiny);font-weight:400;font-size:.66em;letter-spacing:.05em;padding:.3em .45em .25em}
 +/* Atk and Def sit in the bottom corners of the rules box, over the parchment rather than on a black strip */
@@ -111,6 +132,7 @@
 +.w3 .pp .hand.fan .card:hover .tx,.w3 .pp .hand.fan .card:focus-visible .tx,.w3 .pp .hand.fan .card.sel .tx{zoom:1}
 +.w3 .card .tx .tags{display:flex}
 +.w3 .card .ct.long b{font-size:9px}
++.w3 .card .cs{display:flex;justify-content:space-between;align-items:flex-end;height:28px;line-height:1}
 --- a/public/style.css	2026-12-16 19:41:17.817762457 +0000
 +++ b/public/style.css	2026-12-16 20:35:20.723758667 +0000
 @@ -1132,3 +1132,15 @@

@@ -1,0 +1,3 @@
+(() => { const c = [...document.querySelectorAll('.pp .hand .card')].find(c => c.textContent.includes('Sky-Herald')); const cs = c.querySelector('.cs'), a = c.querySelector('.atk'), d = c.querySelector('.def'), t = c.querySelector('.tx');
+ const g = e => { const s = getComputedStyle(e); return [e.offsetTop, e.offsetHeight, s.display, s.alignItems, s.height, s.bottom, s.position, s.transform].join(' '); };
+ return ['card ' + c.className + ' ' + c.offsetHeight + ' ' + getComputedStyle(c).transform, 'tx ' + g(t), 'cs ' + g(cs), 'atk ' + g(a), 'def ' + g(d), 'last ' + g(t.lastElementChild)].join('\n'); })()

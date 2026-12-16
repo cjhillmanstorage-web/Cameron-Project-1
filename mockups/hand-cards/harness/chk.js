@@ -1,0 +1,3 @@
+(() => [...document.querySelectorAll('.pp .hand .card')].map(c => { const t = c.querySelector('.tx'); const kids = [...t.children]; const last = kids[kids.length-1].getBoundingClientRect();
+ const g = c.querySelector('.cs .atk'); const cr = c.getBoundingClientRect();
+ return c.querySelector('.ct b').textContent.slice(0,14) + ' fz=' + (t.style.getPropertyValue('--fz')||1) + ' fits=' + (last.bottom <= t.getBoundingClientRect().bottom - parseFloat(getComputedStyle(t).paddingBottom) + 1) + (g ? ' textBottom-gemTop=' + Math.round(last.bottom - g.getBoundingClientRect().top) : '') + ' card=' + Math.round(c.offsetWidth) + 'x' + Math.round(c.offsetHeight); }).join('\n'))()
