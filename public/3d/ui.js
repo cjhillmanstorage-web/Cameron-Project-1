@@ -2607,16 +2607,16 @@
   };
   if (LOCAL) ensureStart();
   startApp({});
-  // Deckbuilder cards all share one size; rules text too long for its box is marked (a fade and an arrow)
+  // Deckbuilder cards, and the cards events and packs deal, all share one size; rules text too long for its box is marked (a fade and an arrow)
   // and scrolls slowly while the card is hovered, then springs back.
   (() => {
     let pend = false;
-    const mark = () => { pend = false; document.querySelectorAll('.dbgrid .card.mini .tx').forEach(tx => tx.classList.toggle('more', tx.scrollHeight > tx.clientHeight + 8)); };
+    const mark = () => { pend = false; document.querySelectorAll('.dbgrid .card.mini .tx, .pkfront .card .tx').forEach(tx => tx.classList.toggle('more', tx.scrollHeight > tx.clientHeight + 8)); };
     new MutationObserver(() => { if (!pend) { pend = true; requestAnimationFrame(mark); } }).observe(document.getElementById('app'), { childList: true, subtree: true });
     let cur = null;
     const stop = () => { if (!cur) return; cancelAnimationFrame(cur.raf); clearTimeout(cur.t); cur.tx.scrollTop = 0; cur.tx.classList.remove('rolling'); cur = null; };
     document.addEventListener('pointerover', e => {
-      const card = e.target.closest && e.target.closest('.dbgrid .card.mini'); const tx = card && card.querySelector('.tx');
+      const card = e.target.closest && e.target.closest('.dbgrid .card.mini, .pkfront .card'); const tx = card && card.querySelector('.tx');
       if (cur && (!tx || cur.tx !== tx)) stop();
       if (!tx || cur || tx.scrollHeight <= tx.clientHeight + 8) return;
       const d = tx.scrollHeight - tx.clientHeight, me = cur = { tx };
