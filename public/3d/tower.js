@@ -27,13 +27,47 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   // ---------- the land: a valley round a rock pinnacle, a spur running out to the watchtower ----------
-  const TOP = 400, DECK = TOP + 6;
-  function H(x, z) {
-    const d = Math.hypot(x, z);
-    let h = ridged(x / 760, z / 760) * 1350 * sm(1300, 3300, d) + fbm(x / 170, z / 170) * 70 - 45;
+  // Further out: the mountains fall away to the west into farmland and a coast, with a walled city by the sea; two rivers
+  // run down from the eastern mountains to it, and beyond the near peaks stand the great ranges of the far country.
+  const TOP = 400, DECK = TOP + 6, SEA = -30;
+  const CITY = { x: -3080, z: 1420, r: 330 };
+  const westOf = (x, z) => sm(-1500, -2700, x + (fbm(z / 900, 2.7) - .5) * 700);
+  const coastOf = (x, z) => sm(-3350, -3950, x + (fbm(z / 700, 5.3) - .5) * 900 - Math.max(0, z - 2600) * .25);
+  function H0(x, z) {
+    const d = Math.hypot(x, z), west = westOf(x, z);
+    let h = ridged(x / 760, z / 760) * 1350 * sm(1300, 3300, d) * (1 - west * .88) + fbm(x / 170, z / 170) * 70 - 45;
+    h += ridged(x / 2300 + 4, z / 2300) * 2600 * sm(5600, 10500, d) * (1 - west); // the far ranges
+    h = h + (SEA - 60 - h) * coastOf(x, z);
+    const ck = sm(CITY.r + 260, CITY.r - 20, Math.hypot(x - CITY.x, z - CITY.z)); if (ck > 0) h = h + (14 + fbm(x / 60, z / 60) * 6 - h) * ck;
     h = Math.max(h, TOP - Math.max(0, d - 200) * 5.5 + fbm(x / 30, z / 30) * 14 * sm(190, 220, d));
     if (z > 400) h = Math.max(h, TOP - 4 - Math.max(0, Math.abs(x) - 50 - (z - 640) * .25) * 1.6 - Math.max(0, 640 - z) * 5 + fbm(x / 45, z / 45) * 24 + Math.max(0, z - 900) * .35);
     const tr = sm(100, 72, Math.hypot(x * .9, z - 700)); if (tr > 0) h = h * (1 - tr) + (DECK - 1 + fbm(x / 20, z / 20) * .8) * tr;
+    return h;
+  }
+  // rivers: a smoothed course, a bed that only ever runs downhill, and a valley cut down to it
+  const RIVERS = [
+    [[2700, -2700], [1900, -1800], [1100, -1350], [200, -1300], [-800, -1050], [-1600, -420], [-2250, 380], [-2750, 980], [-3300, 1180], [-4300, 1150]],
+    [[3200, 1100], [2350, 450], [1700, -350], [1250, -1150], [1100, -1350]],
+  ].map((pts, ri) => {
+    for (let k = 0; k < 3; k++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } o.push(pts[pts.length - 1]); pts = o; }
+    // wiggle it a little, then fix the bed: the lowest ground met so far, never lower than the sea
+    pts = pts.map(([x, z], i) => i && i < pts.length - 1 ? [x + (fbm(x / 300, z / 300 + ri) - .5) * 120, z + (fbm(z / 300, x / 300 + ri) - .5) * 120] : [x, z]);
+    let lo = 1e9; const bed = pts.map(([x, z]) => (lo = Math.max(SEA + 8, Math.min(lo, H0(x, z) - 14))));
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of pts) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    return { pts, bed, w: i => 16 + (ri ? 14 : 38) * i / (pts.length - 1), box: [x0 - 1500, z0 - 1500, x1 + 1500, z1 + 1500] };
+  });
+  // the nearest point of a river: [distance, its bed there, its width there, how far along (0..1)]
+  function nearRiver(R, x, z) {
+    let best = [1e9, 0, 0, 0]; const P = R.pts;
+    for (let i = 0; i < P.length - 1; i++) { const ax = P[i][0], az = P[i][1], bx = P[i + 1][0] - ax, bz = P[i + 1][1] - az, L2 = bx * bx + bz * bz;
+      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / L2)), dx = x - ax - bx * t, dz = z - az - bz * t, d = dx * dx + dz * dz;
+      if (d < best[0]) best = [d, R.bed[i] + (R.bed[i + 1] - R.bed[i]) * t, R.w(i + t), (i + t) / (P.length - 1)]; }
+    best[0] = Math.sqrt(best[0]); return best;
+  }
+  function H(x, z) {
+    let h = H0(x, z);
+    for (const R of RIVERS) { if (x < R.box[0] || x > R.box[2] || z < R.box[1] || z > R.box[3]) continue;
+      const [d, bed, w] = nearRiver(R, x, z), k = Math.max(0, d - w); h = Math.min(h, bed - 8 + k * .55 + k * k * .0004); }
     return h;
   }
 
@@ -118,13 +152,65 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, H(x, z)); }
     g.computeVertexNormals(); return g;
   })();
-  function paintLand() {
-    const p = landGeo.attributes.position, n = landGeo.attributes.normal, cols = [], c = new THREE.Color(), g = new THREE.Color(L.grass), d = new THREE.Color(L.dark), r = new THREE.Color(L.rock), s = new THREE.Color(L.snow);
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), up = n.getY(i);
-      c.copy(d).lerp(g, Math.min(1, sm(-40, 260, y) * .7 + fbm(p.getX(i) / 90, p.getZ(i) / 90) * .3)); c.lerp(r, sm(.82, .55, up)); c.lerp(s, sm(720, 900, y + fbm(p.getX(i) / 60, p.getZ(i) / 60) * 120) * sm(.5, .75, up)); cols.push(c.r, c.g, c.b); }
-    landGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  // the far country: rings of land going out from the edge of the square above, sharing its edge points exactly
+  const farGeo = (() => {
+    const S = 5000, N = 330, edge = [];
+    for (let i = 0; i < N; i++) edge.push([-S + i * 2 * S / N, -S]); for (let i = 0; i < N; i++) edge.push([S, -S + i * 2 * S / N]);
+    for (let i = 0; i < N; i++) edge.push([S - i * 2 * S / N, S]); for (let i = 0; i < N; i++) edge.push([-S, S - i * 2 * S / N]);
+    const RINGS = 28, pos = [], idx = [], E = edge.length;
+    for (let k = 0; k <= RINGS; k++) { const f = Math.pow(1.075, k * (1 + k * .012)); for (const [x0, z0] of edge) { const x = x0 * f, z = z0 * f; pos.push(x, H(x, z), z); } }
+    for (let k = 0; k < RINGS; k++) for (let i = 0; i < E; i++) { const a = k * E + i, b = k * E + (i + 1) % E, c = a + E, d = b + E; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  })();
+  // hamlets: little clusters of houses on gentle ground, and the fields round them
+  const HAMLETS = [];
+  { let tries = 0;
+    while (HAMLETS.length < 9 && tries++ < 4000) { const t = rnd() * 6.283, d = 900 + rnd() * 2600, x = Math.cos(t) * d, z = Math.sin(t) * d, h = H(x, z);
+      if (h < 0 || h > 330 || (Math.abs(x) < 260 && z > 250) || Math.abs(H(x + 40, z) - h) + Math.abs(H(x, z + 40) - h) > 18) continue;
+      if (RIVERS.some(R => nearRiver(R, x, z)[0] < 140) || HAMLETS.some(o => Math.hypot(o.x - x, o.z - z) < 650) || Math.hypot(x - CITY.x, z - CITY.z) < 800) continue;
+      HAMLETS.push({ x, z, n: 4 + Math.floor(rnd() * 7) }); } }
+  function paint(geo) {
+    const p = geo.attributes.position, n = geo.attributes.normal, cols = [], c = new THREE.Color(), g = new THREE.Color(L.grass), d = new THREE.Color(L.dark), r = new THREE.Color(L.rock), s = new THREE.Color(L.snow);
+    const sand = new THREE.Color(L.sand || '#d8c89a'), field = [new THREE.Color(L.field || '#c9b25a'), new THREE.Color(L.field2 || '#8fa04a'), new THREE.Color(L.field3 || '#a8874a')], pave = new THREE.Color(L.pave || '#9a8a78');
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), up = n.getY(i);
+      c.copy(d).lerp(g, Math.min(1, sm(-40, 260, y) * .7 + fbm(x / 90, z / 90) * .3)); c.lerp(r, sm(.82, .55, up)); c.lerp(s, sm(720, 900, y + fbm(x / 60, z / 60) * 120) * sm(.5, .75, up));
+      if (y < SEA + 22 && y > SEA - 70) c.lerp(sand, sm(SEA + 22, SEA + 4, y) * .85);
+      for (const o of HAMLETS) { const dd = Math.hypot(x - o.x, z - o.z); if (dd < 420) { const cell = Math.floor((x - o.x) / 70 + 50) * 7 + Math.floor((z - o.z) / 55 + 50) * 3; c.lerp(field[cell % 3], sm(420, 260, dd) * .7 * (up > .9 ? 1 : 0)); } }
+      const cd = Math.hypot(x - CITY.x, z - CITY.z); if (cd < CITY.r + 60) c.lerp(pave, sm(CITY.r + 60, CITY.r - 40, cd) * .8);
+      cols.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   }
+  function paintLand() { paint(landGeo); paint(farGeo); }
   const land = new THREE.Mesh(landGeo, M.land); land.receiveShadow = true; scene.add(land);
+  scene.add(new THREE.Mesh(farGeo, M.land));
+  // the sea, out to the horizon
+  M.sea = new THREE.MeshLambertMaterial({ color: '#4d7d9e', emissive: '#18324a' });
+  { const sea = new THREE.Mesh(new THREE.CircleGeometry(26000, 64).rotateX(-Math.PI / 2), M.sea); sea.position.y = SEA; scene.add(sea); }
+  // the rivers' water: a ribbon down each course
+  for (const R of RIVERS) { const pos = [], idx = [], P = R.pts;
+    for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, w = R.w(i) * .8;
+      const y = Math.max(SEA + 1, R.bed[i] - 4); pos.push(P[i][0] - dz / l * w, y, P[i][1] + dx / l * w, P[i][0] + dz / l * w, y, P[i][1] - dx / l * w);
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#5f93b8', emissive: '#1d3d58', side: THREE.DoubleSide }))); }
+  // houses for the hamlets and the city: one draw for all the walls and one for all the roofs
+  const houses = [];
+  for (const o of HAMLETS) { for (let i = 0; i < o.n; i++) { const t = rnd() * 6.283, d = 20 + rnd() * 90, x = o.x + Math.cos(t) * d, z = o.z + Math.sin(t) * d; houses.push({ x, z, w: 10 + rnd() * 7, h: 7 + rnd() * 3, l: 12 + rnd() * 9, ry: rnd() * 3 }); }
+    houses.push({ x: o.x, z: o.z, w: 7, h: 26, l: 7, ry: rnd() * 3, spire: true }); } // a chapel tower
+  { const C = CITY; // the city: close-packed streets inside a wall, a cathedral and a castle on the sea side
+    for (let i = 0; i < 300; i++) { const t = rnd() * 6.283, d = Math.sqrt(rnd()) * (C.r - 25), x = C.x + Math.cos(t) * d, z = C.z + Math.sin(t) * d;
+      const grid = Math.round((x - C.x) / 26) * 26 + C.x, gz = Math.round((z - C.z) / 22) * 22 + C.z; houses.push({ x: grid + (rnd() - .5) * 6, z: gz + (rnd() - .5) * 6, w: 12 + rnd() * 8, h: 9 + rnd() * 14 * (1 - d / C.r), l: 14 + rnd() * 8, ry: 0 }); }
+    houses.push({ x: C.x + 30, z: C.z - 40, w: 34, h: 46, l: 80, ry: .3 }, { x: C.x + 46, z: C.z - 82, w: 18, h: 120, l: 18, ry: .3, spire: true }, { x: C.x + 10, z: C.z + 6, w: 16, h: 90, l: 16, ry: .3, spire: true });
+    houses.push({ x: C.x - 190, z: C.z + 60, w: 60, h: 70, l: 60, ry: .2 }); for (const [dx, dz] of [[-30, -30], [30, -30], [-30, 30], [30, 30]]) houses.push({ x: C.x - 190 + dx, z: C.z + 60 + dz, w: 16, h: 96, l: 16, ry: .2, spire: true });
+    for (let i = 0; i < 64; i++) { const t = i / 64 * 6.283, x = C.x + Math.cos(t) * C.r, z = C.z + Math.sin(t) * C.r; houses.push({ x, z, w: 8, h: i % 8 ? 22 : 40, l: i % 8 ? 34 : 14, ry: -t, spire: !(i % 8) }); } }
+  { const wallM = new THREE.MeshLambertMaterial({ color: '#cbb89a' }), roofM = new THREE.MeshLambertMaterial({ color: '#8a4a36' });
+    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), wallM, houses.length);
+    const roofG = new THREE.ConeGeometry(.75, 1, 4, 1).rotateY(Math.PI / 4).translate(0, .5, 0);
+    const roofs = new THREE.InstancedMesh(roofG, roofM, houses.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+    houses.forEach((o, i) => { const y = H(o.x, o.z) - 2; e.set(0, o.ry, 0); q.setFromEuler(e);
+      m.compose(new THREE.Vector3(o.x, y, o.z), q, new THREE.Vector3(o.w, o.h + 2, o.l)); walls.setMatrixAt(i, m); walls.setColorAt(i, col.setHSL(.09 + rnd() * .04, .2 + rnd() * .15, .62 + rnd() * .14));
+      m.compose(new THREE.Vector3(o.x, y + o.h + 2, o.z), q, new THREE.Vector3(o.w * 1.4, o.spire ? o.w * 2.4 : o.w * .7, o.spire ? o.w * 1.4 : o.l * 1.4)); roofs.setMatrixAt(i, m); roofs.setColorAt(i, col.setHSL(.02 + rnd() * .05, .35 + rnd() * .2, .3 + rnd() * .12)); });
+    walls.receiveShadow = roofs.receiveShadow = true; scene.add(walls, roofs); }
 
   // ---------- the tower: three stepped tiers of fluted stone, each ringed with shafts like organ pipes ----------
   const tower = new THREE.Group(); scene.add(tower);
@@ -138,11 +224,14 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   }
   tower.add(at(inked(new THREE.CylinderGeometry(178, 192, 46, 28)), 0, BASE + 19, 0));
   tower.add(at(inked(new THREE.CylinderGeometry(166, 174, 26, 28), M.stone2), 0, BASE + 55, 0));
-  const TIERS = [{ y0: BASE + 60, h: 1000, r: 150 }, { y0: BASE + 1040, h: 920, r: 116 }, { y0: BASE + 1940, h: 820, r: 84 }];
+  // How wide the tower is at each height: [bottom, top, outer radius] for every part, so a ring round it can be sized to clear it.
+  const EXT = [[BASE, BASE + 68, 192], [DECK, DECK + 62, 200]];
+  const TIERS = [{ y0: BASE + 60, h: 1000, r: 150 }, { y0: BASE + 1040, h: 920, r: 116, open: true }, { y0: BASE + 1940, h: 820, r: 84 }];
   const shafts = [];
   for (const [ti, T] of TIERS.entries()) {
-    shafts.push({ x: 0, z: 0, r: T.r * .9, y0: T.y0 - 20, h: T.h + (ti === 2 ? 60 : 40), core: true });
-    const n = Math.round(T.r / 6.5);
+    // The middle tier stands open to the air: storeys of columns round a slender core (built below), with no pipes round it.
+    shafts.push({ x: 0, z: 0, r: T.r * (T.open ? .4 : .9), y0: T.y0 - 20, h: T.h + (ti === 2 ? 60 : 40), core: true });
+    const n = T.open ? 0 : Math.round(T.r / 6.5);
     for (let i = 0; i < n; i++) {
       if (rnd() < .12) continue; // a shaft that fell long ago
       const a = i / n * Math.PI * 2 + (rnd() - .5) * .1, r = T.r * (.09 + rnd() * .13), d = T.r * .9 + r * .2;
@@ -154,13 +243,34 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
       const t0 = rnd() * 6.283, arc = Math.PI * (1.1 + rnd() * .75);
       tower.add(at(inked(new THREE.CylinderGeometry(rr, rr * .97, 12, 48, 1, true, t0, arc), M.stone2, 30), 0, y, 0));
       tower.add(at(inked(new THREE.CylinderGeometry(rr + 3, rr - 4, 5, 48, 1, true, t0, arc), M.stone, 30), 0, y - 8.5, 0));
+      EXT.push([y - 12, y + 6, rr + 3]);
     }
+  }
+  // the open storeys: a floor every 92, a lip round it, and a ring of columns, some fallen; one draw for each kind
+  const STOREYS = [];
+  { const T = TIERS[1], R = T.r * .9, pr = T.r * .07, n = 18, SH = 92, cols = [], slabs = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+    for (let y = T.y0; y < T.y0 + T.h - 10; y += SH) {
+      const broken = rnd() < .25, t0 = rnd() * 6.283, arc = broken ? Math.PI * (1.3 + rnd() * .5) : Math.PI * 2;
+      slabs.push({ y, t0, arc }); STOREYS.push(y + 8);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283; if (rnd() < .1) continue; let rel = ((a - t0) % 6.283 + 6.283) % 6.283; if (broken && rel > arc && rnd() < .7) continue;
+        e.set(0, -a, 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(Math.cos(a) * R, y + 8 + (SH - 8) / 2, Math.sin(a) * R), q, one); cols.push(m4.clone()); }
+    }
+    const colG = fluted(pr, pr * 1.08, SH - 8, 6), merged = [];
+    // merge the columns into one solid so they draw (and are inked) at once
+    const mergeAll = (g, mats) => { const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position, N = src.attributes.normal, pos = [], nor = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+      for (const M4 of mats) { nm.getNormalMatrix(M4); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M4); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); } }
+      const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return o; };
+    merged.push(mergeAll(colG, cols));
+    tower.add(inked(merged[0], M.stone2, 20));
+    for (const sl of slabs) { tower.add(at(inked(new THREE.CylinderGeometry(T.r * 1.0, T.r * .96, 8, 48, 1, false, sl.t0, sl.arc), M.stone, 30), 0, sl.y + 4, 0)); }
+    EXT.push([T.y0 - 4, T.y0 + T.h + 40, T.r * 1.0]);
   }
   const wins = [], lits = [];
   for (const s of shafts) {
     const g = s.core ? fluted(s.r, s.r * 1.02, s.h, 40) : fluted(s.r, s.r * (s.hang ? .8 : 1.03), s.h, 6);
     tower.add(at(inked(g, s.core ? M.stone : M.stone2, 20), s.x, s.y0 + s.h / 2, s.z));
     if (s.hang) tower.add(at(inked(new THREE.ConeGeometry(s.r * .8, s.r * 3.4, 12, 1).rotateX(Math.PI), M.stone2, 20), s.x, s.y0 - s.r * 1.7, s.z)); // its foot has crumbled to a point
+    EXT.push([s.y0 - (s.hang ? s.r * 3.4 : 0), s.y0 + s.h + (s.core ? 0 : s.r * 1.7 + 6), Math.hypot(s.x, s.z) + s.r * (s.core ? 1.02 : 1.35)]);
     if (!s.core) for (let k = 0; k < 3; k++) { const t = rnd() * 6.283, w = s.r * (.3 + rnd() * .35), hh = 6 + rnd() * s.r * 1.6; // broken crown
       tower.add(at(inked(new THREE.BoxGeometry(w, hh, w)), s.x + Math.cos(t) * s.r * .5, s.y0 + s.h + hh / 2, s.z + Math.sin(t) * s.r * .5)); }
     // window slits, in runs
@@ -178,13 +288,14 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   // the crumbled crown: stumps of the core, and two needles still standing
   { const T = TIERS[2], top = T.y0 + T.h + 40;
     for (let i = 0; i < 9; i++) { const t = rnd() * 6.283, d = rnd() * T.r * .6, w = 14 + rnd() * 30, h = 10 + rnd() ** 2 * 120;
-      tower.add(at(inked(new THREE.BoxGeometry(w, h, w * (.5 + rnd()))), Math.cos(t) * d, top + h / 2 - 4, Math.sin(t) * d)); }
+      tower.add(at(inked(new THREE.BoxGeometry(w, h, w * (.5 + rnd()))), Math.cos(t) * d, top + h / 2 - 4, Math.sin(t) * d)); EXT.push([top - 4, top + h, d + w * 1.2]); }
     for (const [t, h] of [[.7, 380], [3.6, 250]]) { const x = Math.cos(t) * T.r * .55, z = Math.sin(t) * T.r * .55;
       tower.add(at(inked(fluted(13, 17, h, 6), M.stone2, 20), x, top + h / 2, z));
-      tower.add(at(inked(new THREE.ConeGeometry(15, 50, 6)), x, top + h + 25, z)); } }
+      tower.add(at(inked(new THREE.ConeGeometry(15, 50, 6)), x, top + h + 25, z)); EXT.push([top, top + h + 50, T.r * .55 + 18]); } }
   // ledges jutting from the shafts
   for (let i = 0; i < 40; i++) { const T = TIERS[Math.floor(rnd() * 3)], t = rnd() * 6.283, y = T.y0 + 60 + rnd() * (T.h - 80), w = 14 + rnd() * 30;
-    const b = inked(new THREE.BoxGeometry(w, 5 + rnd() * 7, 20 + rnd() * 16), M.stone); b.position.set(Math.cos(t) * T.r * 1.08, y, Math.sin(t) * T.r * 1.08); b.rotation.y = -t + Math.PI / 2; tower.add(b); }
+    const dd = 20 + rnd() * 16, b = inked(new THREE.BoxGeometry(w, 5 + rnd() * 7, dd), M.stone); b.position.set(Math.cos(t) * T.r * 1.08, y, Math.sin(t) * T.r * 1.08); b.rotation.y = -t + Math.PI / 2; tower.add(b);
+    EXT.push([y - 7, y + 7, T.r * 1.08 + Math.hypot(w, dd) / 2]); }
   // the gate the bridge reaches, on the bridge side of the plinth
   { const sh = new THREE.Shape(); sh.moveTo(-20, 0); sh.lineTo(20, 0); sh.lineTo(20, 40); sh.absarc(0, 40, 20, 0, Math.PI, false); sh.lineTo(-20, 0);
     const hole = new THREE.Path(); hole.moveTo(-11, 0); hole.lineTo(11, 0); hole.lineTo(11, 36); hole.absarc(0, 36, 11, 0, Math.PI, false); hole.lineTo(-11, 0); sh.holes.push(hole);
@@ -360,6 +471,7 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283 + rnd() * .2, d = 200 + rnd() * 200; cloud(Math.cos(t) * d, 1000 + rnd() * 110, Math.sin(t) * d, 16 + rnd() * 20, 6); }
   for (let i = 0; i < 12; i++) { const t = rnd() * 6.283, d = 140 + rnd() * 180; cloud(Math.cos(t) * d, 2100 + rnd() * 90, Math.sin(t) * d, 14 + rnd() * 16, 5); }
   for (let i = 0; i < 46; i++) { const t = rnd() * 6.283, d = 700 + rnd() * 3800; cloud(Math.cos(t) * d, 480 + rnd() * 420 + d * .08, Math.sin(t) * d, 40 + rnd() * 70, 8); }
+  for (let i = 0; i < 22; i++) { const t = rnd() * 6.283, d = 1400 + rnd() * 3600; cloud(Math.cos(t) * d, 3500 + rnd() * 700, Math.sin(t) * d, 60 + rnd() * 90, 7); } // high cloud over the crown
 
   // ---------- a dragon wheeling round the tower ----------
   const dragon = new THREE.Group(); scene.add(dragon);
@@ -369,6 +481,102 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   const wing = s => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 10, 0, 0, -14, s * 56, 0, -22, 0, 0, 10, s * 56, 0, -22, s * 34, 0, 6], 3)); const m = new THREE.Mesh(g, dm); dragon.add(m); return m; };
   const wl = wing(-1), wr = wing(1);
 
+  // ---------- the climb: floors, the tower's width, keeping the air round a ring board clear ----------
+  // Floor 1 stands just over the outpost's roofs, floor 100 among the stumps of the crumbled crown.
+  const FLOORS = 100, F1 = 552, F100 = TIERS[2].y0 + TIERS[2].h + 44;
+  const floorY = f => F1 + (f - 1) * (F100 - F1) / (FLOORS - 1);
+  // the widest part of the tower anywhere between two heights
+  const radiusAt = (y0, y1) => EXT.reduce((r, e) => (e[1] >= y0 && e[0] <= y1 ? Math.max(r, e[2]) : r), 0) || 90;
+  // Room for the adventurers to be seen later: the open storeys of the middle tier, and a group to put them in.
+  const people = new THREE.Group(); tower.add(people);
+  // The tower's own materials, separate from the outpost's, so it alone can be faded.
+  const towerMats = new Map();
+  tower.traverse(o => { if (o.material && !Array.isArray(o.material)) { let c = towerMats.get(o.material); if (!c) { c = o.material.clone(); towerMats.set(o.material, c); } o.material = c; } });
+  let faded = 1;
+  function fade(k) {
+    if (Math.abs(k - faded) < .004) return; const was = faded < 1; faded = k;
+    for (const c of towerMats.values()) { if (c.blending === THREE.AdditiveBlending) continue; c.transparent = k < 1; c.opacity = k; if (was !== (k < 1)) c.needsUpdate = true; }
+  }
+  // Air: where a ring board is (y), how far up and down from it and how far out to keep clear of clouds, stones and halos,
+  // and the floor, which decides what flies past: drakes on the higher floors, undead dragons near the peak.
+  const air = { on: false, y: 0, up: 0, down: 0, r: 0, floor: 1, next: 4 };
+  function setAir(o) { if (!o) { air.on = false; return; } Object.assign(air, o, { on: true }); }
+  const clear = (x, y, z, pad) => air.on && y > air.y - air.down - pad && y < air.y + air.up + pad && Math.hypot(x, z) < air.r + pad;
+  // (setAir's snap: true clears the air at once, for a cut to another floor)
+  // drakes and undead dragons: built once, sent past now and then
+  function flyer(kind) {
+    const g = new THREE.Group(), und = kind === 'undead';
+    const body = und ? new THREE.MeshBasicMaterial({ color: '#e9e2cf' }) : new THREE.MeshLambertMaterial({ color: ['#6f8a3c', '#8e3b2c', '#3f6688'][Math.floor(rnd() * 3)], flatShading: true });
+    const memb = und ? new THREE.MeshBasicMaterial({ color: '#3a3644', transparent: true, opacity: .55, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: body.color.clone().offsetHSL(0, 0, -.12), side: THREE.DoubleSide, flatShading: true });
+    if (und) { // a spine, a row of ribs, a long skull
+      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 60, 5).rotateX(Math.PI / 2), body), 0, 0, -8));
+      for (let i = 0; i < 6; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(5 - i * .5, .6, 4, 10, Math.PI), body); rb.rotation.z = Math.PI; rb.position.set(0, 0, 8 - i * 4.5); g.add(rb); }
+      g.add(at(new THREE.Mesh(new THREE.ConeGeometry(3.2, 16, 5).rotateX(Math.PI / 2), body), 0, 1, 26));
+      const eye = new THREE.MeshBasicMaterial({ color: '#7dff9a' }); for (const x of [-1.4, 1.4]) g.add(at(new THREE.Mesh(new THREE.SphereGeometry(.9, 6, 4), eye), x, 2.4, 24));
+    } else {
+      g.add(new THREE.Mesh(new THREE.ConeGeometry(3, 40, 6).rotateX(Math.PI / 2), body));
+      g.add(at(new THREE.Mesh(new THREE.ConeGeometry(1.5, 34, 5).rotateX(-Math.PI / 2), body), 0, 0, -34));
+      g.add(at(new THREE.Mesh(new THREE.ConeGeometry(2.2, 9, 5).rotateX(Math.PI / 2), body), 0, 1.5, 22));
+    }
+    const wing = sd => { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 10, 0, 0, -14, sd * 52, 0, -24, 0, 0, 10, sd * 52, 0, -24, sd * 32, 0, 8], 3)); gg.computeVertexNormals();
+      const w = new THREE.Group(), m = new THREE.Mesh(gg, memb); w.add(m);
+      if (und) for (const [x, z] of [[52, -24], [32, 8], [40, -6]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, Math.hypot(x, z), 4), body); b.position.set(sd * x / 2, 0, z / 2); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(sd * x, 0, z).normalize()); w.add(b); }
+      g.add(w); return w; };
+    const o = { g, kind, wl: wing(-1), wr: wing(1), t: 0, dur: 0, on: false };
+    g.scale.setScalar(und ? 1.25 : .6); g.visible = false; scene.add(g); return o;
+  }
+  const flyers = [flyer('drake'), flyer('drake'), flyer('drake'), flyer('undead'), flyer('undead')];
+  function sendFlyer(T) {
+    const f = air.floor, drakeOdds = sm(28, 70, f), undOdds = sm(78, 96, f);
+    const want = rnd() < undOdds * .7 ? 'undead' : rnd() < drakeOdds ? 'drake' : null; if (!want) return;
+    const o = flyers.find(x => x.kind === want && !x.on); if (!o) return;
+    const sd = rnd() < .5 ? 1 : -1, X = air.r + 1600, Z = -(air.r + 150 + rnd() * 900), y = air.y + air.up * (.25 + rnd() * .65);
+    o.p0 = new THREE.Vector3(-X * sd, y, Z); o.p1 = new THREE.Vector3(X * sd, y + (rnd() - .4) * 160, Z + (rnd() - .5) * 600);
+    o.dur = o.p0.distanceTo(o.p1) / (want === 'undead' ? 230 : 330 + rnd() * 120); o.t = 0; o.on = true; o.g.visible = true; o.flap = 2.4 + rnd() * 1.5; o.ph = rnd() * 6;
+  }
+  function stepAir(dt, T) {
+    // fade out what would sit in the board's air, and back in when the board has gone by (at once, after a cut)
+    const rate = air.snap ? 1 : Math.min(1, dt * 2.5); air.snap = false;
+    clouds.children.forEach(c => { const k = clear(c.position.x, c.position.y, c.position.z, 110) ? 0 : 1; const v = c.scale.x + (k - c.scale.x) * rate; c.scale.setScalar(Math.max(.001, v)); c.visible = v > .01; });
+    halos.forEach(h => { h.visible = !clear(0, h.position.y, 0, 60) || h.geometry.parameters.radius > air.r + 60; });
+    for (const f of floaters) { const k = clear(f.b.position.x, f.b.position.y, f.b.position.z, 50) ? 0 : 1; f.k = (f.k == null ? 1 : f.k) + (k - (f.k == null ? 1 : f.k)) * rate; f.b.scale.setScalar(Math.max(.001, f.k)); f.b.visible = f.k > .01; }
+    dragon.visible = !air.on;
+    if (!air.on) { flyers.forEach(o => { o.on = false; o.g.visible = false; }); return; }
+    if ((air.next -= dt) <= 0) { air.next = 6 + rnd() * 10; sendFlyer(T); }
+    for (const o of flyers) { if (!o.on) continue; o.t += dt; const k = o.t / o.dur; if (k >= 1) { o.on = false; o.g.visible = false; continue; }
+      o.g.position.lerpVectors(o.p0, o.p1, k); o.g.position.y += Math.sin(T * 1.3 + o.ph) * 14; o.g.lookAt(o.p1.x, o.p1.y, o.p1.z);
+      const fl = Math.sin(T * o.flap * (o.kind === 'undead' ? .7 : 1) + o.ph) * .55; o.wl.rotation.z = fl; o.wr.rotation.z = -fl; }
+  }
+
+  // ---------- time of day: dawn (0), morning, noon, afternoon, dusk (1) ----------
+  const DAY = [
+    { t: 0, sky: ['#2b3a72', '#f6ad78'], fog: '#d39a86', sun: '#ffb27c', sunI: .82, el: .13, amb: ['#a8b0e0', '#6a5650', .8], cloud: '#ffd8c0', cloudE: '#8e6e7e', sea: '#4f6f96', stars: .35 },
+    { t: .22, sky: ['#7aa6dc', '#f3dcc2'], fog: '#d6dbe4', sun: '#ffe7c6', sunI: .8, el: .42, amb: ['#e6ebff', '#857c70', .84], cloud: '#ffffff', cloudE: '#9a9cab', sea: '#4d7fa4', stars: 0 },
+    { t: .5, sky: ['#5f97d6', '#e2ecf6'], fog: '#dfe6ef', sun: '#fff6e8', sunI: .9, el: 1.05, amb: ['#f4f0ff', '#9a9384', .95], cloud: '#ffffff', cloudE: '#9497a6', sea: '#4b84ae', stars: 0 },
+    { t: .78, sky: ['#5577b8', '#f2cf9c'], fog: '#e6cfb2', sun: '#ffd9a4', sunI: .88, el: .38, amb: ['#e2dcf2', '#8a7a64', .82], cloud: '#fff0dc', cloudE: '#9a8a8a', sea: '#4a789c', stars: 0 },
+    { t: 1, sky: ['#1a2450', '#f09a62'], fog: '#c98468', sun: '#ffa66e', sunI: 1.05, el: .11, amb: ['#9aa0d4', '#64503f', .78], cloud: '#ffcaa4', cloudE: '#8a5a58', sea: '#3d5578', stars: 1 },
+  ];
+  const sunDir = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color();
+  scene.add(sun.target);
+  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(420, 32), new THREE.MeshBasicMaterial({ color: '#fff3d8', fog: false })); scene.add(sunDisc); sunDisc.visible = false;
+  let dayT = -1;
+  function setTime(t) {
+    t = Math.max(0, Math.min(1, t)); if (Math.abs(t - dayT) < 1e-4) return; dayT = t;
+    let i = 0; while (i < DAY.length - 2 && t > DAY[i + 1].t) i++;
+    const a = DAY[i], b = DAY[i + 1], k = (t - a.t) / (b.t - a.t), mix = (x, y) => cA.set(x).lerp(cB.set(y), k);
+    skyU.top.value.copy(mix(a.sky[0], b.sky[0])); skyU.bot.value.copy(mix(a.sky[1], b.sky[1])); scene.fog.color.copy(mix(a.fog, b.fog));
+    sun.color.copy(mix(a.sun, b.sun)); sun.intensity = (a.sunI + (b.sunI - a.sunI) * k) * LI;
+    hemi.color.copy(mix(a.amb[0], b.amb[0])); hemi.groundColor.copy(mix(a.amb[1], b.amb[1])); hemi.intensity = (a.amb[2] + (b.amb[2] - a.amb[2]) * k) * LI;
+    M.cloud.color.copy(mix(a.cloud, b.cloud)); M.cloud.emissive.copy(mix(a.cloudE, b.cloudE)); M.sea.color.copy(mix(a.sea, b.sea));
+    // the sun climbs from the east (+x), crosses to the south and sets over the sea in the west (-x)
+    const az = Math.PI * (.08 + t * .84), el = a.el + (b.el - a.el) * k;
+    sunDir.set(Math.cos(az), Math.sin(el), Math.sin(az) * .55).normalize();
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, 3000);
+    sunDisc.position.copy(sunDir).multiplyScalar(17000); sunDisc.lookAt(0, 0, 0); sunDisc.visible = true; sunDisc.material.color.copy(mix(a.sun, b.sun)).lerp(cB.set('#ffffff'), .35);
+    const st = a.stars + (b.stars - a.stars) * k; stars.visible = st > .2; moon.visible = st > .6;
+  }
+  function focus(y) { sun.target.position.set(0, y, 0); if (dayT >= 0) sun.position.copy(sun.target.position).addScaledVector(sunDir, 3000); }
+
   // ---------- looks ----------
   function look(k) {
     L = LOOKS[k];
@@ -376,7 +584,8 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
     for (const [m, c] of [[M.stone, L.stone], [M.stone2, L.stone2], [M.line, L.ink], [M.win, L.win], [M.lit, L.lit], [M.cloud, L.cloud], [M.hull, L.ink], [M.dark, L.ink], [dm, L.ink], [M.glow, L.glow], [M.banner, L.banner], [M.wood, L.wood]]) m.color.set(c);
     const ink = +(k === 'ink'); M.brick.map = TEX.brick[ink]; M.roof.map = TEX.tile[ink];
     hemi.color.set(L.amb[0]); hemi.groundColor.set(L.amb[1]); hemi.intensity = L.amb[2] * LI; sun.color.set(L.sun); sun.intensity = L.sunI * LI; sun.position.set(...L.sunPos);
-    M.cloud.emissive.set(L.cloudE); stars.visible = moon.visible = !!L.stars; paintLand();
+    M.cloud.emissive.set(L.cloudE); stars.visible = moon.visible = !!L.stars; paintLand(); dayT = -1; sunDisc.visible = false;
+    for (const [o, c] of towerMats) { if (c.color && o.color) c.color.copy(o.color); if ('map' in o) c.map = o.map; }
   }
 
   // ---------- viewpoints ----------
@@ -395,6 +604,7 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
     clouds.rotation.y = T * .004; halos.forEach((h, i) => h.rotation.z = T * (i % 2 ? -.05 : .04));
     const a = T * .09, flap = Math.sin(T * 3.2) * .5;
     dragon.position.set(Math.cos(a) * 700, 1850 + Math.sin(T * .4) * 80, Math.sin(a) * 700); dragon.rotation.set(0, -a, .25); wl.rotation.z = flap; wr.rotation.z = -flap;
+    stepAir(dt, T);
   }
   function dispose() {
     const mats = new Set();
@@ -403,5 +613,18 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
     for (const t of [...TEX.brick, ...TEX.tile]) t.dispose();
   }
   look(firstLook);
-  return { scene, look, tick, dispose, H, VIEWS, TOP, DECK, WZ, WY, sun };
+  // The Full run uses these: floorY(f) and radiusAt(y0, y1) to stand a ring board round floor f, setTime(t) for the hour,
+  // focus(y) to aim the sun's shadows there, setAir({ y, up, down, r, floor }) to keep the board's air clear and send
+  // flyers past, and fade(k) to see through the tower. STOREYS are the open floors where adventurers may be seen later (people).
+  // ---------- two picture settings: models and scenery ----------
+  // The models are the tower, the outpost and its gatehouse, the bridge and the dragons; everything else (sky, land, sea,
+  // rivers, houses, clouds, sun and moon) is scenery, on its own layer so a renderer can draw it at its own resolution.
+  // A camera that should see it all enables both layers (tower.html does). The sun's shadow camera holds both, so shadows
+  // fall the same whichever layer is being drawn.
+  const SCENERY = 2, models = new Set([tower, outpost, bridge, dragon, ...flyers.map(f => f.g)]);
+  for (const o of scene.children) if (!o.isLight && !models.has(o) && o !== sun.target) o.traverse(m => m.layers.set(SCENERY));
+  sun.shadow.camera.layers.enable(SCENERY);
+  scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); // lights light both
+
+  return { scene, look, tick, dispose, H, VIEWS, TOP, DECK, WZ, WY, sun, hemi, FLOORS, floorY, radiusAt, setTime, focus, setAir, fade, STOREYS, people, tower, SCENERY };
 }

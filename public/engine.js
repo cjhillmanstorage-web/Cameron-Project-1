@@ -538,10 +538,10 @@
     if (G.elife <= 0) { G.phase = 'won'; G.queue = []; G.pend = []; log(G, 'Enemy life is 0 or less: the battle is won.', 'good'); return; }
     const enc = ENCOUNTERS.find(e => e.id === G.enc);
     if (enc.boss && !G.phased && G.elife * 2 <= G.emax) {
-      G.phased = true; const f = G.foes.f0;
-      for (let k = 0; k < 3; k++) { const u = E.mk(G, 'e_rampage', 'f0'); G.c[u].zone = 'fdeck'; f.deck.push(u); }
+      G.phased = true; const f = G.foes.f0, add = enc.phase || [['e_rampage', 3]];
+      for (const [id, n] of add) for (let k = 0; k < n; k++) { const u = E.mk(G, id, 'f0'); G.c[u].zone = 'fdeck'; f.deck.push(u); }
       E.shuffle(G, f.deck);
-      log(G, 'Phase: enemy life has dropped to half. 3 Rampage cards are shuffled into the boss deck.', 'bad');
+      log(G, `Phase: enemy life has dropped to half. ${add.map(([id, n]) => `${n} ${D(id).name}`).join(' and ')} cards are shuffled into the boss deck.`, 'bad');
       ev(G, { k: 'phase' });
     }
   };
@@ -927,12 +927,8 @@
       c.dmg += 1; ev(G, { k: 'dmg', uid: it.src, n: 1 }); log(G, `Wither: ${E.cname(G, it.src)} takes 1 damage from the Affliction.`);
     },
     fail(G, it) { log(G, `${E.cname(G, it.src)} Fails: it's destroyed.`, 'bad'); if (G.c[it.src].zone === 'board') E.destroy(G, it.src, '(Fail)'); },
-    bossEnd(G) {
-      const us = E.units(G, 'e'); if (!us.length) return;
-      us.sort((a, b) => E.stats(G, b).atk - E.stats(G, a).atk || G.c[a].lane - G.c[b].lane);
-      E.mod(G, us[0], { atk: 1, def: 1, until: 'battle', label: '+1 Atk, +1 Def' }, 'Iron Colossus');
-      log(G, `Iron Colossus: ${E.cname(G, us[0])} (${E.ln(G.c[us[0]].lane)}) gets +1 Atk and +1 Def.`, 'bad');
-    },
+    // A boss's own end-of-round rule (its encounter's endRound).
+    bossEnd(G) { const enc = ENCOUNTERS.find(e => e.id === G.enc); if (enc && enc.endRound) enc.endRound.fn(G); },
   };
 
   // ---------- foes ----------
@@ -1018,6 +1014,12 @@
         const d = D(G.c[uid].id); spent += d.tc || 1; n++;
         const I = { uid, foe: fk, for: pi, speed: d.speed, lane: null, side: null, tgt: null, done: false, why: '' };
         if (d.type === 'unit') { const r = E.placeLane(G, d, pi, taken); I.lane = r.lane; I.why = r.why; if (I.lane != null) { taken.add(I.lane); I.side = 'e'; } }
+        else if (d.type === 'enchant' && d.place === 'allyGap') {
+          // A trap: the empty ally space furthest along its tie arrow with nothing on it yet.
+          const ts = seatSort(G, pi, d.tie), free = E.lanesOf(G, pi).filter(l => !takenEn.has(l) && !G.ally[l] && !G.aen[l]).sort(ts);
+          const any = free.length ? free : E.lanesOf(G, pi).filter(l => !takenEn.has(l)).sort(ts);
+          I.lane = any[0]; I.side = 'a'; takenEn.add(I.lane); I.why = free.length ? `The ${dirWord(d.tie)} empty ally space (${d.tie}), where a unit may step` : `No empty ally space, so the ${dirWord(d.tie)} space (${d.tie})`;
+        }
         else if (d.type === 'enchant') {
           const lanes = E.lanesOf(G, pi).filter(l => !takenEn.has(l)), ts = seatSort(G, pi, d.tie);
           const withU = lanes.filter(l => E.visA(G, l));
@@ -1142,7 +1144,7 @@
       G.phase = 'end'; G.stage = 'trig';
       phaseTriggers(G, 'endRound');
       const enc = ENCOUNTERS.find(e => e.id === G.enc);
-      if (enc.boss) { G.pend.push({ type: 'sys', fn: 'bossEnd', who: 'f0', src: null, data: {}, o: [1, 0, 0, G.pend.length], desc: 'Iron Colossus: special rule' }); }
+      if (enc.boss && enc.endRound) { G.pend.push({ type: 'sys', fn: 'bossEnd', who: 'f0', src: null, data: {}, o: [1, 0, 0, G.pend.length], desc: `${enc.foe}: ${enc.endRound.text || 'special rule'}` }); }
       E.check(G); E.flush(G);
       return true;
     }

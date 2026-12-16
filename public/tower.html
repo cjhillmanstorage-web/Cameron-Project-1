@@ -48,6 +48,7 @@ const cv = $('#c');
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const cam = new THREE.PerspectiveCamera(42, 1, 2, 30000);
+cam.layers.enable(2); // the scenery layer (sky, land, sea, clouds), drawn at full resolution here
 const TW = buildTower(THREE), { scene, H, VIEWS } = TW;
 
 // ---------- camera: orbit round a target, and set views ----------

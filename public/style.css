@@ -415,14 +415,14 @@ svg.arrows path.life{stroke-width:3.5;opacity:1}
 .pp .pleft{padding-bottom:10px}
 .pp .pleft .prow2{gap:10px;align-items:flex-end}
 .pp .pleft .rport{width:104px;padding:4px;gap:3px}.pp .pleft .rport .rpa{width:94px;height:84px;border-radius:6px}.pp .pleft .rport>b{font-size:12.5px;max-width:96px}
-.pp .pleft .pile{width:84px;min-height:110px}.pp .pleft .pile .stack{width:58px;height:78px;margin-bottom:4px}.pp .pleft .pile>b{top:26px;min-width:32px;height:32px;font-size:15px}.pp .pleft .pile>span:last-child{font-size:13px}
+.pp .pleft .pile{width:84px;min-height:110px}.pp .pleft .pile .stack{width:58px;height:78px;margin-bottom:4px}.pp .pleft .pile .stack>b{min-width:32px;height:32px;font-size:15px}.pp .pleft .pile>span:last-child{font-size:13px}
 .pp .pmana{padding-bottom:8px;gap:2px}.pp .pmana .bst{min-height:0;margin-top:10px;max-width:112px}
 .pp .pright{display:grid;grid-template-columns:auto auto;grid-template-areas:"pass pass" "grave mini";justify-items:center;align-items:center;gap:6px 6px;padding-bottom:6px}
 .pp .pright .passbtn{grid-area:pass}.pp .pright .pmini{grid-area:mini;flex-direction:column;gap:4px}.pp .pright .pile{grid-area:grave}
 .pp .pright .pmini .b{min-height:30px;width:62px;padding:2px 6px;font-size:13.5px}
 @media(max-height:820px){.crest{--d:64px}.crest>b{font-size:16px;padding:2px 7px}.fbox h2{font-size:19px}.mring{width:58px;height:58px}.mring b{font-size:26px}.hud{min-height:70px}
   .lifeorb{--d:100px}.lifeorb b{font-size:34px}.lside{padding-top:14px}.pp .passbtn{width:96px;height:96px;font-size:18px}.pp .passbtn small{font-size:10.5px}.rail{min-height:40px}.intent .ic,.intent .ia{width:32px;height:32px}}
-@media(max-height:740px){.pp{--hang:62px}.pp .abar{min-height:32px;font-size:13.5px;padding:2px 12px}.gnote{font-size:11px;line-height:1.15}.pp .pmana .bst{display:none}.pp .pright .pile{min-height:60px}.pp .pright .pile .stack{width:34px;height:44px}.pp .pright .pile>b{top:10px}.pp .pleft .rport .rpa{height:64px}.pp .pleft .pile{min-height:96px}.pp .pleft .pile .stack{height:66px;width:50px}.pp .pleft .pile>b{top:20px}.pp .pleft,.pp .pright{padding-bottom:4px}.board{padding:9px}.lside .ptab{padding:3px 8px}}
+@media(max-height:740px){.pp{--hang:62px}.pp .abar{min-height:32px;font-size:13.5px;padding:2px 12px}.gnote{font-size:11px;line-height:1.15}.pp .pmana .bst{display:none}.pp .pright .pile{min-height:60px}.pp .pright .pile .stack{width:34px;height:44px}.pp .pleft .rport .rpa{height:64px}.pp .pleft .pile{min-height:96px}.pp .pleft .pile .stack{height:66px;width:50px}.pp .pleft,.pp .pright{padding-bottom:4px}.board{padding:9px}.lside .ptab{padding:3px 8px}}
 /* seats, down the left under the party's life */
 .lside .ptabs{flex-direction:column;gap:5px;width:100%;margin-top:6px}
 .lside .ptab{width:100%;min-height:0;padding:5px 10px;font-size:13px;line-height:1.25;border-bottom-width:1px;border-left:4px solid var(--pc)}
@@ -471,8 +471,8 @@ svg.arrows path.life{stroke-width:3.5;opacity:1}
     radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--pc) 55%,#1a100a),#120b07)}
 .pile .stack i:nth-child(2){transform:translate(-3px,-3px)}.pile .stack i:nth-child(3){transform:translate(-6px,-6px)}
 .pile.grave .stack i{border-color:#6e6a72;background:radial-gradient(circle at 50% 45%,rgba(200,190,220,.35) 0 6px,transparent 7px),radial-gradient(ellipse at 50% 40%,#3a3540,#141216)}
-.pile>b{position:absolute;top:16px;left:50%;transform:translateX(-50%);min-width:26px;height:26px;display:grid;place-items:center;padding:0 4px;border-radius:50%;font-family:var(--display);font-size:13px;color:#2a1606;background:radial-gradient(circle at 40% 30%,#fff0c4,#d4a54e 60%,#8a6630);box-shadow:0 0 0 1px #1a1008,0 2px 4px rgba(0,0,0,.7)}
-.pile.grave>b{color:#f0ecf4;background:radial-gradient(circle at 40% 30%,#8a8494,#4a4552 60%,#25222a)}
+.pile .stack>b{position:absolute;z-index:1;top:50%;left:50%;transform:translate(calc(-50% - 6px),calc(-50% - 6px));min-width:26px;height:26px;display:grid;place-items:center;padding:0 4px;border-radius:50%;font-family:var(--display);font-size:13px;color:#2a1606;background:radial-gradient(circle at 40% 30%,#fff0c4,#d4a54e 60%,#8a6630);box-shadow:0 0 0 1px #1a1008,0 2px 4px rgba(0,0,0,.7)}
+.pile.grave .stack>b{color:#f0ecf4;background:radial-gradient(circle at 40% 30%,#8a8494,#4a4552 60%,#25222a)}
 .pile>span:last-child{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .pile:hover .stack i{border-color:var(--gold2);box-shadow:0 0 0 1px #000,0 0 10px rgba(243,214,142,.4)}
 .pile:hover>span:last-child{color:var(--gold2)}
@@ -744,7 +744,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
   .qbar{max-height:260px}.side .log{max-height:200px}
   .pp{--hang:0px;clip-path:none;margin:0 -8px;border-radius:14px 14px 0 0;padding:6px 8px 8px}
   .pp .mana.orb{--d:58px}.pp .mana.orb>b{font-size:21px}.pp .passbtn{width:78px;height:78px;font-size:15px}.pp .passbtn small{display:none}
-  .pp .pleft,.pp .pright{gap:4px 6px}.pp .pleft .rport{width:64px}.pp .pleft .rport .rpa{width:56px;height:44px}.pp .pleft .rport>b{font-size:10.5px}.pp .pile,.pp .pleft .pile{width:54px;min-height:64px}.pp .pile .stack,.pp .pleft .pile .stack{width:34px;height:46px}.pp .pile>b,.pp .pleft .pile>b{top:8px;min-width:26px;height:26px;font-size:13px}
+  .pp .pleft,.pp .pright{gap:4px 6px}.pp .pleft .rport{width:64px}.pp .pleft .rport .rpa{width:56px;height:44px}.pp .pleft .rport>b{font-size:10.5px}.pp .pile,.pp .pleft .pile{width:54px;min-height:64px}.pp .pile .stack,.pp .pleft .pile .stack{width:34px;height:46px}.pp .pile .stack>b,.pp .pleft .pile .stack>b{min-width:26px;height:26px;font-size:13px}
   .pp .pright .pmini .b{width:54px}.pdock{gap:6px 8px}
   .pp .hand.fan{height:auto}
   .rail{min-height:0}.intent{max-width:100%}
@@ -903,12 +903,12 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 .game.table .pp .hand.fan{height:calc(var(--chh) + 12px - 46px);flex:0 1 auto;min-height:0}
 .game.table .pp .hand.fan.scroll{height:auto;flex:1 1 auto}
 .ppiles{grid-area:piles;display:flex;align-items:flex-end;justify-content:center;gap:16px;padding-bottom:12px}
-.ppiles .pile{width:90px;min-height:118px}.ppiles .pile .stack{width:64px;height:86px;margin-bottom:5px}.ppiles .pile>b{top:28px;min-width:34px;height:34px;font-size:16px}.ppiles .pile>span:last-child{font-size:13px}
+.ppiles .pile{width:90px;min-height:118px}.ppiles .pile .stack{width:64px;height:86px;margin-bottom:5px}.ppiles .pile .stack>b{min-width:34px;height:34px;font-size:16px}.ppiles .pile>span:last-child{font-size:13px}
 .pp .hand.fan .card:hover~.card{translate:14px 0}.pp .hand.fan .card:has(~.card:hover){translate:-14px 0}
 .pp .hand.fan.scroll .card~.card,.pp .hand.fan.scroll .card:has(~.card:hover){translate:none}
 @media(max-height:860px){.lifec .lifeorb{--d:120px}.lifec .lifeorb b{font-size:38px}.pctrl{gap:24px;padding:2px 0 4px}.pctrl .mana.orb{--d:64px}.pctrl .mana.orb>b{font-size:23px}
   .pctrl .rport::before{width:78px;height:74px;margin-left:-39px}.pctrl .rport .rpa{width:72px;height:68px}.pctrl .passbtn{width:78px;height:78px;font-size:15px}.pctrl .passbtn small{display:none}
-  .ppiles .pile{width:74px;min-height:96px}.ppiles .pile .stack{width:52px;height:70px}.ppiles .pile>b{top:20px}}
+  .ppiles .pile{width:74px;min-height:96px}.ppiles .pile .stack{width:52px;height:70px}}
 @media(max-width:1180px){
   .game.table{grid-template-columns:200px minmax(0,1fr) 180px;grid-template-rows:auto auto auto minmax(300px,1fr) auto minmax(118px,max-content);
     grid-template-areas:"tools tools tools" "hud hud hud" "centre centre life" "centre centre life" "side ctrl ." "side dock piles"}
@@ -918,7 +918,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
   .lifec{flex-direction:row;align-items:center;justify-content:center;flex-wrap:wrap;padding:0}
   .lifec .lifeorb{--d:84px}.lifec .lifeorb b{font-size:28px}.lifec .olab{display:none}.lifec .pv{order:0;max-width:none;flex:1 1 80px;text-align:left}
   .ppiles{flex-direction:row;align-items:flex-end;gap:8px}
-  .ppiles .pile{width:70px;min-height:88px}.ppiles .pile .stack{width:48px;height:64px}.ppiles .pile>b{top:16px}
+  .ppiles .pile{width:70px;min-height:88px}.ppiles .pile .stack{width:48px;height:64px}
 }
 @media(max-width:760px){
   .game.table .lside{order:7}.lifec{order:1}.centre{order:2}.pctrl{order:3}.game.table .hwrap{order:4}.ppiles{order:5}.game.table .side{order:6}
@@ -930,7 +930,7 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
   .pctrl .rport::before{width:64px;height:61px;margin-left:-32px;top:-3px}.pctrl .rport .rpa{width:58px;height:55px}.pctrl .rport>b{font-size:10.5px;margin-top:2px}
   .pctrl .passbtn{width:62px;height:62px;font-size:12.5px}.pctrl .pmini .b{min-height:26px;width:56px;font-size:12.5px}
   .game.table .hwrap .abar{min-height:28px;font-size:13px;padding:1px 10px}.lifec .lifeorb{--d:104px}.lifec .lifeorb b{font-size:32px}}
-@media(max-height:780px){.lifec .olab{display:none}.ppiles{padding-bottom:6px}.ppiles .pile{width:64px;min-height:82px}.ppiles .pile .stack{width:44px;height:58px}.ppiles .pile>b{top:12px}}
+@media(max-height:780px){.lifec .olab{display:none}.ppiles{padding-bottom:6px}.ppiles .pile{width:64px;min-height:82px}.ppiles .pile .stack{width:44px;height:58px}}
 @media(max-height:780px) and (min-width:1181px){.game.table{grid-template-rows:auto auto minmax(388px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
 @media(max-height:780px) and (max-width:1180px) and (min-width:761px){.game.table{grid-template-rows:auto auto auto minmax(290px,1fr) auto minmax(96px,max-content);row-gap:2px}.pctrl{margin-top:-6px}}
 
@@ -1105,3 +1105,30 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 @keyframes condglow{50%{filter:brightness(1.08)}}
 /* the action bar stays above a raised hand card, so its buttons (Cancel) can always be clicked */
 .game.table .abar{position:relative;z-index:70}
+
+/* ---------- Full run: the Ascension picker, the run's Ascension tag, the light floor caption ---------- */
+.ascpick{display:grid;gap:8px;margin:10px 0 4px}
+.ascrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+.ascrow .lbl{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:var(--ink2)}
+.ascind{font-size:14px;color:var(--ink2);padding:3px 10px;border:1px solid var(--line2);border-radius:999px;background:rgba(212,165,78,.08)}
+.ascind b{color:var(--gold2)}
+.ascgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+@media (max-width:760px){.ascgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ascb{display:grid;justify-items:center;gap:1px;padding:6px 2px 5px;border:1px solid var(--line2);border-radius:7px;background:linear-gradient(180deg,#2d2217,#18110a);color:var(--ink);cursor:pointer;font:inherit}
+.ascb b{font-size:17px;line-height:1}
+.ascb small{font-size:10px;color:var(--muted);white-space:nowrap}
+.ascb:hover:not(:disabled){border-color:var(--gold);color:var(--gold2)}
+.ascb.on{border-color:var(--gold2);background:linear-gradient(180deg,#6a4c22,#3a2810);box-shadow:0 0 0 1px rgba(243,214,142,.35),0 0 14px rgba(212,165,78,.35)}
+.ascb.on small{color:var(--gold2)}
+.ascb.some:not(.on){border-style:dashed}
+.ascb.some small::after{content:" ★";color:var(--gold)}
+.ascb.locked,.ascb.unbuilt{cursor:not-allowed;background:#120d08;color:#6d5f4c}
+.ascb.unbuilt{opacity:.55}
+.ascb.unbuilt small{font-style:italic}
+.ascb:disabled:not(.locked):not(.unbuilt){cursor:default}
+.ascnow{margin:2px 0 0;font-size:13px}
+.asctag{margin:0 10px 0 4px;padding:2px 9px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--gold2);border:1px solid var(--gold3);border-radius:999px;background:rgba(212,165,78,.1);white-space:nowrap}
+.track li.now.k-boss{color:#ffb4a6;border-color:#8a3a2c}
+.tfloor input{width:64px}
+.climb.lite{inset:auto 0 auto 0;top:84px;background:none;pointer-events:none;animation:climbfade 2.6s ease-in-out both}
+.climb.lite .ctext{padding:8px 22px;border-radius:10px;background:rgba(10,7,4,.72);border:1px solid var(--gold3);box-shadow:0 6px 20px rgba(0,0,0,.45)}
