@@ -137,7 +137,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:41:31.090117883 +0000
++++ b/public/3d/style.css	2026-12-16 21:47:45.235979353 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -159,7 +159,7 @@
 +.w3 .card{padding:6px 6px 6px}
 +.w3 .card .ct{margin:-9px 4px 0;padding:1px 9px 0;min-height:15px;gap:3px}
 +.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
-+.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.2;gap:2px}
++.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.15;gap:2px}
 +.w3 .card .tx{display:block}
 +.w3 .card .tx>span{display:block;margin:0}
 +/* every line break is the same: no extra space between abilities, or between the tags and the first line */
