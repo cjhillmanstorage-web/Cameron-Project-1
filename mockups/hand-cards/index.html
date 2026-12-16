@@ -64,6 +64,15 @@ ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
 </ul>
 <p class="note"><b>Note:</b> fanned cards overlap from the left, so the next card covers each card's top-right corner. Only the rightmost card and the hovered card show their type symbol in the fan. The colour of the name strip's gem and the card text still help, but if the symbol must be readable in the fan, it could go top-left under the cost, or the fan could overlap the other way.</p>
 
+
+<h2>Unit symbol options</h2>
+<p>The first sword had a shapeless grip and a broken guard. Here are five new 16×16 options. All three type symbols are drawn in <code>unit-icons/make.js</code>.</p>
+<div class="grid two">
+<figure class="px"><a href="img/unit_icons.png"><img src="img/unit_icons.png" alt="Five unit symbol options at 8x and card size"></a><figcaption><b>Options</b> at 8× size, and at 14px and 24px.</figcaption></figure>
+<figure><a href="img/unit_icons_on_cards.png"><img src="img/unit_icons_on_cards.png" alt="Each option on Keeper of the Dragon Tower and Royal Recruit"></a><figcaption><b>On cards.</b> Each option in the top-right corner of two unit cards.</figcaption></figure>
+</div>
+<p class="note"><b>Note:</b> the Def stat is already drawn as a grey shield, so the Shield option could be confused with it.</p>
+
 <h2>Files</h2>
 <ul>
 <li><code>hand-cards.diff</code>: the patch to <code>public/3d/ui.js</code>, <code>public/3d/style.css</code> and <code>public/style.css</code>. Apply it with <code>git apply</code>.</li>
