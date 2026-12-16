@@ -630,3 +630,5 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
   50%{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.12)}}
 .w3 .card.play.sel>.frame{animation:none}
 @media (prefers-reduced-motion:reduce){.w3 .card.play>.frame{animation:none}}
+/* card previews (hover card and zoom): larger standard rules text, still shrunk only as far as needed to fit */
+.w3 #tip .card.big .tx,.w3 #zoom .card.big .tx{font-size:calc(18px * var(--fz,1))}
