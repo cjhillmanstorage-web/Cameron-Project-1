@@ -236,7 +236,7 @@ body.w3::before,body.w3::after{display:none}
 .w3 .pmana{left:calc(var(--ctl) * -.5)}
 .w3 .ppass{right:calc(var(--ctl) * -.5)}
 .w3 .ppiles{position:relative;flex:none;display:flex;align-items:flex-end;gap:26px;padding:0 0 8px;margin-left:calc(var(--ctl) * .5 - 2px)}
-.w3 .ppiles .pile{width:108px;min-height:150px}.w3 .ppiles .pile .stack{width:80px;height:108px;margin-bottom:6px}.w3 .ppiles .pile>b{top:36px;min-width:38px;height:38px;font-size:17px}
+.w3 .ppiles .pile{width:108px;min-height:150px}.w3 .ppiles .pile .stack{width:80px;height:108px;margin-bottom:6px}.w3 .ppiles .pile .stack>b{min-width:38px;height:38px;font-size:17px}
 .w3 .ppiles .ptop{position:absolute;left:0;right:0;bottom:100%;display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:6px}
 .w3 .ppiles .pwho{position:static;transform:none;margin:0;flex-wrap:wrap;justify-content:center;white-space:nowrap}
 .w3 .ppiles .pmini{display:flex;flex-direction:row;justify-content:center;gap:6px}
@@ -315,7 +315,7 @@ body.w3::before,body.w3::after{display:none}
   .w3 .pbar{--ctl:84px;--cw:150px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 400px);gap:8px}
   .w3 .rport .rframe{width:84px;height:102px;padding:5px;border-radius:42px 42px 3px 3px}.w3 .rport .rpa{border-radius:37px 37px 2px 2px}
   .w3 .rport .rname{padding:2px 6px;max-width:110px}.w3 .rport .rname b{font-size:12px}.w3 .rport .rname small{display:none}
-  .w3 .ppiles{gap:10px}.w3 .ppiles .pile{width:72px;min-height:104px}.w3 .ppiles .pile .stack{width:54px;height:72px}.w3 .ppiles .pile>b{top:22px;min-width:30px;height:30px;font-size:14px}
+  .w3 .ppiles{gap:10px}.w3 .ppiles .pile{width:72px;min-height:104px}.w3 .ppiles .pile .stack{width:54px;height:72px}.w3 .ppiles .pile .stack>b{min-width:30px;height:30px;font-size:14px}
 }
 /* phones: the hand takes the whole width, with the pool and End turn over its corners; the ruler and piles sit below */
 @media(max-width:760px){
@@ -355,7 +355,7 @@ body.w3::before,body.w3::after{display:none}
 @keyframes coinshine{0%,70%{opacity:0;transform:scale(.6)}82%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.6)}}
 @media(prefers-reduced-motion:reduce){.w3 .passbtn .coin3d{transition:none}.w3 .passbtn.flipon .coin3d,.w3 .passbtn.flipoff .coin3d,.w3 .passbtn .coinshine{animation:none}}
 .w3 .pile .stack i{border-radius:0;border:2px solid #c79a48;box-shadow:0 0 0 2px #05040a}
-.w3 .pile>b{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-family:var(--pixel)}
+.w3 .pile .stack>b{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-family:var(--pixel)}
 .w3 .pile>span:last-child{font-family:var(--tiny);font-size:10px;font-weight:400;color:var(--ink2);text-shadow:0 2px 0 #000}
 .w3 .pstat i{border-radius:0;border:2px solid #05040a;font-family:var(--tiny);font-size:9px;font-weight:400}
 .w3 .tools{border-radius:0}
