@@ -1,0 +1,131 @@
+--- a/public/3d/ui.js	2026-12-16 19:41:17.808923273 +0000
++++ b/public/3d/ui.js	2026-12-16 20:39:23.120927026 +0000
+@@ -491,24 +491,39 @@
+     if (d.burnInstead) L.push(d.burnInstead.text);
+     return L;
+   }
++  // A small pixel symbol in the top-right corner says what kind of card it is.
++  const TYPEICON = {
++    unit: ['Unit', '<path d="M11 1h2v2h-2zM9 3h2v2H9zM7 5h2v2H7zM5 7h2v2H5zM3 9h2v2H3zM2 11h2v2H2zM1 13h3v2H1z" fill="#e8eef8"/><path d="M12 2h1v1h-1zM10 4h1v1h-1zM8 6h1v1H8zM6 8h1v1H6z" fill="#fff"/><path d="M4 9h1v2H4zM2 9h2v1H2zM6 11h1v1H6zM5 12h2v1H5z" fill="#d6a24e"/>'],
++    spell: ['Spell', '<path d="M7 0h2v4H7zM7 12h2v4H7zM0 7h4v2H0zM12 7h4v2h-4zM6 4h4v8H6zM4 6h8v4H4z" fill="#c9a8ff"/><path d="M7 5h2v6H7zM5 7h6v2H5z" fill="#fff"/><path d="M2 2h2v2H2zM12 12h2v2h-2zM12 2h2v2h-2zM2 12h2v2H2z" fill="#8a6ae0"/>'],
++    enchant: ['Enchant', '<path d="M7 0h2v2h2v2h2v2h2v4h-2v2h-2v2H9v2H7v-2H5v-2H3v-2H1V6h2V4h2V2h2z" fill="#4fd6c8"/><path d="M7 3h2v2h2v2h1v2h-1v2H9v2H7v-2H5V9H4V7h1V5h2z" fill="#173a44"/><path d="M7 6h2v4H7z" fill="#bff8f0"/>'],
++  };
++  function typeIcon(t) {
++    const x = TYPEICON[t]; if (!x) return '';
++    return `<span class="typ typ-${t}" title="${x[0]}" aria-label="${x[0]}"><svg viewBox="0 0 16 16" width="14" height="14" shape-rendering="crispEdges">${x[1]}</svg></span>`;
++  }
++  // The tags in a card's rules box: Signature first, then its creature types (or school), then its keywords.
++  function cardTags(d, kws) {
++    const t = [];
++    if (d.rar === 'S') t.push(['sig', 'Signature']);
++    for (const w of String(d.tribe || d.school || '').split(/[\s·,]+/).filter(Boolean)) t.push(['tribe', w]);
++    for (const k of kws) t.push(['kw', kwName(k)]);
++    return t.length ? `<span class="tags">${t.map(([c, n]) => `<i class="tg ${c}">${esc(n)}</i>`).join('')}</span>` : '';
++  }
+   function cardFace(d, o = {}) {
+     const kws = o.kw || d.kw;
+     const cost = o.cost != null ? o.cost : d.cost;
+     const costEl = d.token ? '' : d.enemy ? `<span class="tcost" title="Threat cost">${d.tc || 1}</span>` : d.type !== 'ruler' ? `<span class="cost${o.cost != null && o.cost < d.cost ? ' cheap' : ''}">${cost}</span>` : '';
+-    // Rarity shows as the gem, so the line stays short enough for one row.
+-    const sub = d.tribe || d.school || '';
+-    const ty = o.short ? cap(d.type) + (d.rar === 'S' ? ' · Signature' : '') : cap(d.type) + (d.rar === 'S' ? ' · Signature' : sub ? ' · ' + sub : d.fac && FACTIONS[d.fac] ? ' · ' + FACTIONS[d.fac].name : '');
+     const atk = o.stats ? o.stats.atk : d.atk, def = o.stats ? o.stats.rem : d.def;
+     const fc = d.enemy ? 'var(--enemy)' : d.rar === 'S' || d.type === 'ruler' ? 'var(--gold)' : d.token ? 'var(--muted)' : `var(--f${d.fac || 'D'})`;
+-    // A frame in the card's colour, a cost gem on the corner, the picture, then a name banner across its foot.
+     const spd = d.enemy && !d.token ? `<span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span>` : '';
+-    const gem = RARN[d.rar] && !d.enemy ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
++    const gem = RARN[d.rar] && !d.enemy && d.rar !== 'S' ? `<i class="gem r-${d.rar}" title="${RARN[d.rar]}"></i>` : '';
++    const unit = d.type === 'unit';
++    // Frame, cost gem, picture with the type symbol, a slim name strip, then the rules box: tags first, then the text.
+     return `<span class="frame" style="--fc:${fc}" aria-hidden="true"></span>${costEl}
+-      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}</span>` : spd}<span class="ct" style="--fc:${fc}"><b>${esc(d.name)}</b></span>
+-      <span class="ty">${gem}${esc(ty)}</span>${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
+-      ${kws.length ? `<span class="kws">${kws.map(k => `<i>${esc(kwName(k))}</i>`).join('')}</span>` : ''}
+-      <span class="tx">${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
+-      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
++      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}${typeIcon(d.type)}</span>` : spd}<span class="ct${d.name.length > 17 ? ' long' : ''}" style="--fc:${fc}">${gem}<b>${esc(d.name)}</b></span>
++      ${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
++      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
++      ${unit ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
+   }
+   // Definitions of every keyword, status and term on a card, for the hover card.
+   function termsHTML(d, kw, st) {
+@@ -1715,7 +1730,7 @@
+     if (cw + ov < 24) { scroll = true; ov = 6; }
+     h.classList.toggle('scroll', scroll);
+     if (scroll) h.style.setProperty('--hang', '0px');
+-    for (const c of cs) { const t = c.querySelector('.tx'); if (!t) continue; c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); c.style.setProperty('--fz', fitText(t)); }
++    for (const c of cs) { const t = c.querySelector('.tx'); if (!t) continue; fitText(t); c.classList.toggle('clip', t.scrollHeight > t.clientHeight + 1); }
+     h.style.setProperty('--ov', Math.floor(ov) + 'px');
+   }
+   // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
+@@ -1937,9 +1952,10 @@
+   // ---------- hover cards ----------
+   // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
+   function fitText(t) {
++    t.style.removeProperty('--fz');
+     if (t.scrollHeight <= t.clientHeight + 1) return 1;
+-    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
+-    t.style.zoom = ''; return z;
++    let z = 1; for (; z > 0.55; z = Math.round((z - 0.05) * 100) / 100) { t.style.setProperty('--fz', z); if (t.scrollHeight <= t.clientHeight + 1) break; }
++    return z;
+   }
+   const tip = { key: null, el: null, t: 0, touch: 0 };
+   function placeTip(el) {
+@@ -1956,7 +1972,7 @@
+     if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
+     tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
+     tip.key = el.dataset.h;
+-    const t = $('#tip'); t.innerHTML = h; t.hidden = false; for (const tx of t.querySelectorAll('.card.big .tx')) tx.style.zoom = fitText(tx); placeTip(el);
++    const t = $('#tip'); t.innerHTML = h; t.hidden = false; for (const tx of t.querySelectorAll('.card.big .tx')) fitText(tx); placeTip(el);
+   }
+   function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
+   // Hold Alt to see the card under the pointer at a large size.
+@@ -1967,7 +1983,7 @@
+     const card = tmp.querySelector('.card.big');
+     if (!card) { if (z) z.remove(); return; }
+     if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
+-    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); for (const tx of card.querySelectorAll('.tx')) tx.style.zoom = fitText(tx); }
++    if (z.dataset.h !== el.dataset.h) { z.dataset.h = el.dataset.h; z.innerHTML = ''; z.appendChild(card); for (const tx of card.querySelectorAll('.tx')) fitText(tx); }
+   }
+   function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
+   document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
+--- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
++++ b/public/3d/style.css	2026-12-16 20:39:23.115142385 +0000
+@@ -584,3 +584,18 @@
+ .w3 #tip:has(.lanetip:not(.brief)){width:320px}
+ .w3 #tip .lanetip{min-width:0;max-width:none}
+ .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
++
++/* ---------- card face: type symbol, slim name strip, tags in the rules box, no bar under the rules ---------- */
++.w3 .card{padding:6px 6px 6px}
++.w3 .card .ct{margin:-9px 4px 0;padding:1px 9px 0;min-height:15px;gap:3px}
++.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
++.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));line-height:1.2;gap:2px}
++.w3 .card .tx.hasst{padding-bottom:24px}
++.w3 .card .tx .tags{margin-bottom:1px}
++.w3 .card .tx .tg{font-family:var(--tiny);font-weight:400;font-size:.66em;letter-spacing:.05em;padding:.3em .45em .25em}
++/* Atk and Def sit in the bottom corners of the rules box, over the parchment rather than on a black strip */
++.w3 .card .cs{position:absolute;left:5px;right:5px;bottom:5px;margin:0;padding:0;z-index:4;pointer-events:none}
++.w3 .card .cs .atk,.w3 .card .cs .def{min-width:28px;height:28px;font-size:17px}
++.w3 .pp .hand.fan .card:hover .tx,.w3 .pp .hand.fan .card:focus-visible .tx,.w3 .pp .hand.fan .card.sel .tx{zoom:1}
++.w3 .card .tx .tags{display:flex}
++.w3 .card .ct.long b{font-size:9px}
+--- a/public/style.css	2026-12-16 19:41:17.817762457 +0000
++++ b/public/style.css	2026-12-16 20:35:20.723758667 +0000
+@@ -1132,3 +1132,15 @@
+ .tfloor input{width:64px}
+ .climb.lite{inset:auto 0 auto 0;top:84px;background:none;pointer-events:none;animation:climbfade 2.6s ease-in-out both}
+ .climb.lite .ctext{padding:8px 22px;border-radius:10px;background:rgba(10,7,4,.72);border:1px solid var(--gold3);box-shadow:0 6px 20px rgba(0,0,0,.45)}
++
++/* ---------- card face: type symbol, slim name strip, tags in the rules box ---------- */
++.card .art .typ{position:absolute;top:3px;right:3px;z-index:2;display:grid;place-items:center;width:20px;height:20px;background:rgba(10,8,16,.82);box-shadow:0 0 0 1px #05040a,inset 0 0 0 1px rgba(255,240,210,.18)}
++.card .art .typ svg{display:block;image-rendering:pixelated}
++.card .art .spd~.typ{top:24px}
++.card .ct{gap:4px}
++.card .ct .gem{width:6px;height:6px}
++.card .tx .tags{display:flex;flex-wrap:wrap;gap:2px 3px;margin:0 0 2px}
++.card .tx .tg{font-style:normal;font-size:.7em;font-weight:800;line-height:1;letter-spacing:.04em;text-transform:uppercase;padding:.22em .4em .18em;white-space:nowrap}
++.card .tx .tg.sig{color:#2a1804;background:linear-gradient(180deg,#ffe6a6,#d49a3c);box-shadow:0 0 0 1px #5a3a0c}
++.card .tx .tg.tribe{color:#3a2412;background:rgba(255,248,228,.45);box-shadow:inset 0 0 0 1px #8a6a3c}
++.card .tx .tg.kw{color:#ffe9b8;background:#3a2412;box-shadow:0 0 0 1px #05040a}

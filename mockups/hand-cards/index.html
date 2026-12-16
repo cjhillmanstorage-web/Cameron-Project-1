@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hand cards: mock-up</title>
+<meta name="claude:search" content="Mock-up of the new hand card layout for The Dragon Tower: type symbol top right, slim name strip, Signature, creature-type and keyword tags inside the rules box, rules text that shrinks to fit, Atk and Def on the parchment with no black bar. Before and after screenshots from the real game.">
+<style>
+:root{--bg:#0e0c12;--panel:#17141d;--line:#2f2836;--ink:#efe4cc;--muted:#b3a68f;--gold:#e2b04f;--warn:#ffb36b;--code:#221d29}
+[data-theme=light]{--bg:#f6f1e6;--panel:#fffaf0;--line:#dccfb8;--ink:#2a2118;--muted:#6b5c48;--gold:#9a6a12;--warn:#a2460f;--code:#efe6d4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1{font:600 clamp(28px,4vw,40px)/1.15 Georgia,serif;margin:0 0 6px;color:var(--gold)}
+h2{font:600 24px/1.2 Georgia,serif;margin:44px 0 6px;color:var(--gold)}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:6px 0 10px;max-width:78ch}
+.lede{color:var(--muted);font-size:17px}
+.note{border-left:4px solid var(--warn);background:var(--panel);padding:12px 16px;margin:18px 0;max-width:none}
+.note b{color:var(--warn)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));margin-top:14px}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;image-rendering:auto}
+figure.px img{image-rendering:pixelated}
+figcaption{padding:10px 12px 12px;font-size:14px;color:var(--muted)}
+figcaption b{color:var(--ink);font-weight:600}
+code{font:13px ui-monospace,monospace;background:var(--code);padding:1px 5px;border-radius:3px}
+table{border-collapse:collapse;margin:10px 0;font-size:14px}
+td,th{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel)}
+.theme{position:fixed;right:14px;top:12px;font:13px system-ui;padding:8px 12px;min-height:36px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;cursor:pointer}
+ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
+</style>
+</head>
+<body>
+<button class="theme" type="button" id="theme" aria-label="Switch light or dark page">Light page</button>
+<main>
+<h1>Hand cards: mock-up</h1>
+<p class="lede">The new card layout, rendered in the real game from a patched copy (<code>hand-cards.diff</code>). Same test hand before and after: two Signature spells, a unit with two creature types, a unit with three keywords, an Enchant, and units with long and no rules text.</p>
+
+<h2>Laid out side by side</h2>
+<div class="grid two">
+<figure><a href="img/before_spread.png"><img src="img/before_spread.png" alt="Seven hand cards in the current layout"></a><figcaption><b>Before.</b> Type line under the name, keyword boxes above the rules, black bar holding Atk and Def.</figcaption></figure>
+<figure><a href="img/after_spread.png"><img src="img/after_spread.png" alt="The same seven cards in the new layout"></a><figcaption><b>After.</b> Type symbol top right, slim name strip, tags in the rules box, no black bar.</figcaption></figure>
+</div>
+
+<h2>In the hand</h2>
+<div class="grid two">
+<figure><a href="img/before_fan.png"><img src="img/before_fan.png" alt="Current fanned hand"></a><figcaption><b>Before</b>, fanned.</figcaption></figure>
+<figure><a href="img/after_fan.png"><img src="img/after_fan.png" alt="New fanned hand"></a><figcaption><b>After</b>, fanned.</figcaption></figure>
+<figure><a href="img/after_hover.png"><img src="img/after_hover.png" alt="Castle Gatehouse lifted out of the hand"></a><figcaption><b>After</b>, Castle Gatehouse hovered: its four tags wrap onto two rows.</figcaption></figure>
+</div>
+
+<h2>What changed</h2>
+<ul>
+<li><b>Type symbol</b>: a 16×16 pixel icon in a dark square at the top right of the art. Sword = Unit, sparkle = Spell, rune diamond = Enchant. The type line under the name is gone.</li>
+<li><b>Tags</b>: they sit at the top of the rules box in this order: Signature (gold), creature types or school (outlined, one tag per word, so "Drakmetamorph Soldier" is two tags), then keywords (dark, the old style).</li>
+<li><b>Name strip</b>: about 15px tall, down from about 38px with the type line. The rarity gem moves into it. Names over 17 letters use a smaller font. Very long ones like "Keeper of the Dragon Tower" are still cut off with "…".</li>
+<li><b>Fit to box</b>: the rules box shrinks its font size, tags included, until the text fits (down to 55%). This now happens in the fan as well as on hover.</li>
+<li><b>No black bar</b>: Atk and Def sit in the bottom corners over the parchment, and the parchment runs to the frame.</li>
+<li>The art stays the same size.</li>
+</ul>
+<p class="note"><b>Note:</b> fanned cards overlap from the left, so the next card covers each card's top-right corner. Only the rightmost card and the hovered card show their type symbol in the fan. The colour of the name strip's gem and the card text still help, but if the symbol must be readable in the fan, it could go top-left under the cost, or the fan could overlap the other way.</p>
+
+<h2>Files</h2>
+<ul>
+<li><code>hand-cards.diff</code>: the patch to <code>public/3d/ui.js</code>, <code>public/3d/style.css</code> and <code>public/style.css</code>. Apply it with <code>git apply</code>.</li>
+<li><code>harness/</code>: the Playwright driver and the scripts that set the test hand and lay the cards out side by side.</li>
+</ul>
+</main>
+<script>
+{
+  const b = document.getElementById('theme'), root = document.documentElement;
+  const setT = t => { root.dataset.theme = t; b.textContent = t === 'dark' ? 'Light page' : 'Dark page'; };
+  if (matchMedia('(prefers-color-scheme: light)').matches) setT('light');
+  b.addEventListener('click', () => setT(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+}
+</script>
+</body>
+</html>
