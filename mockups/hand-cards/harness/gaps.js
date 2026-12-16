@@ -1,0 +1,5 @@
+(() => [...document.querySelectorAll('#spread .card')].map(c => { const t = c.querySelector('.tx'); const tops = [];
+ for (const s of t.querySelectorAll(':scope>span:not(.tags)')) { const r = document.createRange(); r.selectNodeContents(s); const seen = new Set(); for (const q of r.getClientRects()) { const k = Math.round(q.bottom * 2) / 2; if (q.height > 4 && !seen.has(k)) { seen.add(k); tops.push(k); } } }
+ const ys = [...new Set(tops)].sort((a, b) => a - b); const steps = ys.slice(1).map((y, i) => (y - ys[i]).toFixed(1));
+ const gems = [...c.querySelectorAll('.cs .atk,.cs .def')].map(g => g.getBoundingClientRect().top); const textBottom = Math.max(...[...t.querySelectorAll(':scope>span:not(.tags)')].map(s => s.getBoundingClientRect().bottom));
+ return c.querySelector('.ct b').textContent.slice(0, 14) + ' fz=' + (t.style.getPropertyValue('--fz') || 1) + ' baseline steps=' + steps.join(',') + (gems.length ? ' gemTop-textBottom=' + Math.round(Math.min(...gems) - textBottom) : ''); }).join('\n'))()

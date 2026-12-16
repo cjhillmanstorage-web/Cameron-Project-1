@@ -1,5 +1,5 @@
 --- a/public/3d/ui.js	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/ui.js	2026-12-16 21:35:43.615619641 +0000
++++ b/public/3d/ui.js	2026-12-16 21:41:24.140257442 +0000
 @@ -491,24 +491,75 @@
      if (d.burnInstead) L.push(d.burnInstead.text);
      return L;
@@ -81,7 +81,7 @@
 -      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
 +      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}${typeIcon(d.type)}</span>` : spd}<span class="ct${d.name.length > 17 ? ' long' : ''}" style="--fc:${fc}">${gem}<b>${esc(d.name)}</b></span>
 +      ${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
-+      <span class="tx${unit ? ' hasst' : ''}">${unit ? '<i class="gf l"></i><i class="gf r"></i><i class="gg l"></i><i class="gg r"></i>' : ''}${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
++      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
 +      ${unit ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
    }
    // Definitions of every keyword, status and term on a card, for the hover card.
@@ -99,8 +99,8 @@
    }
    // ---------- hover cards ----------
    // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
-+  // Rules text has one standard size and shrinks only as far as it must to fit its box. On units the text flows
-+  // around Atk and Def in the bottom corners, so it can use the space between them but never runs under either.
++  // Rules text has one standard size and shrinks only as far as it must to fit its box. On units the box stops at the
++  // top of Atk and Def: the strip between them is kept clear for Enchant and other information.
    function fitText(t) {
 -    if (t.scrollHeight <= t.clientHeight + 1) return 1;
 -    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
@@ -137,7 +137,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:35:43.616390738 +0000
++++ b/public/3d/style.css	2026-12-16 21:41:31.090117883 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -161,11 +161,11 @@
 +.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
 +.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.2;gap:2px}
 +.w3 .card .tx{display:block}
-+.w3 .card .tx>span{display:block}.w3 .card .tx>span+span{margin-top:2px}
-+/* Atk and Def keep-outs: a zero-width float pushes a gem-sized float to the bottom of each side, and lines wrap around it */
-+.w3 .card .tx .gf{float:left;width:0;height:calc(100% - 24px)}.w3 .card .tx .gf.r{float:right}
-+.w3 .card .tx .gg{float:left;clear:left;width:28px;height:24px}.w3 .card .tx .gg.r{float:right;clear:right}
-+.w3 .card .tx .tags{margin-bottom:1px}
++.w3 .card .tx>span{display:block;margin:0}
++/* every line break is the same: no extra space between abilities, or between the tags and the first line */
++.w3 .card .tx .tags{margin:0 0 .15em}
++/* units: the rules box ends just above the tops of Atk and Def (gems are 28px, 5px up from a 6px frame) */
++.w3 .card .tx.hasst{padding-bottom:27px}
 +.w3 .card .tx .tg{font-family:var(--tiny);font-weight:400;font-size:.66em;letter-spacing:.05em;padding:.3em .45em .25em}
 +/* Atk and Def sit in the bottom corners of the rules box, over the parchment rather than on a black strip */
 +.w3 .card .cs{position:absolute;left:5px;right:5px;bottom:5px;margin:0;padding:0;z-index:4;pointer-events:none}
