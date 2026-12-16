@@ -1,0 +1,4 @@
+(() => [...document.querySelectorAll('#spread .card')].map(c => { const gems = [...c.querySelectorAll('.cs .atk,.cs .def')].map(g => g.getBoundingClientRect()); let hit = 0;
+ const w = document.createTreeWalker(c.querySelector('.tx'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) for (const g of gems) if (q.right > g.left + 1 && q.left < g.right - 1 && q.bottom > g.top + 1 && q.top < g.bottom - 1) hit++; }
+ for (const e of c.querySelectorAll('.tx .tgi,.tx .mn,.tx .dmg')) { const q = e.getBoundingClientRect(); for (const g of gems) if (q.right > g.left + 1 && q.left < g.right - 1 && q.bottom > g.top + 1 && q.top < g.bottom - 1) hit++; }
+ return c.querySelector('.ct b').textContent.slice(0, 14) + ' overlaps=' + hit; }).join('\n'))()

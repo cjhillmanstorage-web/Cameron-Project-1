@@ -1,5 +1,5 @@
 --- a/public/3d/ui.js	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/ui.js	2026-12-16 21:14:53.416860493 +0000
++++ b/public/3d/ui.js	2026-12-16 21:35:43.615619641 +0000
 @@ -491,24 +491,75 @@
      if (d.burnInstead) L.push(d.burnInstead.text);
      return L;
@@ -81,7 +81,7 @@
 -      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
 +      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}${typeIcon(d.type)}</span>` : spd}<span class="ct${d.name.length > 17 ? ' long' : ''}" style="--fc:${fc}">${gem}<b>${esc(d.name)}</b></span>
 +      ${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
-+      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
++      <span class="tx${unit ? ' hasst' : ''}">${unit ? '<i class="gf l"></i><i class="gf r"></i><i class="gg l"></i><i class="gg r"></i>' : ''}${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
 +      ${unit ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
    }
    // Definitions of every keyword, status and term on a card, for the hover card.
@@ -95,11 +95,12 @@
      h.style.setProperty('--ov', Math.floor(ov) + 'px');
    }
    // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
-@@ -1936,10 +1987,18 @@
+@@ -1936,10 +1987,19 @@
    }
    // ---------- hover cards ----------
    // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
-+  // Rules text has one standard size and shrinks only as far as it must to fit its box (and stay above Atk and Def).
++  // Rules text has one standard size and shrinks only as far as it must to fit its box. On units the text flows
++  // around Atk and Def in the bottom corners, so it can use the space between them but never runs under either.
    function fitText(t) {
 -    if (t.scrollHeight <= t.clientHeight + 1) return 1;
 -    let z = 1; for (; z > 0.7; z = Math.round((z - 0.05) * 100) / 100) { t.style.zoom = z; if (t.scrollHeight <= t.clientHeight + 1) break; }
@@ -117,7 +118,7 @@
    }
    const tip = { key: null, el: null, t: 0, touch: 0 };
    function placeTip(el) {
-@@ -1956,7 +2015,7 @@
+@@ -1956,7 +2016,7 @@
      if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
      tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
      tip.key = el.dataset.h;
@@ -126,7 +127,7 @@
    }
    function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
    // Hold Alt to see the card under the pointer at a large size.
-@@ -1967,7 +2026,7 @@
+@@ -1967,7 +2027,7 @@
      const card = tmp.querySelector('.card.big');
      if (!card) { if (z) z.remove(); return; }
      if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
@@ -136,7 +137,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:20:46.182740956 +0000
++++ b/public/3d/style.css	2026-12-16 21:35:43.616390738 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -149,7 +150,7 @@
  .w3 .game.table .pbar .hand.fan.scroll{height:auto}
  .w3 .game.table .hwrap::before{display:none}
  /* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
-@@ -584,3 +584,33 @@
+@@ -584,3 +584,37 @@
  .w3 #tip:has(.lanetip:not(.brief)){width:320px}
  .w3 #tip .lanetip{min-width:0;max-width:none}
  .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -159,7 +160,11 @@
 +.w3 .card .ct{margin:-9px 4px 0;padding:1px 9px 0;min-height:15px;gap:3px}
 +.w3 .card .ct b{font-size:10.5px;line-height:14px;letter-spacing:0}
 +.w3 .card .tx{flex:1 1 0;min-height:0;margin-top:3px;padding:4px 6px 5px;font-size:calc(12.5px * var(--fz,1));font-weight:600;line-height:1.2;gap:2px}
-+.w3 .card .tx.hasst{padding-bottom:28px}
++.w3 .card .tx{display:block}
++.w3 .card .tx>span{display:block}.w3 .card .tx>span+span{margin-top:2px}
++/* Atk and Def keep-outs: a zero-width float pushes a gem-sized float to the bottom of each side, and lines wrap around it */
++.w3 .card .tx .gf{float:left;width:0;height:calc(100% - 24px)}.w3 .card .tx .gf.r{float:right}
++.w3 .card .tx .gg{float:left;clear:left;width:28px;height:24px}.w3 .card .tx .gg.r{float:right;clear:right}
 +.w3 .card .tx .tags{margin-bottom:1px}
 +.w3 .card .tx .tg{font-family:var(--tiny);font-weight:400;font-size:.66em;letter-spacing:.05em;padding:.3em .45em .25em}
 +/* Atk and Def sit in the bottom corners of the rules box, over the parchment rather than on a black strip */
