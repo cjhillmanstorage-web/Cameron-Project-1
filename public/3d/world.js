@@ -239,8 +239,8 @@ function drawGhost(x, o) {
   path(2); x.fillStyle = 'rgba(40,6,4,.55)'; x.fill();
   x.save(); path(6); x.clip(); x.globalAlpha = .55; x.filter = 'grayscale(1) contrast(1.2) brightness(1.15)'; drawArt(x, o.id, 6, 18, CTW - 12, 60); x.filter = 'none'; x.globalAlpha = 1;
   x.fillStyle = 'rgba(255,80,50,.22)'; x.fillRect(0, 0, CTW, CTH); x.restore();
-  // TEST (Incoming: Card face): the keywords it will have, as plates over the grey picture, and a mark when it has rules text
-  if (o.inc === 'face' || o.inc === 'all') {
+  // The keywords it will have, as plates over the grey picture (more than 3 fold into '+N MORE'), and a mark when it has rules text
+  {
     const ks = (o.kw || []).map(k => (k === 'CantAttack' ? 'CAN\'T ATTACK' : k.toUpperCase())), show = ks.length > 3 ? [...ks.slice(0, 2), '+' + (ks.length - 2) + ' MORE'] : ks;
     let y = show.length === 3 ? 20 : show.length === 2 ? 26 : 32;
     for (const k of show) {
@@ -867,9 +867,8 @@ W.sync = function (G, o = {}) {
     let v = st.ghosts.get(gk); if (!v) { v = new CardView('e', L.ew, L.eh); st.ghosts.set(gk, v); st.ring.add(v.g); v.mat.opacity = 0; }
     v.lane = sp.lane; v.tgt = { a: L.th(sp.lane), r: L.Re };
     const d = CARDS()[G.c[I.uid].id] || {};
-    let inc = 'cur'; try { inc = localStorage.getItem('dt-incoming') || 'cur'; } catch (e) {}
     const tx = !!(d.text || ['onPlay', 'ambush', 'act', 'slay', 'onAttack', 'breach', 'onEnter', 'onDie', 'onDeath', 'startRound', 'endMain', 'endRound', 'aura', 'spaceAura'].some(h => d[h] && d[h].text));
-    v.setFace({ id: d.id || G.c[I.uid].id, side: 'e', kw: d.kw || [], atk: d.atk, rem: d.def, ghost: d.speed === 'fast' ? 'FAST' : 'SLOW', inc, tx });
+    v.setFace({ id: d.id || G.c[I.uid].id, side: 'e', kw: d.kw || [], atk: d.atk, rem: d.def, ghost: d.speed === 'fast' ? 'FAST' : 'SLOW', tx });
     v.state = { ghost: true, qsrc: / qsrc /.test(' ' + sp.gcls + ' ') };
   }
   for (const [k, v] of st.ghosts) if (!gseen.has(k)) { st.ring.remove(v.g); v.dispose(); st.ghosts.delete(k); }
