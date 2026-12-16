@@ -83,9 +83,25 @@ ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
 <figure><a href="img/helms_on_cards.png"><img src="img/helms_on_cards.png" alt="Each helmet on Royal Recruit, with the Spell and Enchant symbols below"></a><figcaption><b>On cards</b>, in steel and gold, with the Spell and Enchant cards below for comparison.</figcaption></figure>
 </div>
 
+
+<h2>Rules text overhaul</h2>
+<div class="grid two">
+<figure><a href="img/text_spread.png"><img src="img/text_spread.png" alt="Eight cards with the new rules text"></a><figcaption><b>Side by side.</b> Ember-Eyed Tracker and Smoulderscale Page are the two examples from the request.</figcaption></figure>
+<figure><a href="img/text_hover.png"><img src="img/text_hover.png" alt="Ember-Eyed Tracker hovered in the hand"></a><figcaption><b>In the hand</b>, Ember-Eyed Tracker hovered.</figcaption></figure>
+</div>
+<ul>
+<li><b>Damage</b>: "deal N damage" becomes "N" and a pixel bow-and-arrow symbol. Other damage ("takes 2 damage", "dealing 1 damage") gets the same symbol: "takes 2 🏹".</li>
+<li><b>Mana</b>: "a 3-mana" becomes "a" and a small paler mana gem with a 3 in it. "1 more mana" is left as words.</li>
+<li><b>Token names</b> are in quotes: 3/4 ‘Smoulder Whelp’. A keyword inside a name (‘Royal Guard’) stays plain.</li>
+<li><b>Inline tags</b>: a creature type in brackets, "(Dragon)", and keywords a card grants (Swift, Guard, Mobile 2, Overrun…) become smaller, paler tags inside the sentence.</li>
+<li><b>Bold</b>: ability words and other game terms (Burn, Slay, Order, On play, Transform, Inspire, Summon, Shielded 2, Flank, Mobilise…) are extra bold in a dark red-brown. This adds the Black (900) weight of Alegreya Sans to the font link in <code>index.html</code>. The 600 weight used for body text isn't in the font, so it shows as 700, and 800 looked almost the same.</li>
+<li><b>No overflow</b>: tags wrap onto the next line, and a tag wider than the box is cut short with "…". Every test card's text box measured no wider than its space.</li>
+<li>Every player card's text was run through the new formatter in the browser, with no broken output.</li>
+</ul>
+
 <h2>Files</h2>
 <ul>
-<li><code>hand-cards.diff</code>: the patch to <code>public/3d/ui.js</code>, <code>public/3d/style.css</code> and <code>public/style.css</code>. Apply it with <code>git apply</code>.</li>
+<li><code>hand-cards.diff</code>: the patch to <code>public/3d/ui.js</code>, <code>public/3d/style.css</code>, <code>public/style.css</code> and <code>public/index.html</code>. Apply it with <code>git apply</code>.</li>
 <li><code>harness/</code>: the Playwright driver and the scripts that set the test hand and lay the cards out side by side.</li>
 </ul>
 </main>

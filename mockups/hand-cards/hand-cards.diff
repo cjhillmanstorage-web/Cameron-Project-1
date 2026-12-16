@@ -1,6 +1,6 @@
 --- a/public/3d/ui.js	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/ui.js	2026-12-16 21:01:51.609606606 +0000
-@@ -491,24 +491,39 @@
++++ b/public/3d/ui.js	2026-12-16 21:14:53.416860493 +0000
+@@ -491,24 +491,75 @@
      if (d.burnInstead) L.push(d.burnInstead.text);
      return L;
    }
@@ -21,6 +21,42 @@
 +    for (const w of String(d.tribe || d.school || '').split(/[\s·,]+/).filter(Boolean)) t.push(['tribe', w]);
 +    for (const k of kws) t.push(['kw', kwName(k)]);
 +    return t.length ? `<span class="tags">${t.map(([c, n]) => `<i class="tg ${c}">${esc(n)}</i>`).join('')}</span>` : '';
++  }
++  // ---------- rules text: symbols and inline tags ----------
++  // "deal N damage" becomes N and a bow; "N-mana" becomes a small mana gem; a token's name is quoted;
++  // creature types and keywords a card grants become small pale tags; other game terms are bold.
++  const BOW = `<i class="dmg" title="damage" aria-label="damage"><svg viewBox="0 0 12 11" shape-rendering="crispEdges"><path d="M2 0h1v1h-1zM3 0h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 2h1v1h-1zM7 3h1v1h-1zM7 4h1v1h-1zM7 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1z" fill="#b8642a"/><path d="M2 1h1v1h-1zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z" fill="#8a7a66"/><path d="M3 1h1v1h-1zM5 2h1v1h-1zM6 3h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM3 9h1v1h-1z" fill="#6a3412"/><path d="M0 4h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1z" fill="#c83a2a"/><path d="M10 4h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1z" fill="#4a5468"/><path d="M2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1z" fill="#2e2014"/></svg></i>`;
++  let RX = null;
++  function textRx() {
++    if (RX) return RX;
++    const kws = new Set(), tribes = new Set();
++    for (const id in CARDS) { const c = CARDS[id];
++      for (const k of c.kw || []) if (k !== 'CantAttack') kws.add(kwName(k).replace(/ \d+$/, ''));
++      for (const w of String(c.tribe || '').split(/[\s·,]+/)) if (w) tribes.add(w); }
++    const bold = new Set(['Burn', 'Mobilise', 'Summon', 'Shielded', 'Empowered', 'Weakened', 'Exposed', 'Stunned', 'Stun']);
++    for (const k of Object.keys(KW)) if (k !== 'CantAttack' && !kws.has(k) && k !== 'Signature') bold.add(k);
++    for (const k of kws) bold.delete(k);
++    const alt = a => [...a].sort((x, y) => y.length - x.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
++    RX = { tribe: new RegExp(`\\((${alt(tribes)})\\)`, 'g'), kw: new RegExp(`\\b(${alt(kws)})( \\d+)?\\b`, 'g'),
++      bold: new RegExp(`\\b(${alt(bold)})(?: \\d+)?\\b|(^|\\. |&quot;)([A-Z][A-Za-z\u2019&#39; -]{1,22}):`, 'g') };
++    return RX;
++  }
++  // Applies fn to the text between tags only, so later passes never touch markup an earlier pass made.
++  const onText = (h, fn) => h.split(/(<[^>]+>)/).map((x, i) => (i % 2 ? x : fn(x))).join('');
++  function richLine(l) {
++    const R = textRx();
++    let h = esc(l);
++    h = h.replace(/\b[Dd]eal (\d+|X) damage\b/g, `$1 ${BOW}`).replace(/\b[Dd]eal (\d+|X)(?= instead| to\b)/g, `$1 ${BOW}`).replace(/\b[Dd]eal damage\b/g, BOW)
++      .replace(/\b(\d+|X) damage\b/g, `$1 ${BOW}`);
++    h = h.replace(/\b(an?) (\d+|X)-mana\b/g, 'a <i class="mn">$2</i>').replace(/\b(\d+|X)-mana\b/g, '<i class="mn">$1</i>');
++    // token names are held aside so a keyword in a name ("Royal Guard") is not made a tag
++    const names = [];
++    h = h.replace(/(\d+\/\d+) ((?:[A-Z][\w\u2019-]*)(?: (?:of the|of|the|[A-Z][\w\u2019-]*))*?)(?= \(| with\b| into\b|[.,;]|$)/g, (m, st, n) => `${st} \u0001${names.push(n) - 1}\u0002`);
++    h = onText(h, x => x.replace(R.tribe, '<i class="tgi tribe">$1</i>'));
++    // one pass for keywords and bold terms, so a tag's own word is never bolded again
++    h = onText(h, x => x.replace(new RegExp(R.kw.source + '|' + R.bold.source, 'g'), (m, k, kn, b, pre, lab) =>
++      k ? `<i class="tgi kw">${k}${kn || ''}</i>` : b ? `<b class="kwb">${m}</b>` : `${pre}<b class="kwb">${lab}</b>:`));
++    return h.replace(/\u0001(\d+)\u0002/g, (m, i) => `<span class="tok">\u2018${names[i]}\u2019</span>`);
 +  }
    function cardFace(d, o = {}) {
      const kws = o.kw || d.kw;
@@ -45,12 +81,12 @@
 -      ${d.type === 'unit' ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
 +      ${window.ART ? `<span class="art" style="--fc:${fc}">${ART(d.id)}${spd}${typeIcon(d.type)}</span>` : spd}<span class="ct${d.name.length > 17 ? ' long' : ''}" style="--fc:${fc}">${gem}<b>${esc(d.name)}</b></span>
 +      ${o.tag ? `<span class="ttag">${esc(o.tag)}</span>` : ''}
-+      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${esc(l)}</span>`).join('')}</span>
++      <span class="tx${unit ? ' hasst' : ''}">${cardTags(d, kws)}${cardLines(d).map(l => `<span>${richLine(l)}</span>`).join('')}</span>
 +      ${unit ? `<span class="cs"><span class="atk" title="Atk">${atk}</span><span class="def" title="Def">${def}</span></span>` : ''}`;
    }
    // Definitions of every keyword, status and term on a card, for the hover card.
    function termsHTML(d, kw, st) {
-@@ -1715,7 +1730,7 @@
+@@ -1715,7 +1766,7 @@
      if (cw + ov < 24) { scroll = true; ov = 6; }
      h.classList.toggle('scroll', scroll);
      if (scroll) h.style.setProperty('--hang', '0px');
@@ -59,7 +95,7 @@
      h.style.setProperty('--ov', Math.floor(ov) + 'px');
    }
    // A banner as each phase begins, saying what happens in it. They queue up, so a quick Recoup
-@@ -1936,10 +1951,18 @@
+@@ -1936,10 +1987,18 @@
    }
    // ---------- hover cards ----------
    // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
@@ -81,7 +117,7 @@
    }
    const tip = { key: null, el: null, t: 0, touch: 0 };
    function placeTip(el) {
-@@ -1956,7 +1979,7 @@
+@@ -1956,7 +2015,7 @@
      if (!el.isConnected) { el = document.querySelector(`[data-h="${el.dataset.h}"]`); if (!el) return hideTip(); }
      tip.el = el; const h = tipHTML(el.dataset.h); if (!h) return hideTip();
      tip.key = el.dataset.h;
@@ -90,7 +126,7 @@
    }
    function hideTip() { clearTimeout(tip.t); tip.key = null; tip.el = null; const t = $('#tip'); if (t) t.hidden = true; }
    // Hold Alt to see the card under the pointer at a large size.
-@@ -1967,7 +1990,7 @@
+@@ -1967,7 +2026,7 @@
      const card = tmp.querySelector('.card.big');
      if (!card) { if (z) z.remove(); return; }
      if (!z) { z = document.createElement('div'); z.id = 'zoom'; z.setAttribute('aria-hidden', 'true'); document.body.appendChild(z); }
@@ -100,7 +136,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:04:28.683196228 +0000
++++ b/public/3d/style.css	2026-12-16 21:17:27.353087167 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -113,7 +149,7 @@
  .w3 .game.table .pbar .hand.fan.scroll{height:auto}
  .w3 .game.table .hwrap::before{display:none}
  /* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
-@@ -584,3 +584,19 @@
+@@ -584,3 +584,33 @@
  .w3 #tip:has(.lanetip:not(.brief)){width:320px}
  .w3 #tip .lanetip{min-width:0;max-width:none}
  .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -133,6 +169,20 @@
 +.w3 .card .tx .tags{display:flex}
 +.w3 .card .ct.long b{font-size:9px}
 +.w3 .card .cs{display:flex;justify-content:space-between;align-items:flex-end;height:28px;line-height:1}
++/* rules text: damage bow, small mana gem, pale inline tags, bold terms */
++.w3 .card .tx .dmg{display:inline-block;width:1.5em;height:1.375em;margin:0 .04em;vertical-align:-.3em;font-style:normal}
++.w3 .card .tx .dmg svg{display:block;width:100%;height:100%}
++.w3 .card .tx .mn{display:inline-grid;place-items:center;width:1.45em;height:1.6em;margin:0 .08em;vertical-align:-.42em;font-style:normal;font-family:var(--pixel);font-weight:700;font-size:1em;line-height:1;color:#fff;
++  text-shadow:-1px 0 #1a3466,1px 0 #1a3466,0 -1px #1a3466,0 1px #1a3466;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(135deg,#cfe4ff 0 22%,#6fa4ea 22% 55%,#3f6cb8 55%)}
++.w3 .card .tx .tgi{display:inline-block;max-width:100%;margin:0 .05em;padding:.28em .4em .22em;vertical-align:.08em;font-style:normal;font-family:var(--tiny);font-weight:400;font-size:.6em;line-height:1;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.w3 .card .tx .tgi.tribe{color:#6a4c2c;background:rgba(255,250,235,.55);box-shadow:inset 0 0 0 1px #b59a6c}
++.w3 .card .tx .tgi.kw{color:#fff4dc;background:#8a6a48;box-shadow:0 0 0 1px #5a4028}
++.w3 .card .tx .kwb{font-weight:900;color:#5a1a08}
++.w3 .card .tx span span{display:inline}
++.w3 .card .tx>span{overflow-wrap:break-word}
++/* header tags: wrap, and a tag wider than the box is cut with … rather than running off the card */
++.w3 .card .tx .tags{max-width:100%}
++.w3 .card .tx .tg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 --- a/public/style.css	2026-12-16 19:41:17.817762457 +0000
 +++ b/public/style.css	2026-12-16 20:35:20.723758667 +0000
 @@ -1132,3 +1132,15 @@
@@ -151,3 +201,14 @@
 +.card .tx .tg.sig{color:#2a1804;background:linear-gradient(180deg,#ffe6a6,#d49a3c);box-shadow:0 0 0 1px #5a3a0c}
 +.card .tx .tg.tribe{color:#3a2412;background:rgba(255,248,228,.45);box-shadow:inset 0 0 0 1px #8a6a3c}
 +.card .tx .tg.kw{color:#ffe9b8;background:#3a2412;box-shadow:0 0 0 1px #05040a}
+--- a/public/index.html	2026-12-16 19:41:17.817762457 +0000
++++ b/public/index.html	2026-12-16 21:16:23.830763757 +0000
+@@ -7,7 +7,7 @@
+ <meta name="description" content="The Dragon Tower on a 3D table: a co-op card battler for two to four players (solo with AI teammates, or together online) around a ring-shaped war table in a moonlit tower room, drawn with a pixel filter. Drag the table to turn the ring and see your neighbours' lanes.">
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Barlow+Semi+Condensed:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&family=Jacquarda+Bastarda+9&family=Silkscreen:wght@400;700&family=Tiny5&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400&display=swap" rel="stylesheet">
++<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Barlow+Semi+Condensed:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&family=Jacquarda+Bastarda+9&family=Silkscreen:wght@400;700&family=Tiny5&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;0,900;1,400&display=swap" rel="stylesheet">
+ <link rel="stylesheet" href="/style.css">
+ <link rel="stylesheet" href="/3d/style.css">
+ <script>window.ART_BASE = '/';</script>
