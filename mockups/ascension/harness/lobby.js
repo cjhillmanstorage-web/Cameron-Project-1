@@ -11,7 +11,9 @@ const { browser, page, shot } = require('./h');
   const g1 = await page(b, { asc: 2 });
   await g1.goto(`http://127.0.0.1:8787/#table-${code}-p2`); await g1.waitForTimeout(5000);
   const g2 = await page(b, { asc: 6 });
-  await g2.goto(`http://127.0.0.1:8787/#table-${code}-p3`); await g2.waitForTimeout(6000);
+  console.log('host n', await host.evaluate(() => DEMO.S.setup.n));
+  await g2.goto(`http://127.0.0.1:8787/#table-${code}-p3`);
+  for (let i = 0; i < 30 && !(await host.evaluate(() => !!DEMO.ON.seats[2])); i++) { await g2.waitForTimeout(2000); if (i === 8) await g2.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange'))); }
   console.log('g2 sees', await g2.evaluate(() => JSON.stringify({ m: DEMO.ON.mode, seats: DEMO.S.M && DEMO.S.M.seats, n: DEMO.S.setup && DEMO.S.setup.n })));
   if (!(await host.evaluate(() => !!DEMO.ON.seats[2]))) {
     await g2.click('[data-a=goonline] >> visible=true').catch(() => {}); await g2.waitForTimeout(1000);

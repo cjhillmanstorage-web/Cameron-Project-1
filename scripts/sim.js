@@ -90,6 +90,17 @@ if (flag('check')) {
   console.log(probs.length ? '\nProblems:\n' + probs.join('\n') : '\nThe table is consistent: every Ascension has 6+ standard encounters, 2 elites and 1 boss, and power rises.');
   process.exit(probs.length ? 1 : 0);
 }
+// --table: the encounter table as markdown (every row, then the averages by Ascension), for the design notes.
+if (flag('table')) {
+  const C = X.CAMPAIGN, R = C.roster, out = [];
+  const where = r => (r.kind === 'standard' ? `floors ${r.floors[0]}–${r.floors[1]}` : `Ascension ${r.asc}`);
+  out.push('| id | name | kind | floors / Ascension | power | built |', '|---|---|---|---|---:|---|');
+  for (const k of ['standard', 'elite', 'boss']) for (const r of R.filter(x => x.kind === k).sort((a, b) => (a.floors ? a.floors[0] - b.floors[0] : a.asc - b.asc)))
+    out.push(`| ${r.id} | ${r.name} | ${r.kind} | ${where(r)} | ${r.power} | ${r.built ? '**built**' : 'planned'} |`);
+  out.push('', '| Ascension | floors | playable | standard pool (avg power) | elites (avg) | boss (power) |', '|---|---|---|---|---|---|');
+  for (const a of C.summary()) out.push(`| ${a.n} | ${a.floors[0]}–${a.floors[4]} | ${a.ready ? '**yes**' : 'no'} | ${a.standard.join(', ')} (${a.sAvg.toFixed(1)}) | ${a.elites.join(', ')} (${a.eAvg.toFixed(1)}) | ${a.boss} (${a.bPow}) |`);
+  console.log(out.join('\n')); process.exit(0);
+}
 let rulers = X.RULERS.map(r => r.id);
 if (opt('ruler')) rulers = opt('ruler').split(',');
 const jobs = [];

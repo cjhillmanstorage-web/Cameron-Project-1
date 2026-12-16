@@ -10,7 +10,7 @@ async function page(b, { w = 1440, h = 900, dsf = 1, asc = null } = {}) {
   p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); });
   if (asc) await p.addInitScript(a => { localStorage.setItem('dragon-tower-ascension', String(a)); }, asc);
   await p.goto('http://127.0.0.1:8787/'); await p.waitForTimeout(1500);
-  const ins = p.locator('input:visible'); await ins.nth(0).fill('Asc' + Math.floor(Math.random() * 1e8)); await ins.nth(1).fill('pass12345');
+  await p.waitForSelector('input:visible', { timeout: 90000 }); const ins = p.locator('input:visible'); await ins.nth(0).fill('Asc' + Math.floor(Math.random() * 1e8)); await ins.nth(1).fill('pass12345');
   await p.click('[data-a=accgo]'); await p.waitForTimeout(1800);
   return p;
 }
