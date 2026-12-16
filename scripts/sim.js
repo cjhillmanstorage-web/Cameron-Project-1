@@ -7,6 +7,8 @@
 //   --deck random    give each player a random legal deck from the whole faction pool, not the starter deck
 //   --cards          print per-card statistics
 //   --seed N         base seed
+//   --enc IDS        battle mode: only these encounters (comma-separated)
+//   --power          battle mode: print each encounter's power rating and compare it with the campaign table
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
@@ -14,7 +16,11 @@ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads
 function load() {
   const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, Boolean, Infinity, isNaN, parseInt, parseFloat, Error, Symbol };
   ctx.globalThis = ctx; vm.createContext(ctx);
-  for (const f of ['cardkit.js', 'fac/D.js', 'fac/A.js', 'fac/I.js', 'fac/L.js', 'fac/W.js', 'cards.js', 'engine.js', 'bot.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['cardkit.js', 'fac/D.js', 'fac/A.js', 'fac/I.js', 'fac/L.js', 'fac/W.js', 'foes.js', 'cards.js', 'campaign.js', 'engine.js', 'bot.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'), ctx, { filename: f });
+  // SIM_SET='{"wolves":{"lifePer":14},"wolves_b":{"base":"wolves","threat":2}}' changes encounters (or adds variants) for tuning
+  if (process.env.SIM_SET) for (const [k, v] of Object.entries(JSON.parse(process.env.SIM_SET))) {
+    if (v.base) { const b = ctx.ENCOUNTERS.find(e => e.id === v.base); ctx.ENCOUNTERS.push({ ...b, ...v, id: k, name: k }); } else Object.assign(ctx.ENCOUNTERS.find(e => e.id === k), v);
+  }
   return ctx;
 }
 
@@ -77,10 +83,17 @@ if (!isMainThread) { parentPort.postMessage(worker(workerData)); return; }
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; }, flag = k => args.includes('--' + k);
 const games = +(opt('games') || 20), mode = opt('mode') || 'run', np = Math.max(2, +(opt('players') || 2)), deck = opt('deck') || 'starter', seed0 = +(opt('seed') || 7);
 const X = load();
+if (flag('check')) {
+  const C = X.CAMPAIGN, probs = C.check();
+  console.log('Asc  Floors    Ready  Standard (avg power)                                            Elites (avg)            Boss');
+  for (const a of C.summary()) console.log(`${String(a.n).padEnd(5)}${(a.floors[0] + '-' + a.floors[4]).padEnd(10)}${(a.ready ? 'yes' : 'no').padEnd(7)}${(a.standard.join(' ') + ' (' + a.sAvg.toFixed(1) + ')').slice(0, 63).padEnd(64)}${(a.elites.join(' ') + ' (' + a.eAvg.toFixed(1) + ')').padEnd(24)}${a.boss} (${a.bPow})`);
+  console.log(probs.length ? '\nProblems:\n' + probs.join('\n') : '\nThe table is consistent: every Ascension has 6+ standard encounters, 2 elites and 1 boss, and power rises.');
+  process.exit(probs.length ? 1 : 0);
+}
 let rulers = X.RULERS.map(r => r.id);
 if (opt('ruler')) rulers = opt('ruler').split(',');
 const jobs = [];
-const encs = mode === 'battle' ? X.ENCOUNTERS.map(e => e.id) : [null];
+const encs = mode === 'battle' ? (opt('enc') ? opt('enc').split(',') : X.ENCOUNTERS.map(e => e.id)) : [null];
 for (const r of rulers) for (const enc of encs) {
   const table = [r]; for (let i = 1; i < np; i++) table.push(rulers[(rulers.indexOf(r) + i) % rulers.length]);
   const chunks = 4, per = Math.ceil(games / chunks);
@@ -106,7 +119,8 @@ function launch() {
 function report() {
   const pct = (w, n) => (n ? Math.round((100 * w) / n) + '%' : '—');
   console.log(`\n${mode === 'run' ? 'Full runs' : 'Single battles'}, ${np} player${np > 1 ? 's' : ''}, ${deck} decks, ${games} games each (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
-  const encOrder = ['scrappers', 'hexers', 'swarm', 'warband', 'colossus'];
+  const encOrder = mode === 'battle' ? encs : ['scrappers', 'hexers', 'swarm', 'warband', 'colossus'];
+  if (flag('power')) return power();
   console.log('Ruler'.padEnd(34) + (mode === 'run' ? 'Run win  ' : '') + encOrder.map(e => e.slice(0, 9).padEnd(11)).join('') + 'Avg rounds');
   const allCards = {};
   for (const k of Object.keys(results)) {
@@ -125,5 +139,19 @@ function report() {
     rows.sort((a, b) => (a.d.fac || '').localeCompare(b.d.fac || '') || b.gp - a.gp);
     for (const { id, d, c, gp } of rows) console.log(`${(d.name + (id.endsWith('(ability)') ? ' (ability)' : '')).slice(0, 34).padEnd(35)}${(d.fac || '').padEnd(5)}${String(d.cost == null ? '' : d.cost).padEnd(6)}${String(c.plays).padEnd(7)}${gp.toFixed(1).padEnd(11)}${(d.cost ? gp / d.cost : gp).toFixed(1).padEnd(11)}${pct(c.w, c.n)}`);
   }
+}
+// Power rating: the share of the party's life a battle costs from full life, as a percentage (a lost battle costs all of it).
+function power() {
+  const tot = {};
+  for (const k of Object.keys(results)) for (const e in results[k].enc) { const s = results[k].enc[e], t = tot[e] || (tot[e] = { n: 0, w: 0, lost: 0, rounds: 0 }); t.n += s.n; t.w += s.w; t.lost += s.lifeLost; t.rounds += s.rounds; }
+  const T = X.CAMPAIGN ? X.CAMPAIGN.roster : [];
+  console.log(`\nPower ratings: ${np} players, ${deck} decks, ${games} games per ruler (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
+  console.log('Encounter'.padEnd(34) + 'Battles  Win%   Life lost/player  Rounds  Power  Table');
+  const out = {};
+  for (const e of encs) { const t = tot[e]; if (!t) continue; const pw = Math.round(100 * t.lost / (t.n * 30 * np)); out[e] = pw;
+    const row = T.find(r => r.id === e), name = (X.ENCOUNTERS.find(x => x.id === e) || {}).name || e;
+    console.log(`${name.slice(0, 33).padEnd(34)}${String(t.n).padEnd(9)}${(Math.round(100 * t.w / t.n) + '%').padEnd(7)}${(t.lost / t.n / np).toFixed(1).padEnd(18)}${(t.rounds / t.n).toFixed(1).padEnd(8)}${String(pw).padEnd(7)}${row ? row.power : '—'}`); }
+  console.log('\nJSON ' + JSON.stringify(out));
+  const ek = Object.keys(ERRS); if (ek.length) { console.log('\nEngine errors:'); for (const k of ek.sort((a, b) => ERRS[b] - ERRS[a]).slice(0, 25)) console.log(String(ERRS[k]).padStart(5), k); }
 }
 launch();

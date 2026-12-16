@@ -11,8 +11,8 @@ const share = process.argv[3] || '';
 
 fs.rmSync(out, { recursive: true, force: true });
 const copy = rel => { const to = path.join(out, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(pub, rel), to); };
-['style.css', 'cardkit.js', 'cards.js', 'art.js', 'engine.js', 'bot.js', 'net.js',
-  '3d/style.css', '3d/world.js', '3d/ui.js', '3d/vendor/three.min.js', 'art/index.js',
+['style.css', 'cardkit.js', 'foes.js', 'cards.js', 'campaign.js', 'art.js', 'engine.js', 'bot.js', 'net.js',
+  '3d/style.css', '3d/world.js', '3d/tower.js', '3d/ui.js', '3d/vendor/three.min.js', 'art/index.js',
   ...fs.readdirSync(path.join(pub, 'fac')).map(f => 'fac/' + f),
   ...fs.readdirSync(path.join(pub, 'art')).filter(f => f.endsWith('.png')).map(f => 'art/' + f)].forEach(copy);
 

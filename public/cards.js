@@ -125,18 +125,28 @@
   ];
 
   const ENCOUNTERS = [
-    { id: 'scrappers', kind: 'battle', name: 'Scrapper band', foe: 'Scrapper band', lifePer: 14,
+    { id: 'scrappers', kind: 'battle', name: 'Scrapper band', foe: 'Scrapper band', art: 'e_ringleader', lifePer: 14,
       deck: [['e_grunt', 3], ['e_skulker', 2], ['e_brute', 1], ['e_rusher', 1], ['e_firebomb', 2], ['e_whoop', 1], ['e_ringleader', 1], ['e_scavenge', 1]] },
-    { id: 'hexers', kind: 'battle', name: 'Hexers', foe: 'Hexer coven', lifePer: 18,
+    { id: 'hexers', kind: 'battle', name: 'Hexers', foe: 'Hexer coven', art: 'e_warlock', lifePer: 18,
       deck: [['e_cultist', 1], ['e_glyph', 2], ['e_stunbolt', 2], ['e_stalker', 2], ['e_warlock', 2], ['e_drain', 2], ['e_ritual', 2]] },
-    { id: 'swarm', kind: 'battle', name: 'The swarm', foe: 'Swarm nest', lifePer: 15,
+    { id: 'swarm', kind: 'battle', name: 'The swarm', foe: 'Swarm nest', art: 'e_brood', lifePer: 17,
       deck: [['e_brood', 1], ['e_mites', 2], ['e_leaper', 2], ['e_gnasher', 2], ['e_spitter', 2], ['e_frenzy', 1], ['e_spawning', 2]] },
-    { id: 'warband', kind: 'elite', name: 'Warband (elite)', foe: 'Warband', lifePer: 17, start: ['e_shieldguard'],
+    { id: 'warband', kind: 'elite', name: 'Warband (elite)', foe: 'Warband', art: 'e_warlord', lifePer: 17, start: ['e_shieldguard'],
       deck: [['e_veteran', 2], ['e_archer', 2], ['e_drums', 2], ['e_knight', 1], ['e_shieldwall', 1], ['e_warlord', 1], ['e_muster', 2]] },
     { id: 'colossus', kind: 'boss', name: 'Iron Colossus (boss)', foe: 'Iron Colossus', lifePer: 18, boss: true, hide: 1,
       rule: 'One of the boss\'s intents each round is hidden (Reveal turns it face up). At the end of each round, the enemy unit with the highest Atk gets +1 Atk and +1 Def this battle (←). Phase: when enemy life first drops to half or below, 3 Rampage cards are shuffled into the boss deck.',
+      phase: [['e_rampage', 3]], art: 'e_golem',
+      endRound: { text: 'special rule', fn(G) {
+        const us = E.units(G, 'e'); if (!us.length) return;
+        us.sort((a, b) => E.stats(G, b).atk - E.stats(G, a).atk || G.c[a].lane - G.c[b].lane);
+        E.mod(G, us[0], { atk: 1, def: 1, until: 'battle', label: '+1 Atk, +1 Def' }, 'Iron Colossus');
+        E.log(G, `Iron Colossus: ${E.cname(G, us[0])} (${E.ln(G.c[us[0]].lane)}) gets +1 Atk and +1 Def.`, 'bad');
+      } },
       deck: [['e_golem', 3], ['e_drones', 2], ['e_hammer', 2], ['e_quake', 2], ['e_enforcer', 2], ['e_overload', 1], ['e_grunt', 2], ['e_stoke', 3]] },
   ];
+  // The campaign's other foes (foes.js).
+  const FOES = globalThis.FOES || { cards: [], tokens: [], encounters: [] };
+  ENEMY.push(...FOES.cards); ENCOUNTERS.push(...FOES.encounters); TOKENS.push(...FOES.tokens);
   // Enemy tokens.
   TOKENS.push(
     { id: 'mite', name: 'Mite', type: 'unit', token: true, atk: 1, def: 1, kw: [], tie: '←', enemy: true },
@@ -179,6 +189,7 @@
     W: { name: 'The West Reaches', blurb: 'Witches, liches and monsters. Death is a resource: Last Words, Risen, Undying and Devour, with Forbidden power paid for in Overload and Curses.' },
   };
   const PLACE = {
+    allyGap: '',
     oppHighAtk: 'Enters opposite the unit with the highest Atk in your lanes.',
     oppLowDef: 'Enters opposite the unit with the lowest remaining Def in your lanes.',
     oppGap: 'Enters opposite an empty ally space.',

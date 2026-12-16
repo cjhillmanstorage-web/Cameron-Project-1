@@ -1105,3 +1105,30 @@ button.card:hover:not(:disabled){filter:brightness(1.08)}
 @keyframes condglow{50%{filter:brightness(1.08)}}
 /* the action bar stays above a raised hand card, so its buttons (Cancel) can always be clicked */
 .game.table .abar{position:relative;z-index:70}
+
+/* ---------- Full run: the Ascension picker, the run's Ascension tag, the light floor caption ---------- */
+.ascpick{display:grid;gap:8px;margin:10px 0 4px}
+.ascrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+.ascrow .lbl{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:var(--ink2)}
+.ascind{font-size:14px;color:var(--ink2);padding:3px 10px;border:1px solid var(--line2);border-radius:999px;background:rgba(212,165,78,.08)}
+.ascind b{color:var(--gold2)}
+.ascgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+@media (max-width:760px){.ascgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ascb{display:grid;justify-items:center;gap:1px;padding:6px 2px 5px;border:1px solid var(--line2);border-radius:7px;background:linear-gradient(180deg,#2d2217,#18110a);color:var(--ink);cursor:pointer;font:inherit}
+.ascb b{font-size:17px;line-height:1}
+.ascb small{font-size:10px;color:var(--muted);white-space:nowrap}
+.ascb:hover:not(:disabled){border-color:var(--gold);color:var(--gold2)}
+.ascb.on{border-color:var(--gold2);background:linear-gradient(180deg,#6a4c22,#3a2810);box-shadow:0 0 0 1px rgba(243,214,142,.35),0 0 14px rgba(212,165,78,.35)}
+.ascb.on small{color:var(--gold2)}
+.ascb.some:not(.on){border-style:dashed}
+.ascb.some small::after{content:" ★";color:var(--gold)}
+.ascb.locked,.ascb.unbuilt{cursor:not-allowed;background:#120d08;color:#6d5f4c}
+.ascb.unbuilt{opacity:.55}
+.ascb.unbuilt small{font-style:italic}
+.ascb:disabled:not(.locked):not(.unbuilt){cursor:default}
+.ascnow{margin:2px 0 0;font-size:13px}
+.asctag{margin:0 10px 0 4px;padding:2px 9px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--gold2);border:1px solid var(--gold3);border-radius:999px;background:rgba(212,165,78,.1);white-space:nowrap}
+.track li.now.k-boss{color:#ffb4a6;border-color:#8a3a2c}
+.tfloor input{width:64px}
+.climb.lite{inset:auto 0 auto 0;top:84px;background:none;pointer-events:none;animation:climbfade 2.6s ease-in-out both}
+.climb.lite .ctext{padding:8px 22px;border-radius:10px;background:rgba(10,7,4,.72);border:1px solid var(--gold3);box-shadow:0 6px 20px rgba(0,0,0,.45)}

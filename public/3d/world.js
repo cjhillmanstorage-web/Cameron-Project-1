@@ -354,13 +354,17 @@ const st = {
   layout: null, G: null, key: '', units: new Map(), dying: [], ghosts: new Map(), ench: new Map(), decals: new Map(), pings: [], hl: [], arrows: [], spaceEls: [], foeId: null, hurt: 0, zoom: 1, zoomT: 1,
   view: { cx: 0.5, cy: 0.5, w: 1, h: 1 }, shake: 0, pending: [],
 };
+// Outdoors (a Full run): the Dragon Tower of tower.js, scaled so its walls fill the ring's middle, standing still while the board turns.
+const OUT = { on: false, T: null, sc: null, disp: null, goal: null, rise: null, asc: 0, s: 0, sKey: '', time: -1, fadeK: 1, ptr: null, pull: 0 };
+addEventListener('pointermove', e => { OUT.ptr = { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }; }, { passive: true });
+document.addEventListener('pointerleave', () => { OUT.ptr = null; });
 try { const p = localStorage.getItem('dt3d-pixel'); if (p) st.pxMode = p; } catch (e) { /* storage unavailable */ }
 st.pxMode = st.pxMode || 'pixel';
 
 function build() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#07060c');
-  scene.fog = new THREE.FogExp2('#0b0a14', 0.028);
+  scene.fog = st.roomFog = new THREE.FogExp2('#0b0a14', 0.028); st.roomBg = scene.background;
   camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
   rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
   post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
@@ -369,12 +373,13 @@ function build() {
   postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 
   // light: cold moonlight through the windows, warm braziers, a chandelier over the table
-  scene.add(new THREE.HemisphereLight('#3a4a7a', '#1a1010', 0.55));
+  const hemi = new THREE.HemisphereLight('#3a4a7a', '#1a1010', 0.55); scene.add(hemi);
   const moon = new THREE.DirectionalLight('#8fa6ff', 1.1); moon.position.set(-14, 22, -8); scene.add(moon);
   const chand = new THREE.SpotLight('#ffcf8a', 260, 40, 0.62, 0.55, 1.4); chand.position.set(0, 16, 0); chand.target.position.set(0, 0, 0);
   chand.castShadow = true; chand.shadow.mapSize.set(1024, 1024); chand.shadow.bias = -0.0004; chand.shadow.camera.near = 6; chand.shadow.camera.far = 30;
   scene.add(chand, chand.target); st.chand = chand;
   const fill = new THREE.PointLight('#ffb070', 28, 26, 1.3); fill.position.set(0, 6, 12); scene.add(fill); st.fill = fill;
+  st.indoor = [hemi, moon, chand, fill]; // the room's own lights, put out when a Full run takes the table outdoors
 
   st.tex = {
     floor: texOf(stoneTex(7, ['#2a2830', '#302d37', '#36323d', '#2c2a33', '#3b3743'], [20, 18, 24, 22, 20, 24], 18, 26, true), [9, 9]),
@@ -397,11 +402,11 @@ function build() {
 
 // ---------- the room ----------
 function room() {
-  const T = st.tex;
+  const T = st.tex, RG = st.roomGrp = new THREE.Group(); scene.add(RG);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshLambertMaterial({ map: T.floor }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -3.4; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -3.4; floor.receiveShadow = true; RG.add(floor);
   const walls = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 30, 48, 1, true), new THREE.MeshLambertMaterial({ map: T.wall, side: THREE.BackSide }));
-  walls.position.y = 11.6; scene.add(walls);
+  walls.position.y = 11.6; RG.add(walls);
   // a ring of pillars and arched windows full of night sky
   const pil = new THREE.MeshLambertMaterial({ map: texOf(stoneTex(21, ['#3a3431', '#423b37', '#332e2b'], [16, 16, 16, 16, 16, 16, 16, 16], 30, 10, false), [1, 4]) });
   const skyA = new THREE.MeshBasicMaterial({ map: texOf(skyTex(true)), transparent: true, alphaTest: .5, fog: false });
@@ -409,44 +414,44 @@ function room() {
   const shaftM = new THREE.MeshBasicMaterial({ map: T.shaft, color: '#6f86d8', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * PI2 + PI2 / 24;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(2.2, 30, 2.2), pil); p.position.set(Math.sin(a) * 23, 11.6, Math.cos(a) * 23); p.rotation.y = a; scene.add(p);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(2.2, 30, 2.2), pil); p.position.set(Math.sin(a) * 23, 11.6, Math.cos(a) * 23); p.rotation.y = a; RG.add(p);
     const wa = a + PI2 / 24;
     const win = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 8.4), i % 4 === 1 ? skyA : skyB);
-    win.position.set(Math.sin(wa) * 23.8, 7.5, Math.cos(wa) * 23.8); win.lookAt(0, 7.5, 0); scene.add(win);
+    win.position.set(Math.sin(wa) * 23.8, 7.5, Math.cos(wa) * 23.8); win.lookAt(0, 7.5, 0); RG.add(win);
     if (i % 3 === 0) {
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(5, 22), shaftM);
-      sh.position.set(Math.sin(wa) * 17, 2, Math.cos(wa) * 17); sh.lookAt(Math.sin(wa) * 30, 18, Math.cos(wa) * 30); sh.rotateX(-0.1); scene.add(sh);
+      sh.position.set(Math.sin(wa) * 17, 2, Math.cos(wa) * 17); sh.lookAt(Math.sin(wa) * 30, 18, Math.cos(wa) * 30); sh.rotateX(-0.1); RG.add(sh);
     }
   }
   // banners of the five factions between the windows, behind the foe
   ['D', 'A', 'I', 'L', 'W'].forEach((f, k) => {
     const a = Math.PI + (k - 2) * 0.42, b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.8), new THREE.MeshLambertMaterial({ map: bannerTex(f), transparent: true, alphaTest: .5, side: THREE.DoubleSide }));
-    b.position.set(Math.sin(a) * 22.6, 13, Math.cos(a) * 22.6); b.lookAt(0, 13, 0); scene.add(b);
+    b.position.set(Math.sin(a) * 22.6, 13, Math.cos(a) * 22.6); b.lookAt(0, 13, 0); RG.add(b);
   });
   // a stone plinth under the table
   const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 3.4, 32), new THREE.MeshLambertMaterial({ map: texOf(stoneTex(13, ['#2e2a2a', '#353030', '#29252a'], [16, 16, 16, 16, 16, 16, 16, 16], 22, 16, true), [6, 1]) }));
-  base.position.y = -1.75; scene.add(base);
+  base.position.y = -1.75; RG.add(base);
   // braziers around the room: bowls of fire with flickering light
   st.fires = [];
   const bowlM = new THREE.MeshLambertMaterial({ color: '#4a3a2a' });
   const fireAt = (x, y, z, s, light) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.fire.clone(), color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     sp.material.map.repeat.set(1 / 4, 1); sp.material.map.needsUpdate = true;
-    sp.scale.set(s * .7, s * 1.4, 1); sp.position.set(x, y + s * .6, z); scene.add(sp);
+    sp.scale.set(s * .7, s * 1.4, 1); sp.position.set(x, y + s * .6, z); RG.add(sp);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff8a3a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .35, fog: false }));
-    gl.scale.set(s * 4, s * 4, 1); gl.position.set(x, y + s * .5, z); scene.add(gl);
-    let L = null; if (light) { L = new THREE.PointLight('#ff8a3a', light, 16, 1.5); L.position.set(x, y + s, z); scene.add(L); }
+    gl.scale.set(s * 4, s * 4, 1); gl.position.set(x, y + s * .5, z); RG.add(gl);
+    let L = null; if (light) { L = new THREE.PointLight('#ff8a3a', light, 16, 1.5); L.position.set(x, y + s, z); RG.add(L); }
     st.fires.push({ sp, gl, L, base: light, ph: Math.random() * 10, f: Math.random() * 4 });
   };
   for (const a of [Math.PI - 0.62, Math.PI + 0.62, 0.95, -0.95]) {
     const r = a > 2 ? 13 : 15, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 3.4, 8), bowlM); stand.position.set(x, -1.7, z); scene.add(stand);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.9, .45, .6, 10), bowlM); bowl.position.set(x, .2, z); scene.add(bowl);
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(.18, .32, 3.4, 8), bowlM); stand.position.set(x, -1.7, z); RG.add(stand);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.9, .45, .6, 10), bowlM); bowl.position.set(x, .2, z); RG.add(bowl);
     fireAt(x, .4, z, 1.5, 34);
   }
   st.fireAt = fireAt;
   // a chandelier ring of candles over the table
-  const ch = new THREE.Group(); ch.position.y = 12.5; scene.add(ch);
+  const ch = new THREE.Group(); ch.position.y = 12.5; RG.add(ch);
   const iron = new THREE.MeshLambertMaterial({ color: '#2a2622' });
   const hoop = new THREE.Mesh(new THREE.TorusGeometry(3.2, .08, 6, 40), iron); hoop.rotation.x = Math.PI / 2; ch.add(hoop);
   for (let i = 0; i < 4; i++) { const ch2 = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 12, 4), iron); const a = i * Math.PI / 2; ch2.position.set(Math.sin(a) * 1.6, 6, Math.cos(a) * 1.6); ch2.rotation.z = Math.sin(a) * .26; ch2.rotation.x = -Math.cos(a) * .26; ch.add(ch2); }
@@ -493,7 +498,7 @@ function stepParticles(dt) {
     if (p.kind === 1) {
       p.x += Math.sin(st.t * .3 + i) * dt * .12; p.y += dt * .08 * Math.sin(st.t * .2 + i * 3); p.z += Math.cos(st.t * .25 + i) * dt * .12;
       const tw = .35 + .25 * Math.sin(st.t * 1.3 + i * 7.1);
-      T.alpha[i] = tw * .5;
+      T.alpha[i] = OUT.on ? 0 : tw * .5;
     } else if (p.life > 0) {
       p.life -= dt; p.vy -= (p.grav || 0) * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= .97; p.vz *= .97;
@@ -503,7 +508,7 @@ function stepParticles(dt) {
     T.col[i * 3] = p.r; T.col[i * 3 + 1] = p.g; T.col[i * 3 + 2] = p.b; T.size[i] = p.s;
   }
   // embers from the braziers
-  for (const f of st.fires || []) if (Math.random() < dt * 5) emit(f.sp.position.x, f.sp.position.y + .4, f.sp.position.z, 1, { color: '#ff9a3a', up: 1.4, speed: .25, life: 2.2, size: .07, grav: -.15 });
+  for (const f of st.fires || []) if (!(OUT.on && !f.local) && Math.random() < dt * 5) emit(f.sp.position.x, f.sp.position.y + .4, f.sp.position.z, 1, { color: '#ff9a3a', up: 1.4, speed: .25, life: 2.2, size: .07, grav: -.15 });
   T.g.attributes.position.needsUpdate = true; T.g.attributes.pcol.needsUpdate = true; T.g.attributes.size.needsUpdate = true; T.g.attributes.alpha.needsUpdate = true;
 }
 
@@ -705,7 +710,10 @@ function buildFoe(id) {
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4 * 92 / 116), new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .35 }));
   pic.position.y = 1.55; fr.add(pic); crisp(pic);
   const post = new THREE.MeshLambertMaterial({ color: '#3a2a1c' });
-  for (const sx of [-1.55, 1.55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, 3.4, .14), post); p.position.set(sx, .9, -.05); fr.add(p); }
+  // the posts stand on the table (not through it), each with a little iron bowl of fire on top
+  const iron = new THREE.MeshLambertMaterial({ color: '#2a2420' });
+  for (const sx of [-1.55, 1.55]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.14, 3.0, .14), post); p.position.set(sx, 1.5, -.05); fr.add(p);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.2, .1, .16, 10), iron); bowl.position.set(sx, 3.06, -.05); fr.add(bowl); }
   // the back of the board: dark wood with a brass rim, seen when the ring is turned
   const back = new THREE.Mesh(new THREE.BoxGeometry(3.44, 3.44 * 92 / 116 + .04, .07), [post, post, post, post, new THREE.MeshLambertMaterial({ color: '#1a120c' }), new THREE.MeshLambertMaterial({ map: st.tex.darkwood })]);
   back.position.set(0, 1.55, -.045); fr.add(back);
@@ -716,7 +724,7 @@ function buildFoe(id) {
   // two red fires flanking the foe
   for (const sx of [-2.1, 2.1]) {
     const fi = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.fire.clone(), color: '#ff6a4a', blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    fi.material.map.repeat.set(1 / 4, 1); fi.material.map.needsUpdate = true; fi.scale.set(.6, 1.1, 1); fi.position.set(sx, .5, 0); fr.add(fi);
+    fi.material.map.repeat.set(1 / 4, 1); fi.material.map.needsUpdate = true; fi.scale.set(.36, .66, 1); fi.position.set(sx * 1.55 / 2.1, 3.42, -.05); fr.add(fi);
     st.fires.push({ sp: fi, gl: null, L: null, ph: Math.random() * 10, f: 0, local: true });
   }
   const red = new THREE.PointLight('#ff4a2a', 18, 9, 1.4); red.position.set(0, 1.6, .8); fr.add(red); st.foe.light = red;
@@ -801,6 +809,7 @@ W.sync = function (G, o = {}) {
   st.G = G;
   if (o.focus && o.focus.length) { const L0 = st.layout; st.foeFace = L0.wrap ? L0.th(o.focus[0]) + ((o.focus.length - 1) / 2) * L0.D : 0; }
   if (o.foe && (o.foe !== st.foeId || !st.foe)) { st.foeId = o.foe; st.foeName = o.foeName; buildFoe(o.foe); }
+  if (!o.foe && st.foe) dropFoe(); // a Full run shows its foe only in the panel
   const B = readBoard(st.boardEl); st.B = B;
   const L = st.layout, E = window.E;
   const seen = new Set();
@@ -988,11 +997,13 @@ W.mode = function (m) {
     for (const v of st.ench.values()) st.ring.remove(v.m); st.ench.clear();
     for (const v of st.decals.values()) st.ring.remove(v.m); st.decals.clear();
     W.arrows([]);
-    if (st.foe) { st.foe.g.parent.remove(st.foe.g); st.foe = null; st.foeId = null; st.fires = st.fires.filter(f => !f.local); }
-    layoutFor(null); buildBoard(null, () => '#6a5a4a', -1);
-    menuHeart(true);
+    dropFoe();
+    // outdoors, between fights the board keeps its size and stays at its floor, empty
+    if (!OUT.on) layoutFor(null); buildBoard(null, () => '#6a5a4a', -1);
+    menuHeart(!OUT.on);
   } else menuHeart(false);
 };
+function dropFoe() { if (st.foe) { st.foe.g.parent.remove(st.foe.g); st.foe = null; st.foeId = null; st.foeMeshes = null; st.fires = st.fires.filter(f => !f.local); } }
 // In the menus the ring is empty and a dragon's heart hangs over it.
 function menuHeart(on) {
   if (on && !st.heart) {
@@ -1030,7 +1041,14 @@ function frameCamera() {
 }
 function placeCamera(dt) {
   const L = st.layout;
-  if (st.mode === 'menu') {
+  camera.far = OUT.on ? camera.far : 200;
+  if (st.mode === 'menu' && OUT.on) {
+    // between fights outdoors: a slow turn round the empty board at its floor, the tower rising out of the frame
+    const a = st.t * .04 + .5, R = L.Rout * 2.1 + 2;
+    camera.position.set(Math.sin(a) * R, L.Rout * .75 + 1, Math.cos(a) * R);
+    camera.lookAt(0, L.Rout * .45, 0);
+    camera.fov = 44;
+  } else if (st.mode === 'menu') {
     const a = st.t * .05, R = 21;
     camera.position.set(Math.sin(a) * R, 8.5 + Math.sin(st.t * .1) * 1.2, Math.cos(a) * R);
     camera.lookAt(0, 1, 0);
@@ -1041,7 +1059,7 @@ function placeCamera(dt) {
     const H = innerHeight, rw = Math.max(200, st.view.w * innerWidth), rh = Math.max(160, st.view.h * H), tv = Math.tan((36 * Math.PI / 180) / 2);
     const half = L.Ra * Math.sin(Math.min(3.5 * L.D, 1.05)) + L.aw * .7, deep = (L.Ra + L.ah / 2) - (L.Re - L.eh / 2) + 1.6;
     const pitch = 0.76, dh = half / (tv * rw / H), dv = (deep * Math.sin(pitch) * .62) / (tv * rh / H);
-    const d = clamp(Math.max(dh, dv) * .92, 7, 40) * st.zoom, tz = (L.Ra + L.Re) / 2 - .25;
+    const d = clamp(Math.max(dh, dv) * .92, 7, 40) * st.zoom * (1 + OUT.pull), tz = (L.Ra + L.Re) / 2 - .25;
     const sx = st.shake > 0 ? (Math.random() - .5) * st.shake * .3 : 0;
     camera.position.set(sx, Math.sin(pitch) * d, tz + Math.cos(pitch) * d);
     camera.lookAt(sx * .5, 0, tz);
@@ -1094,6 +1112,114 @@ function endIntro() {
   const fade = intro.fade; fade.classList.remove('dark'); setTimeout(() => fade.remove(), 1500);
 }
 
+// ---------- outdoors: the Full run's setting ----------
+// W.scene(sc) comes from the run state alone (see towerScene in ui.js), so every page at a table shows the same:
+//   sc = { floor, asc, rings: [{ floor, state: 'won' | 'now' | 'future', boss }], time: 0 (dawn) .. 1 (dusk) } or null (indoors)
+W.scene = function (sc) {
+  if (!W.ok) return;
+  if (!sc) { if (OUT.on) outdoors(false); OUT.sc = null; return; }
+  if (!OUT.T) { try { buildOutdoors(); } catch (e) { console.error(e); return; } }
+  OUT.sc = sc;
+  if (!OUT.on) outdoors(true);
+};
+W.outdoors = () => OUT.on;
+W.out = OUT; // for the testing harness
+const RINGCOL = { won: '#ffc84a', now: '#ff3b2b', future: '#dfe9ff' };
+function buildOutdoors() {
+  const T = OUT.T = buildTower(THREE, { look: 'colour' });
+  const g = OUT.grp = new THREE.Group(); g.add(...T.scene.children); g.visible = false; scene.add(g);
+  T.sun.shadow.mapSize.set(2048, 2048); T.sun.shadow.bias = -.0005; T.sun.shadow.normalBias = .02; T.sun.shadow.camera.layers.enableAll();
+  OUT.fog = new THREE.Fog('#dfe6ef', 20, 90);
+  // Depth only, drawn first in the sharp pass: cards beyond the tower stay hidden behind it (unless it's faded).
+  const prof = []; for (let y = T.floorY(1) - 120; y <= T.floorY(100) + 700; y += 8) prof.push(new THREE.Vector2(Math.max(.01, coreAt(T, y)), y));
+  OUT.occ = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  OUT.occ.layers.set(CRISP); OUT.occ.renderOrder = -10; OUT.occ.frustumCulled = false; g.add(OUT.occ);
+  OUT.ringG = new THREE.Group(); OUT.ringG.visible = false; scene.add(OUT.ringG);
+  // four skulls that circle the tower at the boss's floor
+  OUT.skulls = [];
+  const bone = new THREE.MeshLambertMaterial({ color: '#efe6cf', emissive: '#3a2a20' }), hole = new THREE.MeshBasicMaterial({ color: '#14090a' }), eye = new THREE.MeshBasicMaterial({ color: '#ff5a3a' });
+  for (let i = 0; i < 4; i++) {
+    const k = new THREE.Group(), head = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 8), bone); head.scale.set(1, .92, 1.08); k.add(head);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(.62, .26, .5), bone); jaw.position.set(0, -.46, .2); k.add(jaw);
+    for (const x of [-.19, .19]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), hole); e.position.set(x, -.02, .45); k.add(e); const p = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), eye); p.position.set(x, -.02, .55); k.add(p); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff4a2a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .45, fog: false })); glow.scale.set(2.2, 2.2, 1); k.add(glow);
+    OUT.ringG.add(k); OUT.skulls.push(k);
+  }
+  allLights();
+}
+// the solid body of the tower at a height (its core or ring of columns), for the depth stand-in and the hover test
+function coreAt(T, y) { const B = T.TOP - 4; if (y < B + 68) return 160; if (y < B + 1080) return 136; if (y < B + 1980) return 108; if (y < B + 2820) return 77; if (y < B + 2900) return 60; return 0; }
+function outdoors(on) {
+  OUT.on = on; OUT.grp.visible = on; OUT.ringG.visible = on;
+  st.roomGrp.visible = !on; for (const l of st.indoor) l.visible = !on;
+  scene.fog = on ? OUT.fog : st.roomFog; scene.background = on ? null : st.roomBg;
+  if (!on) { OUT.disp = OUT.goal = null; OUT.rise = null; OUT.sKey = ''; OUT.time = -1; OUT.T.setAir(null); OUT.T.fade(1); OUT.fadeK = 1; if (st.mode === 'menu') { layoutFor(null); buildBoard(null, () => '#6a5a4a', -1); } }
+  menuHeart(st.mode === 'menu' && !on);
+  allLights();
+}
+function ringsFor(sc, L) {
+  const key = sc.asc + ':' + L.Rin.toFixed(3);
+  if (OUT.ringKey === key) return; OUT.ringKey = key;
+  for (const r of OUT.rings || []) { OUT.ringG.remove(r.g); r.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+  const R = L.Rin - .035, tube = .028 * Math.sqrt(L.Rin / 1.4) + .012;
+  OUT.rings = sc.rings.map(() => {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 6, 120), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, fog: false }));
+    const glow = new THREE.Mesh(new THREE.TorusGeometry(R, tube * 3.2, 6, 120), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    core.rotation.x = glow.rotation.x = Math.PI / 2; g.add(core, glow); OUT.ringG.add(g);
+    return { g, core, glow, col: new THREE.Color(RINGCOL.future), op: .3 };
+  });
+}
+function stepOutdoors(dt) {
+  const T = OUT.T, sc = OUT.sc, L = st.layout; if (!OUT.on || !T || !sc || !L) return;
+  // the floor shown: a new one in the same Ascension is reached by rising smoothly; another Ascension is a cut
+  if (OUT.disp == null || sc.asc !== OUT.asc) { OUT.disp = OUT.goal = sc.floor; OUT.rise = null; OUT.asc = sc.asc; OUT.snap = true; }
+  else if (sc.floor !== OUT.goal) { OUT.rise = { a: OUT.disp, b: sc.floor, t: 0, d: clamp(2.6 + .4 * Math.abs(sc.floor - OUT.disp), 3, 6) }; OUT.goal = sc.floor; }
+  OUT.pull = 0;
+  if (OUT.rise) { const r = OUT.rise; r.t += dt; const k = clamp(r.t / r.d, 0, 1), e = k * k * (3 - 2 * k); OUT.disp = lerp(r.a, r.b, e); OUT.pull = Math.sin(Math.PI * k) * .14; if (k >= 1) OUT.rise = null; }
+  // the scale: the widest part of the tower over this Ascension's five floors just clears the ring's inner edge
+  const fl = sc.rings.map(r => r.floor), y0 = T.floorY(fl[0]), y4 = T.floorY(fl[fl.length - 1]);
+  const key = sc.asc + ':' + L.Rin.toFixed(3);
+  if (OUT.sKey !== key) { let s = L.Rin * .9 / T.radiusAt(y0 - 60, y4 + 60); for (let i = 0; i < 3; i++) s = L.Rin * .9 / T.radiusAt(y0 - .75 / s, y4 + .6 / s); OUT.s = s; OUT.sKey = key; }
+  const s = OUT.s, fy = T.floorY(OUT.disp);
+  OUT.grp.scale.setScalar(s); OUT.grp.position.set(0, -fy * s, 0);
+  // fog, sky and the far clip follow the scale
+  OUT.fog.near = 2600 * s; OUT.fog.far = 12500 * s; camera.far = 23000 * s;
+  const sh = T.sun.shadow.camera, ext = L.Rout + 1.2; if (sh.right !== ext || OUT.shS !== s) { OUT.shS = s; Object.assign(sh, { left: -ext, right: ext, top: ext, bottom: -ext, near: 200 * s, far: 6000 * s }); sh.updateProjectionMatrix(); }
+  // the hour: blended smoothly towards the run's
+  OUT.time = OUT.time < 0 || OUT.snap ? sc.time : OUT.time + (sc.time - OUT.time) * Math.min(1, dt * 1.1);
+  T.setTime(OUT.time); OUT.fog.color.copy(T.scene.fog ? T.scene.fog.color : OUT.fog.color);
+  T.focus(fy);
+  // keep the air round the board clear, up past the camera, and send flyers past further out
+  const cr = Math.hypot(camera.position.x, camera.position.z);
+  T.setAir({ y: fy, up: (camera.position.y + 3) / s, down: 6 / s, r: (Math.max(cr, L.Rout) + 8) / s, floor: OUT.disp, snap: !!OUT.snap }); OUT.snap = false;
+  T.tick(dt, st.t);
+  // the five rings of this Ascension: won gold, the current floor red, those to come pale
+  ringsFor(sc, L);
+  sc.rings.forEach((r, i) => {
+    const o = OUT.rings[i]; if (!o) return;
+    o.g.position.y = (T.floorY(r.floor) - fy) * s + .02;
+    const want = RINGCOL[r.state], op = r.state === 'future' ? .3 : 1; o.col.lerp(cA.set(want), Math.min(1, dt * 5)); o.op = lerp(o.op, op, Math.min(1, dt * 5));
+    const pulse = r.state === 'now' ? .75 + .25 * Math.sin(st.t * 4) : 1;
+    o.core.material.color.copy(o.col); o.core.material.opacity = o.op; o.glow.material.color.copy(o.col); o.glow.material.opacity = (r.state === 'future' ? .08 : .34) * pulse;
+  });
+  // the skulls round the boss's ring
+  const bi = sc.rings.findIndex(r => r.boss);
+  OUT.skulls.forEach((k, i) => { k.visible = bi >= 0; if (bi < 0) return; const a = st.t * .35 + i * Math.PI / 2, R = L.Rin - .02, sz = .2 * Math.sqrt(L.Rin / 1.4) + .05;
+    k.scale.setScalar(sz); k.position.set(Math.sin(a) * R, OUT.rings[bi].g.position.y + sz * .9 + Math.sin(st.t * 2 + i) * .03, Math.cos(a) * R); k.rotation.y = a + Math.PI / 2; });
+  // hovering the tower where the board lies behind it shows the board through it
+  let behind = false;
+  if (OUT.ptr && st.mode === 'battle') {
+    vA.set(OUT.ptr.x, OUT.ptr.y, .5).unproject(camera).sub(camera.position).normalize(); const o = camera.position;
+    const tb = o.y > 0 && vA.y < 0 ? -o.y / vA.y : 0;
+    if (tb > 0) { const bx = o.x + vA.x * tb, bz = o.z + vA.z * tb, br = Math.hypot(bx, bz);
+      if (br > L.Rin * .9 && br < L.Rout) for (let i = 1; i < 48; i++) { const t = tb * i / 48, x = o.x + vA.x * t, y = o.y + vA.y * t, z = o.z + vA.z * t; if (Math.hypot(x, z) < coreAt(T, fy + y / s) * s) { behind = true; break; } } }
+  }
+  OUT.fadeK = lerp(OUT.fadeK, behind ? .2 : 1, Math.min(1, dt * 9)); if (Math.abs(OUT.fadeK - (behind ? .2 : 1)) < .01) OUT.fadeK = behind ? .2 : 1;
+  T.fade(OUT.fadeK); OUT.occ.visible = OUT.fadeK > .95;
+}
+const cA = new THREE.Color();
+
 // ---------- the frame loop ----------
 let last = performance.now();
 function allLights() { scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); }
@@ -1116,6 +1242,7 @@ function frame(now) {
   st.ring.rotation.y = st.mode === 'menu' ? st.t * .03 : st.rot;
   const zb = st.zoom; st.zoom = lerp(st.zoom, st.zoomT, 1 - Math.exp(-dt * 10)); if (Math.abs(st.zoom - st.zoomT) < 1e-4) st.zoom = st.zoomT;
   const zoomed = Math.abs(zb - st.zoom) > 1e-5;
+  stepOutdoors(dt);
   placeCamera(dt);
   st.shake = Math.max(0, st.shake - dt); st.hurt = Math.max(0, st.hurt - dt * 1.6); post.uniforms.hurt.value = st.hurt * .6; post.uniforms.time.value = st.t;
   // fires flicker

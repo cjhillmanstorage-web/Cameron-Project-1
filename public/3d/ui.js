@@ -72,7 +72,7 @@
   // ---------- app state ----------
   const FACS = ['D', 'A', 'I', 'L', 'W'];
   const defaultsP = i => { const f = FACS[i % FACS.length]; return { faction: f, ruler: RULERS.find(r => r.fac === f).id }; };
-  let S = { screen: 'setup', setup: { n: 2, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers' }, run: null, G: null, evt: null, packs: null };
+  let S = { screen: 'setup', setup: { n: 2, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers', asc: 1 }, run: null, G: null, evt: null, packs: null };
   const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
@@ -240,6 +240,39 @@
     { id: 'shrine', name: 'Old shrine', mode: 'vote', text: 'The party votes on one blessing. A tie is broken at random.',
       opts: [{ id: 'mend', label: 'Blessing of mending', text: 'You gain 4 life for each player.' }, { id: 'fortune', label: 'Blessing of fortune', text: 'Each player gets a random rare card from their faction. It joins their collection.' }] },
   ];
+  // ---------- the campaign: Ascensions unlocked on this browser ----------
+  // Each player keeps the highest Ascension they have unlocked in their own browser (Ascension 1 is always open).
+  const ASC_KEY = 'dragon-tower-ascension';
+  const myAsc = () => { let v = 1; try { v = parseInt(localStorage.getItem(ASC_KEY), 10) || 1; } catch (e) { /* storage unavailable */ } return Math.max(1, Math.min(CAMPAIGN.ASC, v)); };
+  function unlockAsc(n) { n = Math.min(CAMPAIGN.ASC, n); if (n <= myAsc()) return false; try { localStorage.setItem(ASC_KEY, String(n)); } catch (e) { /* storage unavailable */ } return true; }
+  // The records of the players seated at this table: online, each seated person's (sent to the host when they sit down); offline, yours.
+  // AI teammates have no record of their own.
+  function tableAscs() {
+    if (!online()) return [myAsc()];
+    return seatList().slice(0, nSeats()).filter(Boolean).map(x => (x.host && isHost() ? myAsc() : Math.max(1, Math.min(CAMPAIGN.ASC, x.asc | 0 || 1))));
+  }
+  // An Ascension the table may pick: built, and unlocked by at least one seated player.
+  const ascOpen = n => CAMPAIGN.ready(n) && tableAscs().some(a => a >= n);
+  // Who to credit when a boss falls: every seated person's page unlocks the next Ascension for itself.
+  const seatKey = x => (x && x.host ? 'host' : x && x.peer ? x.peer : null);
+  function seatedKeys() { if (!online()) return ['local']; return ON.seats.slice(0, nSeats()).map(seatKey).filter(Boolean); }
+  function myKey() { if (!online()) return 'local'; return isHost() ? 'host' : ON.peer; }
+  // A follower's page tells the host its record whenever it's seated and the host has a different one.
+  let ascSent = 0;
+  function sendAsc() {
+    if (!isClient() || S.screen !== 'setup') return;
+    const me = seatList().find(x => x && x.peer === ON.peer); if (!me || me.asc === myAsc() || Date.now() - ascSent < 2500) return;
+    // Until the link is ready, or until the host's copy shows it, try again shortly.
+    ascSent = Date.now(); if (ON.link && ON.link.ready) ON.link.req({ k: 'asc', v: myAsc() });
+    clearTimeout(sendAsc.t); sendAsc.t = setTimeout(sendAsc, 2600);
+  }
+  // ---------- cutscenes (not built yet) ----------
+  // The one hook for the cutscenes to come. kind 'story': longer scenes and anything with dialogue, played until they've been
+  // watched all the way through once (online: while anyone at the table hasn't seen it; the lobby's "Always play all cutscenes"
+  // plays them again). kind 'flavour': short scenes that play on every run (the bridge, the stairs, a campfire).
+  // It does nothing yet. Called at the start of a run, before each floor, after each event and between floors.
+  function playCutscene(id, kind) { return { id, kind, played: false }; }
+
   function newRun() {
     // Two to four seats: any seat nobody plays is an AI teammate.
     S.setup.n = Math.max(2, Math.min(4, S.setup.n || 2));
@@ -253,15 +286,21 @@
       return { name: 'P' + (i + 1), faction: p.faction, ruler: p.ruler, deck, coll, gained: [] };
     });
     let plan;
-    if (st.mode === 'run') { const b = shuffled(['scrappers', 'hexers', 'swarm']); plan = [{ k: 'battle', enc: b[0] }, { k: 'battle', enc: b[1] }, { k: 'event', ev: EVENTS[rint(EVENTS.length)].id }, { k: 'battle', enc: b[2] }, { k: 'elite', enc: 'warband' }, { k: 'boss', enc: 'colossus' }]; }
-    else { const enc = ENCOUNTERS.find(e => e.id === st.enc); plan = [{ k: enc.kind, enc: enc.id }]; }
-    S.run = { id: rid8(), n, players, life: 30 * n, max: 30 * n, stop: 0, plan, won: 0, mode: st.mode, over: false, result: null };
+    // A Full run climbs one Ascension: 5 floors, with an event after the 2nd and the 4th.
+    let asc = null;
+    if (st.mode === 'run') {
+      asc = ascOpen(st.asc) ? st.asc : 1;
+      plan = CAMPAIGN.plan(asc, Math.random, () => EVENTS[rint(EVENTS.length)].id);
+    } else { const enc = ENCOUNTERS.find(e => e.id === st.enc); plan = [{ k: enc.kind, enc: enc.id }]; }
+    S.run = { id: rid8(), n, players, life: 30 * n, max: 30 * n, stop: 0, plan, won: 0, mode: st.mode, over: false, result: null, ascension: asc };
     S.packs = null;
+    if (asc) playCutscene(`ascension-${asc}`, 'story');
     startStop();
   }
   function startStop() {
     const R = S.run, st = R.plan[R.stop];
     UI.sel = null; UI.undo = []; UI.cd = null; UI.mull = {};
+    if (R.mode === 'run' && st.k !== 'event') playCutscene(`floor-${st.floor}`, 'story');
     if (st.k === 'event') { S.screen = 'event'; S.G = null; S.evt = { id: st.ev, choice: {}, offer: {}, picked: {}, stage: 'choose', result: '' }; aiEvent(); render(); save(); return; }
     S.G = E.newBattle({ players: R.players.map(p => ({ name: p.name, faction: p.faction, ruler: p.ruler, deck: p.deck })), enc: st.enc, life: R.life, lifeMax: R.max, seed: rint(2 ** 31), ring: true });
     UI.pi = firstMine(S.G); UI.focusLanes = true; UI.ai = {};
@@ -272,7 +311,10 @@
     R.life = Math.max(0, G.life);
     if (G.phase === 'won') { R.won++; R.stop++; if (R.stop >= R.plan.length) { R.over = true; R.result = 'won'; } }
     else { R.over = true; R.result = 'lost'; }
+    // The boss has fallen: the next Ascension opens for everyone seated at the table now.
+    if (R.over && R.result === 'won' && R.mode === 'run' && R.ascension) R.unlock = { asc: R.ascension + 1, who: seatedKeys() };
     if (R.over) { if (R.mode === 'run') openPacks(); else { S.screen = 'setup'; S.run = null; S.G = null; render(); save(); } return; }
+    if (R.mode === 'run' && R.plan[R.stop].k !== 'event') playCutscene(`climb-to-${R.plan[R.stop].floor}`, 'flavour');
     startStop();
   }
   // Packs (rulebook 13.3): 2 cards per battle won, 1 from your faction and 1 from a random faction (any of the other four).
@@ -382,9 +424,19 @@
       if (V.stage === 'choose' && !V.choice[i]) { V.choice[i] = ev.mode === 'vote' ? (R.life < R.max ? 'mend' : 'fortune') : R.life < R.max ? 'rest' : 'scrounge'; ch = true; }
       if (V.stage === 'deck') { V.ready = V.ready || {}; if (!V.ready[i]) { V.ready[i] = true; ch = true; } }
     });
-    if (ch && V.stage === 'deck' && online() && R.players.every((p, i) => V.ready[i] && !deckProblems(p).length)) { R.stop++; startStop(); }
+    if (ch && V.stage === 'deck' && online() && R.players.every((p, i) => V.ready[i] && !deckProblems(p).length)) afterEvent();
     return ch;
   }
+  // The event is over: on to the next floor.
+  function afterEvent() {
+    const R = S.run, done = R.plan[R.stop];
+    playCutscene(`after-event-${done.floor}`, 'story');
+    R.stop++;
+    if (R.plan[R.stop]) playCutscene(`climb-to-${R.plan[R.stop].floor}`, 'flavour');
+    startStop();
+  }
+  // Keep the table's chosen Ascension one it may pick (after someone sits down, stands up or sends their record).
+  function fixAsc() { const st = S.setup; if (ascOpen(st.asc)) return; for (let n = CAMPAIGN.ASC; n >= 1; n--) if (ascOpen(n)) { st.asc = n; return; } st.asc = 1; }
   function startCountdown() {
     if (UI.cd || isClient()) return;
     UI.cd = Date.now() + 3000;
@@ -536,7 +588,8 @@
   }
   // The settings for a game: seats, factions, rulers, decks, mode. Online, the host sets the table and each player their own seat.
   function setupPanel() {
-    fixMine();
+    fixMine(); sendAsc(); if (!isClient()) fixAsc();
+    if (isHost()) for (const x of ON.seats) if (x && x.host) x.asc = myAsc();
     const st = S.setup, dis = isClient() ? 'disabled' : '';
     const encOpts = ENCOUNTERS.map(e => `<option value="${e.id}" ${st.enc === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
     const pl = st.players.slice(0, st.n).map((p, i) => {
@@ -555,21 +608,66 @@
     }).join('');
     const count = isClient() || online() ? '' : `<div class="opt1"><span class="lbl">Players</span><div class="seg" role="group" aria-label="Number of players">${[2, 3, 4].map(n => `<button type="button" class="${st.n === n ? 'on' : ''}" data-a="sn" data-v="${n}" ${dis}>${n}</button>`).join('')}</div></div>`;
     const mode = `<div class="opt1"><span class="lbl">Mode</span><div class="seg" role="group" aria-label="Mode"><button type="button" class="${st.mode === 'run' ? 'on' : ''}" data-a="smode" data-v="run" ${dis}>Full run</button><button type="button" class="${st.mode === 'battle' ? 'on' : ''}" data-a="smode" data-v="battle" ${dis}>Single battle</button></div>
-      ${st.mode === 'run' ? '<span class="muted" title="Battle, Battle, Event, Battle, Elite, Boss. Life carries over, and you open a pack at the end.">6 floors, then a pack</span>' : `<select id="enc" data-a="senc" aria-label="Encounter" ${dis}>${encOpts}</select>`}</div>`;
+      ${st.mode === 'run' ? '<span class="muted" title="Floors 1 and 2: battles, then an event. Floor 3: a battle. Floor 4: an elite, then an event. Floor 5: the boss. Life carries over, and you open a pack at the end.">5 floors, then a pack</span>' : `<select id="enc" data-a="senc" aria-label="Encounter" ${dis}>${encOpts}</select>`}</div>`;
     const go = isClient() ? `<p class="muted">Waiting for ${esc(nm(S.M && S.M.host) || 'the host')} to start.</p>` : btn('start', 'Start', '', 'primary big');
-    return `<section class="cfg setupp"><div class="opts">${count}${mode}<span class="grow"></span>${go}</div><div class="psets">${pl}</div></section>`;
+    return `<section class="cfg setupp"><div class="opts">${count}${mode}<span class="grow"></span>${go}</div>${st.mode === 'run' ? ascPicker() : ''}<div class="psets">${pl}</div></section>`;
+  }
+  // The Ascension picker: 20 Ascensions of 5 floors. Open ones are built and unlocked by someone at the table;
+  // the indicator shows the highest one everyone has unlocked.
+  function ascPicker() {
+    const st = S.setup, recs = tableAscs(), most = Math.max(...recs), all = Math.min(...recs), cur = st.asc || 1, fl = CAMPAIGN.floorsOf(cur);
+    const cells = Array.from({ length: CAMPAIGN.ASC }, (_, i) => {
+      const n = i + 1, built = CAMPAIGN.ready(n), unl = most >= n, ok = built && unl, f = CAMPAIGN.floorsOf(n);
+      const why = !built ? 'not built yet' : !unl ? 'locked' : n > all ? 'unlocked by someone at the table' : 'unlocked';
+      return `<button type="button" class="ascb ${n === cur ? 'on' : ''} ${!built ? 'unbuilt' : !unl ? 'locked' : ''} ${ok && n > all ? 'some' : ''}" data-a="sasc" data-v="${n}" ${ok && !isClient() ? '' : 'disabled'}
+        aria-pressed="${n === cur}" title="Ascension ${n}: floors ${f[0]} to ${f[4]} (${why})"><b>${n}</b><small>${!built ? 'not built yet' : !unl ? '🔒 locked' : `floors ${f[0]}–${f[4]}`}</small></button>`;
+    }).join('');
+    const who = online() ? (recs.length > 1 ? `Everyone has unlocked up to <b>Ascension ${all}</b>` : `${isClient() ? 'The seated player has' : 'You have'} unlocked up to <b>Ascension ${all}</b>`) : `You have unlocked up to <b>Ascension ${all}</b>`;
+    const boss = CAMPAIGN.bossOf(cur);
+    return `<div class="ascpick" role="group" aria-label="Ascension"><div class="ascrow"><span class="lbl">Ascension</span><span class="ascind" title="The highest Ascension unlocked by the player who has unlocked the fewest">${who}${online() && most > all ? ` · up to ${most} by someone` : ''}</span></div>
+      <div class="ascgrid">${cells}</div>
+      <p class="muted ascnow">Ascension ${cur}: floors ${fl[0]} to ${fl[4]} of the Dragon Tower. Three battles, an elite and ${boss ? esc(boss.name) : 'the boss'}, with an event after floors ${fl[1]} and ${fl[3]}. Beat the boss to unlock Ascension ${Math.min(CAMPAIGN.ASC, cur + 1)} for everyone at the table.</p></div>`;
   }
 
   // ---------- battle screen ----------
   const PHASES = [['recoup', 'Recoup'], ['main', 'Main'], ['enemy', 'Enemy'], ['end', 'End']];
+  // The floor the board stands at: the current fight's, or during an event the floor just finished. Testing tools can move the view.
+  function curFloor() {
+    const R = S.run; if (!R || R.mode !== 'run' || !R.ascension) return 0;
+    if (R.testFloor) return R.testFloor;
+    const st = R.plan[Math.min(R.stop, R.plan.length - 1)]; return st ? st.floor : 0;
+  }
+  // Everything the outdoor setting shows, worked out from the run state alone, so every page at an online table sees the same:
+  // the floor, the five rings of this Ascension (won gold, current red, future pale) and the time of day. Dawn at the first floor,
+  // dusk at the boss, one step per floor and per event (7 stops: 0..6).
+  function towerScene() {
+    const R = S.run;
+    if (!R || R.mode !== 'run' || !R.ascension || !['battle', 'event', 'pack'].includes(S.screen)) return null;
+    const floor = curFloor(), asc = CAMPAIGN.ascOf(floor), fl = CAMPAIGN.floorsOf(asc), at = fl.indexOf(floor);
+    let won, step;
+    if (R.testFloor) { won = at; step = [0, 1, 3, 4, 6][at]; }
+    else {
+      const last = R.stop >= R.plan.length, st = R.plan[Math.min(R.stop, R.plan.length - 1)];
+      const beaten = last || st.k === 'event' || (S.screen === 'battle' && S.G && S.G.phase === 'won') || (S.screen === 'pack' && R.result === 'won');
+      won = at + (beaten ? 1 : 0); step = Math.min(6, R.stop);
+    }
+    return { floor, asc, rings: fl.map((f, i) => ({ floor: f, state: i < won ? 'won' : i === at ? 'now' : 'future', boss: i === 4 })), time: step / 6, top: CAMPAIGN.FLOORS };
+  }
+  // A stop on the run's track: 'Floor 7', 'Floor 9 · Elite', 'Floor 10 · Boss' or 'Event'.
+  function stopName(s) {
+    const k = { battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || '';
+    if (s.k === 'event' || !s.floor) return k;
+    return s.k === 'battle' ? `Floor ${s.floor}` : `Floor ${s.floor} · ${k}`;
+  }
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token && !LOCAL ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
     const pix = W3 ? `<label class="sel small">Picture <select id="pixf" title="How the table is drawn">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
     const books = btn('rules', 'Rulebook') + btn('help', 'Help');
     if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `<button type="button" class="brandb" data-a="${UI.decks ? 'dbback' : 'back'}" title="Main menu">${brand}</button><span class="grow"></span>${acct}${books}`;
-    const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''}">${{ battle: 'Battle', event: 'Event', elite: 'Elite', boss: 'Boss' }[s.k] || ''}</li>`).join('');
-    return `${brand}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
+    const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''} k-${s.k}">${esc(stopName(s))}</li>`).join('');
+    const ascl = R.mode === 'run' && R.ascension ? `<span class="asctag" title="Floors ${CAMPAIGN.floorsOf(R.ascension)[0]} to ${CAMPAIGN.floorsOf(R.ascension)[4]} of the Dragon Tower">Ascension ${R.ascension}${R.testFloor ? ` · viewing floor ${R.testFloor}` : ''}</span>` : '';
+    return `${brand}${ascl}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
       ${pix}${S.screen === 'battle' && !isClient() && !LOCAL ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
   }
@@ -600,7 +698,8 @@
     return { recoup: 'Recoup Phase', main: 'Main Phase', end: 'End Phase', won: 'Victory', lost: 'Defeat' }[G.phase] || G.phase;
   }
   // The top of the table: the foe's crest with enemy life as a ring, the round medallion, and any special rule.
-  const FOEART = { scrappers: 'e_ringleader', hexers: 'e_warlock', swarm: 'e_brood', warband: 'e_warlord', colossus: 'e_golem' };
+  // The face on the foe's crest: the encounter's own picture (enc.art), or the grunt.
+  const foeArt = id => { const e = ENCOUNTERS.find(x => x.id === id); return (e && e.art) || 'e_grunt'; };
   const PHASEHINT = { recoup: 'Draw a card and refill your mana.', main: 'Play cards, move and attack. Pass when you\'re done.', enemy: 'Fast intents, then enemy units act, then slow intents.', end: 'End-of-round effects resolve.' };
   function hudHTML(G, pv) {
     const enc = ENCOUNTERS.find(e => e.id === G.enc) || {}, foes = Object.values(G.foes), multi = G.players.length > 1;
@@ -609,7 +708,7 @@
     const chips = foes.map(f => `<span class="thr" data-h="f:${f.k}" tabindex="0">${foes.length > 1 && f.facing != null ? `<i style="--pc:${pc(f.facing)}">vs ${esc(G.players[f.facing].name)}</i>` : ''}Threat ${thr(f)}<small>Deck ${f.deck.length}</small></span>`).join('');
     const after = pv && pv.elife ? `<span class="pvl good" title="If everyone passes now">→ ${Math.max(0, pv.elifeAfter)} if all pass</span>` : '';
     const peek = UI.peek ? `<span class="peek">Next: ${foes.map(f => f.deck.slice(0, 4).map(u => esc(E.cname(G, u))).join(', ') || 'empty').join(' | ')}</span>` : '';
-    const crest = `<div class="foecrest"><div class="crest lifebox enemy" style="--p:${pct}"><span class="face">${art(FOEART[G.enc] || 'e_grunt', 'fa')}</span><b>${Math.max(0, G.elife)}</b></div>
+    const crest = `<div class="foecrest"><div class="crest lifebox enemy" style="--p:${pct}"><span class="face">${art(foeArt(G.enc), 'fa')}</span><b>${Math.max(0, G.elife)}</b></div>
       <div class="fbox"><h2>${esc(enc.foe || foes[0].name)}</h2><span class="emax">Enemy life ${Math.max(0, G.elife)} / ${G.emax}</span>${after}<div class="chips">${chips}</div>${peek}</div></div>`;
     const ph = G.phase === 'endmain' ? 'main' : G.phase;
     const steps = PHASES.map(([k, n]) => `<li class="${ph === k ? 'now' : ''}">${n}</li>`).join('');
@@ -647,6 +746,7 @@
       ${btn('t-mana', '+1 mana')}${btn('t-max', '+1 max mana')}${btn('t-draw', 'Draw a card')}
       ${btn('t-heal', 'Heal players')}${btn('t-edmg', 'Enemy life −5')}${btn('t-win', 'Win battle')}${btn('t-lose', 'Lose battle')}
       ${btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : '')}
+      ${S.run && S.run.mode === 'run' ? `<label class="sel small tfloor">Floor <input id="tfloor" type="number" min="1" max="${CAMPAIGN.FLOORS}" value="${UI.tfloor || S.run.testFloor || curFloor() || 1}"></label>${btn('t-floor', 'Jump to floor', 'title="Built Ascensions: start that floor\'s fight. Others: just move the view there."')}` : ''}
       <span class="muted">Tools act for the selected player.</span></section>`;
   }
   // Enemy intents for this round, as a row of tokens over the board.
@@ -1020,7 +1120,7 @@
     return `<div class="ov"><div class="dlg" role="dialog" aria-label="Battle over">
       <h2 class="${won ? 'good' : 'bad'}">${won ? 'Victory' : 'Defeat'}</h2>
       <p>${won ? `Enemy life reached 0 in round ${G.round}.` : `The players' life reached 0 in round ${G.round}.`} The players' life is ${Math.max(0, G.life)} of ${G.lifeMax}${won ? ' and carries over to the next battle.' : '.'}</p>
-      ${R.mode === 'run' ? `<p class="muted">Battles won this run: ${R.won + (won ? 1 : 0)}. Your end-of-run pack holds 2 cards for each.</p>` : ''}
+      ${R.mode === 'run' ? `<p class="muted">${won && !last && R.plan[R.stop + 1] ? `Next: ${esc(stopName(R.plan[R.stop + 1]))}. ` : ''}Battles won this run: ${R.won + (won ? 1 : 0)}. Your end-of-run pack holds 2 cards for each.</p>` : ''}
       <div class="row">${online() && !isHost() && !mySeatAny() ? '<span class="muted">Waiting for a player to continue.</span>' : btn('next', next, '', 'primary big')}</div></div></div>`;
   }
   function battleView() {
@@ -1239,7 +1339,8 @@
         ${cards.length ? `<div class="pkgrid">${col('rand', 'Random faction')}${col('own', `${esc(FACTIONS[p.faction].name)}`)}</div>
         <div class="row">${left ? btn('reveal', `Reveal next (${left} left)`, `data-i="${i}"`, 'primary') + btn('revealall', 'Reveal all', `data-i="${i}"`) : '<span class="muted">All cards revealed.</span>'}</div>` : '<p class="muted">No battles won, so the pack is empty.</p>'}</div>`;
     }).join('');
-    return `<main class="eventpage packpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? 'The tower is climbed' : 'The climb ends here'}</h1>
+    return `<main class="eventpage packpage"><section class="hero ${R.result === 'won' ? 'ev' : 'lost'}"><h1>${R.result === 'won' ? (R.ascension ? `Ascension ${R.ascension} is climbed` : 'The tower is climbed') : 'The climb ends here'}</h1>
+      ${R.unlock && R.unlock.asc <= CAMPAIGN.ASC ? `<p class="good">Ascension ${R.unlock.asc} is unlocked for everyone who was seated when the boss fell.</p>` : ''}
       <p>${R.won} battle${R.won === 1 ? '' : 's'} won, so each player opens a pack of ${2 * R.won} cards: on the left, cards from a random other faction; on the right, cards from their own. Each card has a 1 in 35 chance of being a ruler and a 1 in 20 chance of being rare, and one of the boss's two cards, chosen at random, is always rare or better.</p>
       <p class="muted">Duplicate protection: a pack never gives a card you already own 2 of (uncommon) or 1 of (rare), or a ruler you own. Every card here is added to ${LOCAL ? 'your collection in this browser' : ACC.token ? `your account's collection (${esc(ACC.name)})` : 'your collection on this browser. <button type="button" class="linkb" data-a="acc">Sign in or create an account</button> to keep it on any device'}.</p></section>
       <section class="cfg"><div class="psets">${ps}</div><div class="row">${isClient() ? btn('n-leave', 'Leave table', '', 'primary big') + '<span class="muted">Or stay: the host can start another game at this table.</span>' : btn('quit', isHost() ? 'Back to the table' : 'Back to the menu', '', 'primary big')}</div></section></main>`;
@@ -1252,6 +1353,8 @@
     el.innerHTML = `<div class="climbsc" aria-hidden="true"><div class="cwall"></div><div class="cstairs">${Array.from({ length: 11 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
       <div class="cwin"></div><div class="climber"><i class="ch"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i><i class="ct2"></i></div></div>
       <p class="ctext"><b>Up the Dragon Tower</b><span>Next: ${esc(what)} · stop ${R.stop + 1} of ${R.plan.length}</span></p>`;
+    if (R.ascension && st.floor) { el.className = 'climb lite'; el.innerHTML = `<p class="ctext"><b>${st.k === 'event' ? 'A pause on the stairs' : `Floor ${st.floor}`}</b><span>Ascension ${R.ascension} · ${esc(what)}</span></p>`; }
+    else if (R.ascension) { el.className = 'climb lite'; el.innerHTML = `<p class="ctext"><b>A pause on the stairs</b><span>Ascension ${R.ascension} · Event</span></p>`; }
     document.body.appendChild(el);
     const done = () => el.remove();
     el.addEventListener('click', done);
@@ -1483,6 +1586,9 @@
     const keep = {}; for (const s of ['.boardwrap', '.hand', '.side', '.log ol']) { const el = $(s); if (el) keep[s] = [el.scrollLeft, el.scrollTop]; }
     const focusA = document.activeElement && document.activeElement.dataset ? [document.activeElement.dataset.a, document.activeElement.dataset.uid, document.activeElement.dataset.i, document.activeElement.dataset.v] : null;
     const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    // A boss fell: every page whose player was seated then records the next Ascension as unlocked, once.
+    { const R0 = S.run, u = R0 && R0.unlock; if (u && UI.unlockSeen !== R0.id) { UI.unlockSeen = R0.id;
+      if (Array.isArray(u.who) && u.who.includes(myKey()) && u.asc <= CAMPAIGN.ASC && unlockAsc(u.asc)) setTimeout(() => toast(`<b>Ascension ${u.asc} unlocked.</b> ${CAMPAIGN.ready(u.asc) ? 'Pick it in the lobby next time.' : 'It is not built yet.'}`), 400); } }
     const top = $('#topin'); if (top) top.innerHTML = topBar();
     if (S.screen === 'decks') S.screen = 'setup'; // older saves kept the deckbuilder as a screen
     if (S.screen !== 'setup' && S.screen !== 'wait') UI.decks = false; // the game started: leave the deckbuilder
@@ -1532,10 +1638,12 @@
   function w3sync() {
     if (!W3) return;
     w3view();
+    // A Full run is fought outdoors, round the Dragon Tower; a single battle stays in the tower room with the foe's banner.
+    const sc = towerScene(); if (W3.scene) W3.scene(sc);
     const G = S.screen === 'battle' ? S.G : null;
     if (!G) { W3.sync(null); return; }
     const enc = ENCOUNTERS.find(e => e.id === G.enc) || {};
-    W3.sync(G, { board: $('.board'), pc, pi: UI.pi, foe: FOEART[G.enc] || 'e_grunt', foeName: enc.foe || '', gid: (S.run ? S.run.stop : '') + ':' + G.enc + ':' + G.seats.join(''), focus: E.lanesOf(G, UI.pi) });
+    W3.sync(G, { board: $('.board'), pc, pi: UI.pi, foe: sc ? null : foeArt(G.enc), foeName: enc.foe || '', gid: (S.run ? S.run.stop : '') + ':' + G.enc + ':' + G.seats.join(''), focus: E.lanesOf(G, UI.pi) });
   }
   // Keep the board steady (see the note below).
   function holdBoard() {
@@ -1702,6 +1810,7 @@
       case 'sruler': doCmd({ k: 'sruler', i: +t.dataset.i, v: t.dataset.v, coll: isClient() ? sentColl() : undefined }); break;
       case 'godecks': UI.deckFrom = UI.menu; openDecks(); break;
       case 'smode': doCmd({ k: 'smode', v: t.dataset.v }); break;
+      case 'sasc': doCmd({ k: 'sasc', v: +t.dataset.v }); break;
       case 'start': if (isClient()) return; newRun(); return;
       case 'resume': { if (isClient()) return; const s = loadSaved(); if (s) { S = s; UI.undo = []; UI.sel = null; UI.cd = null; if (isHost()) fixSeats(); if (S.G) { UI.pi = firstMine(S.G); changed(); } render(); schedule(300); } return; }
       case 'n-host': hostTable(); return;
@@ -1712,7 +1821,7 @@
       case 'n-see': UI.menu = 'online'; render(); return;
       case 'n-leave': leaveTable(); return;
       case 'n-close': closeTable(); return;
-      case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
+      case 'n-seat': doCmd({ k: 'seat', i: +t.dataset.i, asc: myAsc() }); if (S.G && +t.dataset.i >= 0) UI.pi = +t.dataset.i; break;
       case 'help': UI.help = 'help'; break;
       case 'rules': UI.help = 'rules'; break;
       case 'continue': UI.menu = 'main'; break;
@@ -1769,6 +1878,7 @@
       case 't-win': act(() => { G.elife = 0; E.check(G); }); return;
       case 't-lose': act(() => { G.life = 0; E.check(G); }); return;
       case 't-peek': UI.peek = !UI.peek; break;
+      case 't-floor': { const el = $('#tfloor'); doCmd({ k: 't-floor', v: el ? +el.value : 1 }); UI.tfloor = ''; return; }
       case 'echoose': doCmd({ k: 'echoose', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'epick': doCmd({ k: 'epick', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'eapply': doCmd({ k: 'eapply' }); break;
@@ -2020,7 +2130,7 @@
   document.addEventListener('click', onClick);
   { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
   document.addEventListener('change', onChange);
-  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; });
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; if (e.target.id === 'tfloor') UI.tfloor = e.target.value; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.accform')) { e.preventDefault(); accSubmit(e.target.closest('.accform').dataset.v); } });
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
@@ -2110,7 +2220,7 @@
         p.deck = cards; p.deckId = String(c.id).slice(0, 16); p.deckName = nm(c.name) || 'Custom deck';
         const r = RULERS.find(x => x.id === c.ruler); if (r && r.fac === p.faction) p.ruler = r.id;
         break; }
-      case 'seat': takeSeat(from, c.i); break;
+      case 'seat': takeSeat(from, c.i); { const x = ON.seats[c.i]; if (x && from && x.peer === from.peer && c.asc) { x.asc = Math.max(1, Math.min(CAMPAIGN.ASC, c.asc | 0)); } } if (S.screen === 'setup') fixAsc(); break;
       case 'play': case 'burn': case 'abil': case 'mob': {
         if (!G || S.screen !== 'battle' || G.phase !== 'main' || !may(c.pi, from) || !G.players[c.pi] || !ownK(G.c, c.uid)) return;
         const pi = c.pi, u = c.uid, ch = c.ch || {};
@@ -2150,9 +2260,19 @@
         break; }
       case 'eready': { if (S.screen !== 'event' || !V || V.stage !== 'deck' || !may(c.i, from)) return; V.ready = V.ready || {};
         if (c.v && !deckProblems(R.players[c.i]).length) V.ready[c.i] = true; else delete V.ready[c.i];
-        if (R.players.every((p, i) => V.ready[i] && !deckProblems(p).length)) { R.stop++; startStop(); return; }
+        if (R.players.every((p, i) => V.ready[i] && !deckProblems(p).length)) { afterEvent(); return; }
         break; }
-      case 'edone': if (!local || online() || S.screen !== 'event' || !V || V.stage !== 'deck' || !R.players.every(q => !deckProblems(q).length)) return; R.stop++; startStop(); return;
+      case 'edone': if (!local || online() || S.screen !== 'event' || !V || V.stage !== 'deck' || !R.players.every(q => !deckProblems(q).length)) return; afterEvent(); return;
+      case 'asc': { if (!isHost() || from == null || S.screen !== 'setup') return; const k = ON.seats.findIndex(x => x && x.peer === from.peer); if (k < 0) return;
+        const v = Math.max(1, Math.min(CAMPAIGN.ASC, c.v | 0)); if (ON.seats[k].asc === v) return; ON.seats[k].asc = v; fixAsc(); break; }
+      case 'sasc': if (!local || S.screen !== 'setup' || !ascOpen(c.v | 0)) return; st.asc = c.v | 0; break;
+      // Testing tools: jump to any floor. In a built Ascension the run moves to that floor's fight (a fresh plan if the Ascension
+      // changes); anywhere else only the view moves there, so the setting can be checked before its foes exist.
+      case 't-floor': { if (!local || !R || R.mode !== 'run') return; const f = c.v | 0; if (f < 1 || f > CAMPAIGN.FLOORS) return;
+        const a = CAMPAIGN.ascOf(f);
+        if (!CAMPAIGN.ready(a)) { R.testFloor = f; break; }
+        if (a !== R.ascension) { R.ascension = a; R.plan = CAMPAIGN.plan(a, Math.random, () => EVENTS[rint(EVENTS.length)].id); }
+        R.testFloor = null; R.stop = R.plan.findIndex(x => x.floor === f && x.k !== 'event'); startStop(); return; }
       default: return;
     }
   }
@@ -2265,7 +2385,7 @@
   function whereNow() {
     const R = S.run, G = S.G;
     if (S.screen === 'setup' || !R) return 'Setting up';
-    const k = R.plan[R.stop] ? R.plan[R.stop].k : 'battle', stop = R.mode === 'run' ? `${cap(k)}, stop ${R.stop + 1} of ${R.plan.length}` : '';
+    const s0 = R.plan[R.stop] || { k: 'battle' }, stop = R.mode === 'run' ? `Ascension ${R.ascension || 1}, ${stopName(s0)}` : '';
     const add = x => (stop ? `${stop}, ${x}` : cap(x));
     if (S.screen === 'battle' && G) return add(G.phase === 'mull' ? 'mulligans' : G.phase === 'won' || G.phase === 'lost' ? G.phase : `round ${G.round}`);
     if (S.screen === 'pack') return 'Opening packs';
@@ -2374,6 +2494,7 @@
     const L = ON.last || {}, was = L.screen, wasPhase = L.phase, wasStage = L.stage;
     S = st;
     ON.last = { screen: S.screen, phase: S.G && S.G.phase, stage: S.evt && S.evt.stage };
+    sendAsc();
     if (S.G && !Array.isArray(S.G.ev)) S.G.ev = [];
     changed();
     if (S.G && S.screen === 'battle' && (was !== 'battle' || (wasPhase === 'mull' && S.G.phase !== 'mull') || !S.G.players[UI.pi])) { UI.pi = firstMine(S.G); UI.focusLanes = true; UI.sel = null; if (was !== 'battle') UI.mull = {}; }
