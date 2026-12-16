@@ -616,5 +616,15 @@ export function buildTower(THREE, { look: firstLook = 'colour' } = {}) {
   // The Full run uses these: floorY(f) and radiusAt(y0, y1) to stand a ring board round floor f, setTime(t) for the hour,
   // focus(y) to aim the sun's shadows there, setAir({ y, up, down, r, floor }) to keep the board's air clear and send
   // flyers past, and fade(k) to see through the tower. STOREYS are the open floors where adventurers may be seen later (people).
-  return { scene, look, tick, dispose, H, VIEWS, TOP, DECK, WZ, WY, sun, hemi, FLOORS, floorY, radiusAt, setTime, focus, setAir, fade, STOREYS, people, tower };
+  // ---------- two picture settings: models and scenery ----------
+  // The models are the tower, the outpost and its gatehouse, the bridge and the dragons; everything else (sky, land, sea,
+  // rivers, houses, clouds, sun and moon) is scenery, on its own layer so a renderer can draw it at its own resolution.
+  // A camera that should see it all enables both layers (tower.html does). The sun's shadow camera holds both, so shadows
+  // fall the same whichever layer is being drawn.
+  const SCENERY = 2, models = new Set([tower, outpost, bridge, dragon, ...flyers.map(f => f.g)]);
+  for (const o of scene.children) if (!o.isLight && !models.has(o) && o !== sun.target) o.traverse(m => m.layers.set(SCENERY));
+  sun.shadow.camera.layers.enable(SCENERY);
+  scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); // lights light both
+
+  return { scene, look, tick, dispose, H, VIEWS, TOP, DECK, WZ, WY, sun, hemi, FLOORS, floorY, radiusAt, setTime, focus, setAir, fade, STOREYS, people, tower, SCENERY };
 }

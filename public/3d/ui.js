@@ -662,7 +662,9 @@
   function topBar() {
     const R = S.run, brand = '<span class="brand"><i class="sigil" aria-hidden="true"></i>The Dragon Tower</span>';
     const acct = ACC.token && !LOCAL ? btn('acc', `<span class="accdot" aria-hidden="true"></span>${esc(ACC.name)}`, 'title="Your account"', 'quiet') : '';
-    const pix = W3 ? `<label class="sel small">Picture <select id="pixf" title="How the table is drawn">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
+    // Two picture settings: models (the tower, the gatehouse, the board, the room) and scenery (sky, land, sea, clouds).
+    const pxSel = (kind, label, title) => `<label class="sel small">${label} <select id="pix-${kind}" title="${title}">${[['pixel', 'Pixel'], ['chunky', 'Chunky'], ['crisp', 'Fine']].map(([k, n]) => `<option value="${k}" ${W3.pixel(kind) === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    const pix = W3 ? pxSel('models', 'Models', 'How the tower, the gatehouse, the board and the room are drawn') + pxSel('scenery', 'Scenery', 'How the sky, mountains, plains, sea and clouds are drawn') : '';
     const books = btn('rules', 'Rulebook') + btn('help', 'Help');
     if (!R || S.screen === 'setup' || S.screen === 'wait' || UI.decks) return `<button type="button" class="brandb" data-a="${UI.decks ? 'dbback' : 'back'}" title="Main menu">${brand}</button><span class="grow"></span>${acct}${books}`;
     const track = R.plan.map((s, i) => `<li class="${i < R.stop ? 'done' : i === R.stop ? 'now' : ''} k-${s.k}">${esc(stopName(s))}</li>`).join('');
@@ -930,7 +932,7 @@
     // Fan: each card turns a little around a point below the hand, like cards held in a hand.
     const step = n > 1 ? Math.min(2.6, 12 / (n - 1)) : 0;
     const cards = order.map((u, i) => { const r = (i - (n - 1) / 2) * step; return handCard(G, P, u, u === sig, `--r:${r.toFixed(2)}deg;--y:${(r * r * 0.3).toFixed(1)}px;--z:${i + 1}`); }).join('');
-    const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack" aria-hidden="true"><i></i><i></i><i></i></span><b>${list.length}</b><span>${label}</span></button>`;
+    const pile = (k, label, list) => `<button type="button" class="pile ${k}" data-a="pile" data-v="${k}" title="Look at your ${label.toLowerCase()}${k === 'deck' ? ' (shown in cost order, not draw order)' : ''}"><span class="stack"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><b>${list.length}</b></span><span>${label}</span></button>`;
     const passTitle = G.players.length > 1 ? 'Pass (E): the Main Phase ends once everyone has passed' : 'Pass (E): end the Main Phase';
     const rd = D(P.ruler), pool = fire ? 'lit' : 'dark';
     // One row along the bottom: the ruler, then the hand between the mana pool and End turn, then the deck
@@ -1894,7 +1896,7 @@
   }
   function onChange(e) {
     const t = e.target;
-    if (t.id === 'pixf') { if (W3) W3.setPixel(t.value); return; }
+    if (t.id === 'pix-models' || t.id === 'pix-scenery') { if (W3) W3.setPixel(t.id.slice(4), t.value); return; }
     if (t.id === 'nname') { setName(t.value); return; }
     if (['dbname', 'dbq', 'accname', 'accpass'].includes(t.id)) return; // kept up to date as you type
     if (t.id === 'speed') { if (isClient()) return; UI.speed = t.value; try { localStorage.setItem('coop-demo-speed', UI.speed); } catch (x) { /* ignore */ } schedule(); }

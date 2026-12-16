@@ -13,7 +13,7 @@ const { browser, page, shot } = require('./h');
   if (await p.$('#tfloor')) await p.click('[data-a=tools] >> visible=true');
   await p.mouse.move(1430, 640);
   for (const m of ['chunky', 'crisp']) {
-    await p.selectOption('#pixf', m); await p.mouse.move(1430, 640); await p.waitForTimeout(5000);
+    await p.selectOption('#pix-models', m); await p.selectOption('#pix-scenery', m); await p.mouse.move(1430, 640); await p.waitForTimeout(5000);
     const fps = await p.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else r(n / 3); }; requestAnimationFrame(f); }));
     console.log(m, 'fps (software GL)', fps.toFixed(1), await p.evaluate(() => JSON.stringify({ asc: DEMO.S.run.ascension, floor: World3D.out.sc.floor, n: DEMO.S.G.players.length })));
     await shot(p, 'check_4p_' + m, 300);

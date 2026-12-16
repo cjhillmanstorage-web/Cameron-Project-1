@@ -319,14 +319,17 @@ const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(pos
 const POST_FS = `
 precision highp float;
 uniform sampler2D tDiffuse; uniform vec2 res; uniform float levels; uniform float amount; uniform float hurt; uniform float time;
+uniform sampler2D tScen; uniform vec2 resS; uniform float levelsS; uniform float amountS;
 varying vec2 vUv;
 float bayer(vec2 p){ int x = int(mod(p.x,4.0)); int y = int(mod(p.y,4.0)); int i = x + y*4;
   float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
   for (int k=0;k<16;k++) if (k==i) return m[k]/16.0; return 0.0; }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 void main(){
-  vec2 px = floor(vUv*res); vec2 uv = (px+0.5)/res;
-  vec3 c = texture2D(tDiffuse, uv).rgb;
+  vec2 px = floor(vUv*res); vec4 m = texture2D(tDiffuse, (px+0.5)/res);
+  vec3 c = m.rgb; float lv = levels, am = amount;
+  // alpha -1: no model was drawn here, so the scenery shows, on its own grid and with its own colour steps
+  if (m.a < -0.99) { px = floor(vUv*resS); c = texture2D(tScen, (px+0.5)/resS).rgb; lv = levelsS; am = amountS; }
   c = aces(c*1.15);
   c = pow(c, vec3(1.0/2.2));
   float l = dot(c, vec3(.299,.587,.114));
@@ -335,13 +338,20 @@ void main(){
   vec2 q = vUv-.5; float v = 1.0 - dot(q,q)*1.25; c *= mix(1.0, v, .85);
   c = mix(c, c*vec3(1.25,.55,.5), hurt*(.4+.6*length(q)*1.6));
   float d = bayer(px) - .5;
-  vec3 p = floor(c*levels + d*amount + .5)/levels;
+  vec3 p = floor(c*lv + d*am + .5)/lv;
   gl_FragColor = vec4(p, 1.0);
 }`;
 
+// The scenery, drawn at its own resolution, copied into the models' target with its depth; alpha -1 marks it as scenery.
+const BLIT_FS = `
+precision highp float;
+uniform sampler2D tS; uniform sampler2D tD; varying vec2 vUv;
+void main(){ gl_FragColor = vec4(texture2D(tS, vUv).rgb, -1.0); gl_FragDepth = texture2D(tD, vUv).r; }`;
+
 // ---------- the module ----------
 const W = window.World3D = { ok: false };
-let renderer, scene, camera, rt, post, postScene, postCam;
+let renderer, scene, camera, rt, rtS, post, postScene, postCam, blitScene;
+const SCENERY = 2; // the layer tower.js puts its scenery on
 const canvasEl = document.getElementById('world');
 try {
   renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'high-performance' });
@@ -358,8 +368,11 @@ const st = {
 const OUT = { on: false, T: null, sc: null, disp: null, goal: null, rise: null, asc: 0, s: 0, sKey: '', time: -1, fadeK: 1, ptr: null, pull: 0 };
 addEventListener('pointermove', e => { OUT.ptr = { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }; }, { passive: true });
 document.addEventListener('pointerleave', () => { OUT.ptr = null; });
-try { const p = localStorage.getItem('dt3d-pixel'); if (p) st.pxMode = p; } catch (e) { /* storage unavailable */ }
-st.pxMode = st.pxMode || 'pixel';
+// Two picture settings, each 'pixel', 'chunky' or 'crisp' (Fine): models (the tower, the gatehouse, the board, the room) and scenery
+// (sky, land, sea, clouds).
+const PXDEF = { models: 'crisp', scenery: 'chunky' };
+st.pxM = PXDEF.models; st.pxS = PXDEF.scenery;
+try { st.pxM = localStorage.getItem('dt3d-models') || st.pxM; st.pxS = localStorage.getItem('dt3d-scenery') || st.pxS; } catch (e) { /* storage unavailable */ }
 
 function build() {
   scene = new THREE.Scene();
@@ -367,8 +380,13 @@ function build() {
   scene.fog = st.roomFog = new THREE.FogExp2('#0b0a14', 0.028); st.roomBg = scene.background;
   camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
   rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+  rtS = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(16, 16) });
   post = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false,
-    uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(16, 16) }, levels: { value: 28 }, amount: { value: 1 }, hurt: { value: 0 }, time: { value: 0 } } });
+    uniforms: { tDiffuse: { value: rt.texture }, res: { value: new THREE.Vector2(16, 16) }, levels: { value: 28 }, amount: { value: 1 }, hurt: { value: 0 }, time: { value: 0 },
+      tScen: { value: rtS.texture }, resS: { value: new THREE.Vector2(16, 16) }, levelsS: { value: 28 }, amountS: { value: 1 } } });
+  blitScene = new THREE.Scene();
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: BLIT_FS, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, blending: THREE.NoBlending,
+    uniforms: { tS: { value: rtS.texture }, tD: { value: rtS.depthTexture } } })); m.frustumCulled = false; blitScene.add(m); }
   postScene = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
 
@@ -1019,17 +1037,21 @@ function menuHeart(on) {
 
 // ---------- size, camera and view ----------
 W.setView = rect => { if (!rect) return; st.view = { cx: (rect.x + rect.w / 2) / innerWidth, cy: (rect.y + rect.h / 2) / innerHeight, w: rect.w / innerWidth, h: rect.h / innerHeight }; frameCamera(); };
-W.setPixel = m => { st.pxMode = m; try { localStorage.setItem('dt3d-pixel', m); } catch (e) { /* storage unavailable */ } resize(); };
-W.pixel = () => st.pxMode;
+// kind: 'models' or 'scenery'; m: 'pixel', 'chunky' or 'crisp'
+W.setPixel = (kind, m) => { if (!['pixel', 'chunky', 'crisp'].includes(m)) return; if (kind === 'scenery') st.pxS = m; else st.pxM = m;
+  try { localStorage.setItem(kind === 'scenery' ? 'dt3d-scenery' : 'dt3d-models', m); } catch (e) { /* storage unavailable */ } resize(); };
+W.pixel = kind => (kind === 'scenery' ? st.pxS : st.pxM);
 function resize() {
   if (!W.ok) return;
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false);
-  const base = st.pxMode === 'crisp' ? 1 : st.pxMode === 'chunky' ? Math.max(3, Math.round(h / 300)) : Math.max(2, Math.round(h / 480));
-  st.px = base;
-  rt.setSize(Math.ceil(w / base), Math.ceil(h / base)); post.uniforms.res.value.set(Math.ceil(w / base), Math.ceil(h / base));
-  post.uniforms.levels.value = st.pxMode === 'crisp' ? 64 : 26;
-  post.uniforms.amount.value = st.pxMode === 'crisp' ? .5 : 1;
+  const baseOf = m => (m === 'crisp' ? 1 : m === 'chunky' ? Math.max(3, Math.round(h / 300)) : Math.max(2, Math.round(h / 480)));
+  const bM = baseOf(st.pxM), bS = baseOf(st.pxS), U = post.uniforms;
+  st.px = bM;
+  rt.setSize(Math.ceil(w / bM), Math.ceil(h / bM)); U.res.value.set(Math.ceil(w / bM), Math.ceil(h / bM));
+  rtS.setSize(Math.ceil(w / bS), Math.ceil(h / bS)); U.resS.value.set(Math.ceil(w / bS), Math.ceil(h / bS));
+  U.levels.value = st.pxM === 'crisp' ? 64 : 26; U.amount.value = st.pxM === 'crisp' ? .5 : 1;
+  U.levelsS.value = st.pxS === 'crisp' ? 64 : 26; U.amountS.value = st.pxS === 'crisp' ? .5 : 1;
   frameCamera();
 }
 function frameCamera() {
@@ -1222,15 +1244,26 @@ const cA = new THREE.Color();
 
 // ---------- the frame loop ----------
 let last = performance.now();
-function allLights() { scene.traverse(o => { if (o.isLight) o.layers.enableAll(); }); }
+// Lights reach every layer, and their shadows come from models and scenery alike, whichever is being drawn.
+function allLights() { scene.traverse(o => { if (o.isLight) { o.layers.enableAll(); if (o.shadow) o.shadow.camera.layers.enable(SCENERY); } }); }
+// The scenery at its own resolution, then the models over it at theirs (hidden behind hills by the scenery's depth),
+// then the filter that gives each its pixels.
+function renderTiers(scn, cam) {
+  const bg = scn.background;
+  cam.layers.set(SCENERY); renderer.setRenderTarget(rtS); renderer.render(scn, cam);
+  renderer.setRenderTarget(rt); renderer.render(blitScene, postCam);
+  scn.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+  cam.layers.set(0); renderer.render(scn, cam);
+  renderer.autoClear = true; renderer.shadowMap.autoUpdate = true; scn.background = bg;
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; st.t += dt;
   for (let i = timers.length - 1; i >= 0; i--) if (now >= timers[i].at) { const f = timers[i].fn; timers.splice(i, 1); f(); }
   if (st.dirty) { st.dirty = false; if (st.G && st.ctx) W.sync(st.G, st.ctx); }
   if (intro.on && stepIntro(dt)) {
-    renderer.setRenderTarget(rt); renderer.render(intro.T.scene, intro.cam);
-    renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    renderTiers(intro.T.scene, intro.cam);
     return;
   }
   // ring spin: drag, then glide, then settle on a target if one was asked for
@@ -1266,9 +1299,7 @@ function frame(now) {
   stepParticles(dt);
   stepPings(dt);
   if (st.mode === 'battle' && (Math.abs(before - st.ring.rotation.y) > 1e-5 || st.movedUnits || zoomed)) positionSpaces();
-  camera.layers.set(0);
-  renderer.setRenderTarget(rt); renderer.render(scene, camera);
-  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  renderTiers(scene, camera);
   // Cards, tokens, arrows, pings and sparks at the screen's own resolution, over the filtered room.
   const bg = scene.background; scene.background = null;
   renderer.autoClear = false; renderer.clearDepth(); renderer.shadowMap.autoUpdate = false;
