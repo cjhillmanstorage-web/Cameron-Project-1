@@ -306,7 +306,7 @@ function drawFaceIn(x, o, d, en, col) {
   }
   // Mobilise pips for your units: lit while it can still act this round
   if (o.pips) { const n = o.pips.n, w = n * 8; for (let i = 0; i < n; i++) { const px = CTW / 2 - w / 2 + i * 8 + 1; x.fillStyle = '#0b0806'; x.fillRect(px - 1, CTH - 15, 8, 8); x.fillStyle = i < o.pips.on ? (o.pips.idle ? '#8a8070' : '#7fe39a') : '#3a3228'; x.fillRect(px, CTH - 14, 6, 6); } }
-  if (o.fresh) pixText(x, 'NEW', CTW / 2, CTH - 30, { font: '8px Tiny5', color: '#b9a98c' });
+  if (o.fresh) pixText(x, 'NEW', CTW / 2, CTH - 42, { font: '8px Tiny5', color: '#b9a98c' });
   if (o.ghost) { x.fillStyle = 'rgba(120,10,10,.35)'; x.fillRect(4, 4, CTW - 8, CTH - 8); pixText(x, o.ghost, CTW / 2, 34, { font: '8px Silkscreen', color: '#ffd0c0', out: '#3a0806' }); pixText(x, 'ENTERS HERE', CTW / 2, 46, { font: '8px Tiny5', color: '#ffc0b0', out: '#3a0806' }); }
   if (o.tg) { x.fillStyle = '#0b0806'; x.fillRect(3, 3, CTW - 6, 13); x.fillStyle = '#7a3a10'; x.fillRect(4, 4, CTW - 8, 11); pixText(x, 'TARGETED', CTW / 2, 9.5, { font: '8px Tiny5', color: '#ffd8a0', maxW: CTW - 12 }); }
   if (o.falls) { x.fillStyle = '#0b0806'; x.fillRect(3, 46, CTW - 6, 14); x.fillStyle = '#8a1a10'; x.fillRect(4, 47, CTW - 8, 12); pixText(x, 'FALLS THIS ROUND', CTW / 2, 53, { font: '8px Tiny5', color: '#fff0e0', maxW: CTW - 12 }); }
@@ -881,11 +881,12 @@ W.sync = function (G, o = {}) {
     const ek = e.uid; eseen.add(ek);
     let v = st.ench.get(ek);
     if (!v) { const c = G.c[e.uid]; const m = new THREE.Mesh(new THREE.PlaneGeometry(.46 * L.s, .46 * L.s), new THREE.MeshLambertMaterial({ map: enchTex(c ? c.id : '', e.foe), transparent: true, alphaTest: .4, emissive: '#fff', emissiveIntensity: .3 })); m.rotation.order = 'YXZ'; m.renderOrder = 4; crisp(m); v = { m }; st.ench.set(ek, v); st.ring.add(m); m.material.emissiveMap = m.material.map; }
-    // On an empty space the Enchant is a large rune in the middle of it; under a unit, a token at the corner.
+    // On an empty space the Enchant is a large rune in the middle of it. Under a unit it is a small token on
+    // the card's foot, centred between the Atk and Def gems (just above the Mobilise pips), so it hides neither.
     const occ = !!(B.sp[e.side + '-' + e.lane] && (B.sp[e.side + '-' + e.lane].uid || B.sp[e.side + '-' + e.lane].ghost != null));
-    const rc = e.side === 'a' ? L.Ra : L.Re, r = occ ? (e.side === 'a' ? L.Ra + L.ah / 2 - .05 : L.Re - L.eh / 2 + .05) : rc;
-    const a = occ ? L.th(e.lane) + ((e.side === 'a' ? L.aw : L.ew) / 2) / r : L.th(e.lane);
-    const sc = occ ? 1.3 : 2.6; v.m.scale.set(sc, sc, sc);
+    const rc = e.side === 'a' ? L.Ra : L.Re, ch = e.side === 'a' ? L.ah : L.eh;
+    const r = occ ? rc + ch / 2 - ch * (26 / CTH) : rc, a = L.th(e.lane);
+    const sc = occ ? .48 : 2.6; v.m.scale.set(sc, sc, sc);
     v.m.position.set(Math.sin(a) * r, occ ? .1 : .03, Math.cos(a) * r); v.m.rotation.set(-Math.PI / 2, a, 0); v.side = e.side; v.lane = e.lane; v.a = a; v.r = r; v.occ = occ;
     const hov = st.hover && +st.hover.split('-')[1] === e.lane; v.m.material.emissiveIntensity = hov ? .9 : .45;
   }
