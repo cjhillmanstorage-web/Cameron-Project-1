@@ -65,6 +65,13 @@
   };
   const SCHOOL = { Sanctioned: 'Magic the Barbitos allow: the Crown and the Spires teach it openly.', Folk: 'Old magic of the countryside and the forests, outside the Barbitos\' rules.', Forbidden: 'Magic the Barbitos outlaw: necromancy, hexes and blood rites. Purity cards care whether you\'ve cast any.' };
   const kwName = k => (k === 'CantAttack' ? 'Can\'t attack' : k);
+  // TEST: how an incoming (not yet entered) enemy unit shows its keywords and text. Testing tools switch it:
+  // cur (the rail's first line only), face (keyword plates on the 3D card), banner (chips and rules text in the rail),
+  // callout (a label beside the incoming card on the Board), all (face and banner together).
+  const INCV = () => { try { return localStorage.getItem('dt-incoming') || 'cur'; } catch (e) { return 'cur'; } };
+  const incOn = part => { const v = INCV(); return v === part || (v === 'all' && part !== 'callout'); };
+  // The keywords and the rules text of an enemy card, without the line that says where it enters.
+  const incInfo = d => ({ kws: (d.kw || []).map(kwName), kw: d.kw || [], txt: cardLines(d).filter(l => !(d.place && l === PLACE[d.place])) });
   const kwHelp = k => KW[k] || (/^Mobile (\d+)$/.test(k) ? `Can move up to ${k.split(' ')[1]} lanes left or right.` : /^Spell Power (\d+)$/.test(k) ? `Your spells that deal damage deal ${k.split(' ')[2]} more.` : /^Overload (\d+)$/.test(k) ? `When you play it, you have ${k.split(' ')[1]} less mana next round.` : '');
   const ST = { stun: ['Stunned', () => 'Skips its next chance to Mobilise.'], shield: ['Shielded', n => `Prevents the next ${n} damage dealt to it. Lasts until used up or the round ends.`],
     emp: ['Empowered', n => `+${n} Atk this round.`], weak: ['Weakened', n => `−${n} Atk this round.`], exp: ['Exposed', n => `Takes ${n} extra damage from each attack this round.`] };
@@ -749,7 +756,13 @@
       ${btn('t-heal', 'Heal players')}${btn('t-edmg', 'Enemy life −5')}${btn('t-win', 'Win battle')}${btn('t-lose', 'Lose battle')}
       ${btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : '')}
       ${S.run && S.run.mode === 'run' ? `<label class="sel small tfloor">Floor <input id="tfloor" type="number" min="1" max="${CAMPAIGN.FLOORS}" value="${UI.tfloor || S.run.testFloor || curFloor() || 1}"></label>${btn('t-floor', 'Jump to floor', 'title="Built Ascensions: start that floor\'s fight. Others: just move the view there."')}` : ''}
+      <label class="sel small">Incoming <select id="incv" title="How an enemy unit that hasn't entered yet shows its keywords and text">${[['cur', 'Current'], ['face', 'Card face'], ['banner', 'Banner'], ['callout', 'Callout'], ['all', 'Face + Banner']].map(([v, l]) => `<option value="${v}" ${INCV() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <span class="muted">Tools act for the selected player.</span></section>`;
+  }
+  // TEST (callout): a label beside an incoming enemy unit on the Board: each keyword with what it does, then its rules text.
+  function gcall(d) {
+    const { kw, txt } = incInfo(d); if (!kw.length && !txt.length) return '';
+    return `<span class="gcall" aria-hidden="true"><b class="gn">${esc(d.name)} will have</b>${kw.map(k => `<span class="gk"><i>${esc(kwName(k))}</i>${esc(kwHelp(k))}</span>`).join('')}${txt.map(l => `<span class="gt">${esc(l)}</span>`).join('')}</span>`;
   }
   // Enemy intents for this round, as a row of tokens over the board.
   function intentsRail(G) {
@@ -763,11 +776,13 @@
     const pick = UI.sel && selTargets().some(t => t.k === 'intent' && t.idx === i);
     if (I.hidden && !I.done) return `<div class="intent hidden ${d.speed}" data-h="i:${i}" data-ii="${i}" tabindex="0" style="--pc:${pc(I.for)}"><span class="ic"><span class="qmark">?</span></span>
       <span class="ib"><span class="ih"><b>Hidden intent</b>${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span><span class="why">Reveal turns it face up.</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
-    const line = I.locked ? 'Locked: it won\'t resolve this round.' : I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : I.why ? I.why + '.' : cardLines(d)[0] || '';
-    return `<div class="intent ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''} ${pick ? 'pick' : ''}" data-h="i:${i}" data-ii="${i}" ${pick ? `data-a="itgt" data-i="${i}" role="button"` : ''} tabindex="0" style="--pc:${pc(I.for)}">
+    const ban = incOn('banner') && d.type === 'unit', inf = ban ? incInfo(d) : null;
+    const line = I.locked ? 'Locked: it won\'t resolve this round.' : I.cancelled ? 'Cancelled: back to the bottom of the deck.' : I.done ? 'Resolved.' : now ? `Now: ${now}.` : ban && inf.txt.length ? inf.txt.join(' ') : I.why ? I.why + '.' : cardLines(d)[0] || '';
+    const chips = ban && inf.kw.length ? `<span class="ikw">${inf.kw.map(k => `<i title="${esc(kwHelp(k))}">${esc(kwName(k))}</i>`).join('')}</span>` : '';
+    return `<div class="intent ${ban ? 'iban' : ''} ${d.speed} ${I.done ? 'done' : ''} ${I.cancelled ? 'cancelled' : ''} ${front ? 'qsrc' : ''} ${pick ? 'pick' : ''}" data-h="i:${i}" data-ii="${i}" ${pick ? `data-a="itgt" data-i="${i}" role="button"` : ''} tabindex="0" style="--pc:${pc(I.for)}">
       <span class="ic">${art(d.id, 'ia')}<span class="tcost" title="Threat cost">${d.tc || 1}</span></span>
-      <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
-      <span class="why ${now && !I.done ? 'now' : ''}">${esc(line)}</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
+      <span class="ib"><span class="ih"><b>${esc(d.name)}</b>${d.type === 'unit' ? `<span class="mini">${d.atk}/${d.def}</span>` : ''}${chips}${G.players.length > 1 ? `<span class="for">${esc(G.players[I.for].name)}</span>` : ''}</span>
+      <span class="why ${now && !I.done ? 'now' : ''}${ban && inf.txt.length && !now && !I.done ? ' rules' : ''}">${esc(line)}</span></span><span class="spd ${d.speed}">${d.speed === 'fast' ? 'Fast' : 'Slow'}</span></div>`;
   }
   // What the front item of the Queue acts from and on, so the board can show it.
   function frontRefs(G) {
@@ -873,7 +888,7 @@
         let body = '';
         if (uid) body = unitTile(G, uid, pv, side === 'a' ? tgBy[uid] : '', Q);
         else if (side === 'e' && ghost[l] != null) { const i = ghost[l], I = G.intents[i], d = D(G.c[I.uid].id), front = G.queue[0] && G.queue[0].type === 'intent' && G.queue[0].idx === i;
-          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}">${art(G.c[I.uid].id, 'uart')}<span class="un">${esc(d.name)}</span><span class="gnote">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span></div>`; }
+          body = `<div class="ghost ${front ? 'qsrc' : ''}" data-h="i:${i}">${art(G.c[I.uid].id, 'uart')}<span class="un">${esc(d.name)}</span><span class="gnote">${d.speed === 'fast' ? 'Fast' : 'Slow'}: enters here</span><span class="us"><span class="atk">${d.atk}</span><span class="def">${d.def}</span></span>${incOn('callout') ? gcall(d) : ''}</div>`; }
         else if (tt) body = `<span class="empty">${tt.k === 'lane' ? 'Attack this lane' : tt.k === 'move' ? 'Move here' : tt.k === 'dest' ? 'Shift it here' : tt.k === 'espace' ? 'Put it here' : 'Play here'}</span>`;
         const enc = en ? `<span class="ench ${E.isP(G.c[en].owner) ? 'p' : 'f'}" data-h="e:${en}">${esc(E.cname(G, en))}</span>` : '';
         const eg = eghost[side + l] ? `<span class="ench incoming" data-h="i:${eghost[side + l].i}">${esc(eghost[side + l].d.name)} incoming</span>` : '';
@@ -1896,6 +1911,7 @@
   }
   function onChange(e) {
     const t = e.target;
+    if (t.id === 'incv') { try { localStorage.setItem('dt-incoming', t.value); } catch (e) {} if (W3 && W3.redraw) W3.redraw(); render(); return; }
     if (t.id === 'pix-models' || t.id === 'pix-scenery') { if (W3) W3.setPixel(t.id.slice(4), t.value); return; }
     if (t.id === 'nname') { setName(t.value); return; }
     if (['dbname', 'dbq', 'accname', 'accpass'].includes(t.id)) return; // kept up to date as you type

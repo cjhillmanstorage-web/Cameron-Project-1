@@ -562,3 +562,15 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .dbcard .card.mini .tx::-webkit-scrollbar{display:none}
 .w3 .dbcard .card.mini .tx.more:not(.rolling){-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent)}
 .w3 .dbcard .card.mini:has(.tx.more:not(.rolling))::after{content:"▾";position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:14px;color:#6a4a20;pointer-events:none;z-index:6}
+/* TEST (Incoming): keyword chips and rules text in the rail banner; the callout beside an incoming card on the Board */
+.intent.iban{max-width:400px}
+.intent .ikw{display:flex;gap:3px;flex:none}
+.intent .ikw i{font:normal 10px/1 var(--pixel);letter-spacing:.04em;text-transform:uppercase;color:#ffe2b0;background:#4a1a10;border:1px solid #0b0806;box-shadow:inset 0 1px 0 #7a3420;padding:3px 4px 2px;cursor:help}
+.intent .why.rules{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:300px;color:#f0d8c8;font-size:12px;line-height:1.2}
+.w3 .game.table .ghost{overflow:visible}
+.w3 .sp:has(.gcall){z-index:450!important}
+.w3 .ghost>.gcall{display:flex;flex-direction:column;gap:3px;position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);width:230px;padding:6px 8px 7px;background:rgba(20,6,4,.92);border:2px solid #05040a;box-shadow:inset 0 0 0 1px #a8392c,0 4px 0 rgba(0,0,0,.4);font:600 11.5px/1.25 var(--read);color:#ecd8c8;text-align:left;pointer-events:none;z-index:5}
+.w3 .ghost>.gcall::after{content:'';position:absolute;left:50%;bottom:100%;margin-left:-6px;border:6px solid transparent;border-bottom-color:#a8392c}
+.w3 .gcall .gn{font:normal 10px/1.1 var(--pixel);letter-spacing:.06em;text-transform:uppercase;color:#ff9a7a}
+.w3 .gcall .gk i{font:normal 10px/1 var(--pixel);text-transform:uppercase;color:#ffe2b0;background:#4a1a10;padding:2px 4px 1px;margin-right:5px;font-style:normal}
+.w3 .gcall .gt{color:#f3e4c0}
