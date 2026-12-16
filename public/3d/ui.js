@@ -986,7 +986,13 @@
   // No Enchant on the lane: no panel (and nothing extra under a unit's own card).
   function laneTip(G, l, brief) {
     // "Enchant an enemy space in or next to your lanes: the next unit … takes 2 damage." → "The next unit … takes 2 damage."
-    const short = d => { let t = (d.text || '').replace(/^Enchant[^:]*:\s*/i, ''); t = t.charAt(0).toUpperCase() + t.slice(1); return t.length > 80 ? t.slice(0, 78).replace(/\s+\S*$/, '') + '…' : t; };
+    // Enemy Enchants say only where they go ("Goes on …"); their effect is the text of their ability.
+    const short = d => {
+      let t = d.text || '';
+      if (/^Goes on/i.test(t)) { const h = Object.values(d).find(v => v && typeof v === 'object' && typeof v.text === 'string' && v.text); if (h) t = h.text; }
+      t = t.replace(/^Enchant[^:]*:\s*/i, ''); t = t.charAt(0).toUpperCase() + t.slice(1);
+      return t.length > 80 ? t.slice(0, 78).replace(/\s+\S*$/, '') + '…' : t;
+    };
     const rows = [];
     for (const side of ['e', 'a']) {
       const en = (side === 'a' ? G.aen : G.een)[l]; if (!en) continue;
