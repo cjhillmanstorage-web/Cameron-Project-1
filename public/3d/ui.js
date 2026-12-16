@@ -880,7 +880,7 @@
         const hit = side === 'a' ? (uid ? inc['u' + uid] : inc['l' + l]) : 0;
         const hitTag = hit ? `<span class="hit">${uid ? '−' + hit : '−' + hit + ' life'}</span>` : '';
         const key = side + '-' + l;
-        return `<div class="sp ${side} ${uid ? 'occ' : ''} ${tcls} ${side === 'a' && mine.has(l) ? 'mine' : ''} ${Q.sp === key ? 'qtgt' : ''}" data-a="sp" data-side="${side}" data-lane="${l}" data-sp="${key}"${tcls ? ' tabindex="0" role="button"' : ''}>${side === 'e' ? enc : ''}${body}${side === 'a' ? enc + eg : ''}${hitTag}</div>`;
+        return `<div class="sp ${side} ${uid ? 'occ' : ''} ${tcls} ${side === 'a' && mine.has(l) ? 'mine' : ''} ${Q.sp === key ? 'qtgt' : ''}" data-a="sp" data-side="${side}" data-lane="${l}" data-sp="${key}" data-h="l:${l}"${tcls ? ' tabindex="0" role="button"' : ''}>${side === 'e' ? enc : ''}${body}${side === 'a' ? enc + eg : ''}${hitTag}</div>`;
       };
       h += `<div class="lane ${own.length > 1 ? 'shared' : ''}" style="--pc:${pc(own[0])};--pc2:${pc(own[1] != null ? own[1] : own[0])}" data-label="${esc(label.replace(/<[^>]+>/g, ' '))}">${sp('e')}${sp('a')}</div>`;
     }
@@ -1051,7 +1051,8 @@
     const big = (d, o) => `<div class="card big ${d.enemy ? 'en' : ''}">${cardFace(d, o)}</div>`;
     if (k === 'd') { const d = D(a); return d ? big(d) + termsHTML(d, d.kw) : ''; }
     if (!G) return '';
-    if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a);
+    if (k === 'u' && G.c[a] && G.c[a].zone === 'board') return unitTip(G, a) + laneTip(G, G.c[a].lane, true);
+    if (k === 'l' && G.lanes[+a]) return laneTip(G, +a, false);
     if (k === 'c' && G.c[a]) return handTip(G, a, !!(tip.el && tip.el.closest && tip.el.closest('.pp .hand')));
     if (k === 'e' && G.c[a] && (G.c[a].zone === 'ench' || G.c[a].zone === 'board' || G.c[a].zone === 'edict')) return enchTip(G, a, big);
     if (k === 'i' && G.intents[+a] && G.intents[+a].hidden && !G.intents[+a].done) return '<p class="tl"><b>Hidden intent</b></p><p>A boss keeps some of its plans secret. Reveal turns it face up; Lómen\'s Oracles are the counter.</p>';
@@ -1082,6 +1083,32 @@
     if (L && L.label) bits.push(`Now: ${esc(E.cname(G, unit))} ${esc(L.label)}.`);
     if (d.tax) bits.push(`Enchanting over it costs ${d.tax} more.`);
     return `${big(d)}${bits.length ? `<p class="why">${bits.join(' ')}</p>` : ''}${termsHTML(d, d.kw)}`;
+  }
+  // The Enchants on a lane, both spaces and any on their way, each cut to what it does and what it's doing now.
+  // No Enchant on the lane: no panel (and nothing extra under a unit's own card).
+  function laneTip(G, l, brief) {
+    // "Enchant an enemy space in or next to your lanes: the next unit … takes 2 damage." → "The next unit … takes 2 damage."
+    // Enemy Enchants say only where they go ("Goes on …"); their effect is the text of their ability.
+    const short = d => {
+      let t = d.text || '';
+      if (/^Goes on/i.test(t)) { const h = Object.values(d).find(v => v && typeof v === 'object' && typeof v.text === 'string' && v.text); if (h) t = h.text; }
+      t = t.replace(/^Enchant[^:]*:\s*/i, ''); t = t.charAt(0).toUpperCase() + t.slice(1);
+      return t.length > 80 ? t.slice(0, 78).replace(/\s+\S*$/, '') + '…' : t;
+    };
+    const rows = [];
+    for (const side of ['e', 'a']) {
+      const en = (side === 'a' ? G.aen : G.een)[l]; if (!en) continue;
+      const c = G.c[en], d = D(c.id), unit = (side === 'a' ? G.ally : G.enemy)[l];
+      const L = unit && E.stats(G, unit).layers.find(x => x.src === d.name && x.on === 'space');
+      const now = L && L.label ? `${E.cname(G, unit)} ${L.label}` : unit ? '' : 'Waiting for a unit';
+      rows.push(`<li class="${E.isP(c.owner) ? 'p' : 'f'}">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>${side === 'a' ? 'your space' : 'enemy space'}</small><br>${esc(short(d))}${now ? `<em>${esc(now)}</em>` : ''}</span></li>`);
+    }
+    G.intents.forEach(I => {
+      if (I.done || I.hidden) return; const d = D(G.c[I.uid].id);
+      if (d.type === 'enchant' && I.lane === l) rows.push(`<li class="lt-inc">${art(d.id, 'lt-art')}<span><b>${esc(d.name)}</b> <small>incoming</small><br>${esc(short(d))}</span></li>`);
+    });
+    if (!rows.length) return '';
+    return `<div class="lanetip ${brief ? 'brief' : ''}"><p class="lth"><b>Lane ${l + 1} Enchants</b></p><ul>${rows.join('')}</ul></div>`;
   }
   function unitTip(G, uid) {
     const c = G.c[uid], d = D(c.id), s = E.stats(G, uid), ctl = E.ctl(G, uid), bits = [];
