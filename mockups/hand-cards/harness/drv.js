@@ -19,6 +19,7 @@ const { chromium } = require('playwright');
     else if (k === 'w') await p.waitForTimeout(+v);
     else if (k === 's') await p.screenshot({ path: 'shots/' + v + '.png' });
     else if (k === 'e') console.log(await p.evaluate(v));
+    else if (k === 'f') console.log(await p.evaluate(require('fs').readFileSync(v, 'utf8')));
     else if (k === 'l') console.log(await p.evaluate(() => [...document.querySelectorAll('[data-a]')].filter(e=>e.offsetParent).map(e => e.dataset.a + (e.dataset.v ? '='+e.dataset.v : '') + ':' + e.textContent.trim().replace(/\s+/g,' ').slice(0,40)).join('\n')));
   }
   await b.close();
