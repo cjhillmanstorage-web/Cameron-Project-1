@@ -97,6 +97,7 @@ ul{max-width:80ch;padding-left:22px}li{margin:4px 0}
 <li><b>Inline tags</b>: a creature type in brackets, "(Dragon)", and keywords a card grants (Swift, Guard, Mobile 2, Overrun…) become smaller, paler tags inside the sentence.</li>
 <li><b>Bold</b>: ability words and other game terms (Burn, Slay, Order, On play, Transform, Inspire, Summon, Shielded 2, Flank, Mobilise…) are extra bold in a dark red-brown. This adds the Black (900) weight of Alegreya Sans to the font link in <code>index.html</code>. The 600 weight used for body text isn't in the font, so it shows as 700, and 800 looked almost the same.</li>
 <li><b>Alignment</b>: tags, the mana gem and the bow are centred on the text's middle, and negative margins stop them stretching the line. Every line is now exactly one line-height tall, and each symbol's centre is within about 1px of the text beside it. Tags have a small space on each side.</li>
+<li><b>Tag boxes</b>: every tag in a section is the same height (1.8× its letters), and every border is drawn inside the box. Before, Signature and keyword tags had an outside border, so they looked bigger than creature-type tags. The text is centred: measured at 40px, it sits within 1px of the middle of the box (<a href="img/tagtest.png">test image</a>).</li>
 <li><b>No overflow</b>: tags wrap onto the next line, and a tag wider than the box is cut short with "…". Every test card's text box measured no wider than its space.</li>
 <li>Every player card's text was run through the new formatter in the browser, with no broken output.</li>
 </ul>

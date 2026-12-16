@@ -1,0 +1,1 @@
+(() => [...document.querySelectorAll('#spread .card')].map(c => c.querySelector('.ct b').textContent.slice(0, 12) + ' head=' + [...c.querySelectorAll('.tags .tg')].map(e => e.getBoundingClientRect().height.toFixed(1)).join(',') + ' inline=' + [...c.querySelectorAll('.tgi')].map(e => e.getBoundingClientRect().height.toFixed(1)).join(',')).join('\n'))()

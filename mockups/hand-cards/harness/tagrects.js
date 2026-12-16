@@ -1,0 +1,1 @@
+(() => JSON.stringify([...document.querySelectorAll('#tagtest .tg,#tagtest .tgi')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })))()

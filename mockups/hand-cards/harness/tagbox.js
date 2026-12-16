@@ -1,0 +1,3 @@
+(() => { const d = document.createElement('div'); d.id = 'tagtest'; d.className = 'card'; d.style.cssText = 'position:fixed;left:20px;top:20px;z-index:99999;width:600px;height:auto;background:#e6d3a8;transform:none;padding:20px';
+ d.innerHTML = '<span class="tx" style="font-size:40px;background:#e6d3a8;display:block;padding:10px"><span class="tags"><i class="tg sig">Signature</i><i class="tg tribe">Drakmetamorph</i><i class="tg kw">Guard</i></span><span>with <i class="tgi tribe">Dragon</i> and <i class="tgi kw">Swift</i> text</span></span>';
+ document.querySelector('.w3').appendChild(d); return [...d.querySelectorAll('.tg,.tgi')].map(e => e.className + ' h=' + e.getBoundingClientRect().height.toFixed(1)).join(' | '); })()

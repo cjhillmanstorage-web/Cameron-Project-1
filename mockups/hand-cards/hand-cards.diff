@@ -137,7 +137,7 @@
    function zoomOff() { ZM.on = false; const z = $('#zoom'); if (z) z.remove(); }
    document.addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); if (!ZM.on) { ZM.on = true; hideTip(); zoomShow(); } } });
 --- a/public/3d/style.css	2026-12-16 19:41:17.808923273 +0000
-+++ b/public/3d/style.css	2026-12-16 21:47:45.235979353 +0000
++++ b/public/3d/style.css	2026-12-16 21:57:14.996162353 +0000
 @@ -221,9 +221,9 @@
  .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
  .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
@@ -150,7 +150,7 @@
  .w3 .game.table .pbar .hand.fan.scroll{height:auto}
  .w3 .game.table .hwrap::before{display:none}
  /* the action bar appears only while something is picked up or chosen, floating over the table above the hand */
-@@ -584,3 +584,37 @@
+@@ -584,3 +584,42 @@
  .w3 #tip:has(.lanetip:not(.brief)){width:320px}
  .w3 #tip .lanetip{min-width:0;max-width:none}
  .w3 #tip .lanetip li>span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -188,6 +188,11 @@
 +/* header tags: wrap, and a tag wider than the box is cut with … rather than running off the card */
 +.w3 .card .tx .tags{max-width:100%}
 +.w3 .card .tx .tg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
++/* tags: one box height per section, text centred in it. Every border is drawn inside the box, so no tag looks bigger. */
++.w3 .card .tx .tg,.w3 .card .tx .tgi{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:1.8em;line-height:1;padding:0 .4em .14em .45em}
++.w3 .card .tx .tg.sig{box-shadow:inset 0 0 0 1px #5a3a0c}
++.w3 .card .tx .tg.kw{box-shadow:inset 0 0 0 1px #05040a}
++.w3 .card .tx .tgi.kw{box-shadow:inset 0 0 0 1px #5a4028}
 --- a/public/style.css	2026-12-16 19:41:17.817762457 +0000
 +++ b/public/style.css	2026-12-16 20:35:20.723758667 +0000
 @@ -1132,3 +1132,15 @@
