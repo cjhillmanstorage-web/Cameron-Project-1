@@ -117,6 +117,14 @@ function rid(n) { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (
 //   GET  /api/me                    (Authorization: Bearer <token>) returns {name, data, dev}
 //   PUT  /api/data   {data}         (Authorization) saves the player's data: unlocked cards and decks
 //   POST /api/logout                (Authorization) ends this sign-in
+// Developer tools (docs/dev-tools.md), allowed only to developer accounts or with the server's DEV_KEY secret
+// (header X-Dev-Key):
+//   GET  /api/dev/accounts          every account: name, dev, created, saved
+//   GET  /api/dev/account?name=N    one account with its data
+//   PUT  /api/dev/account {name, data}         replace an account's data (collection and decks)
+//   POST /api/dev/create  {name, pass, dev, data}   make an account (a test account, or another developer)
+//   POST /api/dev/role    {name, dev}          make an account a developer, or a player again
+//   POST /api/dev/token   {name}               a sign-in token for an account, to test as that player
 // No email: a name and a password. Passwords are stored only as salted PBKDF2 hashes.
 const MAX_DATA = 96 * 1024;
 const TOKEN_DAYS = 120;
@@ -126,8 +134,11 @@ const NAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
 // to change the password, put a new salt and hash here (PBKDF2-SHA256, 100000 rounds, 32 bytes, as below).
 const DEV = { name: 'Tower-Dev', salt: 'f487217229e22c8179a40a999b09168b', hash: '81299c6007d3edb2c23b6fee54f388eb18e124fb33f9316de1b992ed28da2a8b' };
 
+// DEV_KEY is a secret (npx wrangler secret put DEV_KEY; locally, in .dev.vars). Keys shorter than this are ignored.
+const DEV_KEY_MIN = 24;
+
 export class Accounts {
-  constructor(state) { this.state = state; this.fails = new Map(); this.seeded = false; }
+  constructor(state, env) { this.state = state; this.env = env || {}; this.fails = new Map(); this.keyFails = { n: 0, t: 0 }; this.seeded = false; }
 
   async seedDev() {
     const key = 'u:' + DEV.name.toLowerCase(), rec = await this.state.storage.get(key);
@@ -142,6 +153,7 @@ export class Accounts {
     try {
       if (m === 'POST' && path === 'signup') return await this.signup(await body(request));
       if (m === 'POST' && path === 'login') return await this.login(await body(request));
+      if (path.startsWith('dev/')) return await this.dev(request, m, path.slice(4), url);
       const who = await this.auth(request);
       if (!who) return json({ error: 'Please sign in again.' }, 401);
       if (m === 'GET' && path === 'me') return json({ name: who.rec.name, data: who.rec.data || null, dev: !!who.rec.dev });
@@ -156,6 +168,62 @@ export class Accounts {
       if (m === 'POST' && path === 'logout') { await this.state.storage.delete('t:' + who.token); return json({ ok: true }); }
       return json({ error: 'Not found.' }, 404);
     } catch (e) { return json({ error: 'Something went wrong.' }, 500); }
+  }
+
+  // ---------- developer tools ----------
+  // A developer account's token, or the DEV_KEY secret, opens these. Anyone else gets the same answer as a wrong path.
+  async devAuth(request) {
+    const key = request.headers.get('X-Dev-Key') || '', secret = typeof this.env.DEV_KEY === 'string' ? this.env.DEV_KEY : '';
+    if (key) {
+      const k = this.keyFails;
+      if (k.n >= 8 && Date.now() - k.t < 5 * 60 * 1000) return null;
+      if (secret.length >= DEV_KEY_MIN && safeEq(key, secret)) { k.n = 0; return { by: 'key' }; }
+      k.n = (Date.now() - k.t < 5 * 60 * 1000 ? k.n : 0) + 1; k.t = Date.now();
+      return null;
+    }
+    const who = await this.auth(request);
+    return who && who.rec.dev ? { by: who.rec.name } : null;
+  }
+
+  async dev(request, m, path, url) {
+    const ok = await this.devAuth(request);
+    if (!ok) return json({ error: 'Not found.' }, 404);
+    const b = m === 'GET' ? null : await body(request);
+    const nameOf = v => (typeof v === 'string' ? v.trim() : '');
+    const find = async name => { const key = name.toLowerCase(); const rec = NAME_RE.test(name) ? await this.state.storage.get('u:' + key) : null; return rec ? { key, rec } : null; };
+    if (m === 'GET' && path === 'accounts') {
+      const all = await this.state.storage.list({ prefix: 'u:' }), out = [];
+      for (const rec of all.values()) out.push({ name: rec.name, dev: !!rec.dev, created: rec.created || 0, saved: rec.saved || 0 });
+      return json({ accounts: out.sort((a, b2) => a.name.localeCompare(b2.name)) });
+    }
+    if (m === 'GET' && path === 'account') {
+      const a = await find(nameOf(url.searchParams.get('name'))); if (!a) return json({ error: 'No such account.' }, 404);
+      return json({ name: a.rec.name, dev: !!a.rec.dev, created: a.rec.created || 0, saved: a.rec.saved || 0, data: a.rec.data || null });
+    }
+    if (m === 'PUT' && path === 'account') {
+      const a = await find(nameOf(b && b.name)); if (!a) return json({ error: 'No such account.' }, 404);
+      if (!b || (b.data !== null && (typeof b.data !== 'object' || Array.isArray(b.data)))) return json({ error: 'Bad data.' }, 400);
+      if (JSON.stringify(b.data).length > MAX_DATA) return json({ error: 'Too much data.' }, 413);
+      a.rec.data = b.data; a.rec.saved = Date.now(); await this.state.storage.put('u:' + a.key, a.rec);
+      return json({ ok: true });
+    }
+    if (m === 'POST' && path === 'create') {
+      const r = await this.signup(b); if (r.status !== 200) return r;
+      const j = await r.json();
+      if (b.dev) { const a = await find(j.name); a.rec.dev = true; await this.state.storage.put('u:' + a.key, a.rec); }
+      return json({ ...j, dev: !!b.dev });
+    }
+    if (m === 'POST' && path === 'role') {
+      const a = await find(nameOf(b && b.name)); if (!a) return json({ error: 'No such account.' }, 404);
+      if (a.key === DEV.name.toLowerCase() && !b.dev) return json({ error: `${DEV.name} is always a developer.` }, 400);
+      a.rec.dev = !!b.dev; await this.state.storage.put('u:' + a.key, a.rec);
+      return json({ name: a.rec.name, dev: a.rec.dev });
+    }
+    if (m === 'POST' && path === 'token') {
+      const a = await find(nameOf(b && b.name)); if (!a) return json({ error: 'No such account.' }, 404);
+      return json({ token: await this.issue(a.key), name: a.rec.name, data: a.rec.data || null, dev: !!a.rec.dev });
+    }
+    return json({ error: 'Not found.' }, 404);
   }
 
   async signup(b) {

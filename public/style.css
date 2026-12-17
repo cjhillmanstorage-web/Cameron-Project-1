@@ -240,6 +240,8 @@ table.deck .b{min-height:36px;min-width:40px;padding:2px 10px}
 .rulechip b{font-family:var(--display);color:var(--gold2)}.rulechip i{font-style:normal;font-weight:800;color:var(--bad)}
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(0,0,0,.3);border-radius:10px;padding:6px 10px;border:1px dashed var(--line2)}
 .tools .b{min-height:36px;font-size:15px}
+.tools .trow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}
+.tools input{font:inherit;font-size:14px}
 
 /* the players' shared life: a flask of light */
 .lifeorb{--d:118px;position:relative;isolation:isolate;flex:none;width:var(--d);height:var(--d);border-radius:50%;overflow:hidden;display:grid;place-items:center;transition:--p .7s ease;

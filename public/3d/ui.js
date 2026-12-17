@@ -105,6 +105,10 @@
   // your collection and decks stay in this browser, and there are no testing tools.
   const LOCAL = !!window.DT_LOCAL;
   if (LOCAL) { ACC.token = 'local'; ACC.name = ''; }
+  // Developer tools (docs/dev-tools.md) are only for developer accounts, as the server says on sign-in and on every load.
+  // devAll: this page runs the game (offline, or hosting), so the tools may change it.
+  const devOK = () => !!ACC.dev && !LOCAL;
+  const devAll = () => devOK() && ON.mode !== 'client';
   const profKey = () => (ACC.token ? PROF_KEY + ':' + ACC.name.toLowerCase() : PROF_KEY);
   let PROF = !ACC.token ? blankProf() : (() => { try { return cleanProf(JSON.parse(localStorage.getItem(profKey()) || 'null')); } catch (e) { return blankProf(); } })();
   const ownsCard = id => { const d = D(id); if (!d || d.token || !d.fac) return 0; return d.rar === 'C' ? 3 : PROF.coll[id] || 0; };
@@ -252,7 +256,7 @@
     return seatList().slice(0, nSeats()).filter(Boolean).map(x => (x.host && isHost() ? myAsc() : Math.max(1, Math.min(CAMPAIGN.ASC, x.asc | 0 || 1))));
   }
   // An Ascension the table may pick: built, and unlocked by at least one seated player.
-  const ascOpen = n => CAMPAIGN.ready(n) && tableAscs().some(a => a >= n);
+  const ascOpen = n => CAMPAIGN.ready(n) && (devAll() || tableAscs().some(a => a >= n));
   // Who to credit when a boss falls: every seated person's page unlocks the next Ascension for itself.
   const seatKey = x => (x && x.host ? 'host' : x && x.peer ? x.peer : null);
   function seatedKeys() { if (!online()) return ['local']; return ON.seats.slice(0, nSeats()).map(seatKey).filter(Boolean); }
@@ -668,7 +672,7 @@
   function ascPicker() {
     const st = S.setup, recs = tableAscs(), most = Math.max(...recs), all = Math.min(...recs), cur = st.asc || 1, fl = CAMPAIGN.floorsOf(cur);
     const cells = Array.from({ length: CAMPAIGN.ASC }, (_, i) => {
-      const n = i + 1, built = CAMPAIGN.ready(n), unl = most >= n, ok = built && unl, f = CAMPAIGN.floorsOf(n);
+      const n = i + 1, built = CAMPAIGN.ready(n), unl = most >= n || devAll(), ok = built && unl, f = CAMPAIGN.floorsOf(n);
       const why = !built ? 'not built yet' : !unl ? 'locked' : n > all ? 'unlocked by someone at the table' : 'unlocked';
       return `<button type="button" class="ascb ${n === cur ? 'on' : ''} ${!built ? 'unbuilt' : !unl ? 'locked' : ''} ${ok && n > all ? 'some' : ''}" data-a="sasc" data-v="${n}" ${ok && !isClient() ? '' : 'disabled'}
         aria-pressed="${n === cur}" title="Ascension ${n}: floors ${f[0]} to ${f[4]} (${why})"><b>${n}</b><small>${!built ? 'not built yet' : !unl ? '🔒 locked' : `floors ${f[0]}–${f[4]}`}</small></button>`;
@@ -722,7 +726,7 @@
     const ascl = R.mode === 'run' && R.ascension ? `<span class="asctag" title="Floors ${CAMPAIGN.floorsOf(R.ascension)[0]} to ${CAMPAIGN.floorsOf(R.ascension)[4]} of the Dragon Tower">Ascension ${R.ascension}${R.testFloor ? ` · viewing floor ${R.testFloor}` : ''}</span>` : '';
     return `${brand}${ascl}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
-      ${pix}${S.screen === 'battle' && !isClient() && !LOCAL ? btn('tools', UI.tools ? 'Hide tools' : 'Testing tools', '', UI.tools ? 'on' : '') : ''}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
+      ${pix}${S.screen === 'battle' && devAll() ? btn('tools', UI.tools ? 'Hide tools' : 'Dev tools', '', UI.tools ? 'on' : '') : ''}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
   }
   // The online strip: the table, its seats, and how to invite people.
   function onlineBar() {
@@ -800,7 +804,59 @@
       ${btn('t-heal', 'Heal players')}${btn('t-edmg', 'Enemy life −5')}${btn('t-win', 'Win battle')}${btn('t-lose', 'Lose battle')}
       ${btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : '')}
       ${S.run && S.run.mode === 'run' ? `<label class="sel small tfloor">Floor <input id="tfloor" type="number" min="1" max="${CAMPAIGN.FLOORS}" value="${UI.tfloor || S.run.testFloor || curFloor() || 1}"></label>${btn('t-floor', 'Jump to floor', 'title="Built Ascensions: start that floor\'s fight. Others: just move the view there."')}` : ''}
-      <span class="muted">Tools act for the selected player.</span></section>`;
+      <span class="muted">Tools act for the selected player.</span>
+      <span class="trow">
+      <label class="sel small">Card <input id="tcard" list="tcards" size="22" placeholder="name or id" value="${esc(UI.tcard || '')}"></label>${devList()}
+      ${btn('t-give', 'Add to hand')}<label class="sel small">Lane <input id="tlane" type="number" min="1" max="${S.G ? S.G.N : 28}" value="${esc(UI.tlane || '')}" placeholder="any"></label>${btn('t-ally', 'Friendly unit')}${btn('t-foe', 'Enemy unit')}
+      <label class="sel small">Life <input id="tlife" type="number" min="1" value="${esc(UI.tlife || '')}" placeholder="${S.G ? S.G.life : ''}"></label>${btn('t-life', 'Set party life')}
+      ${btn('t-mana10', 'Mana 10')}${btn('t-reveal', 'Reveal intents')}${btn('t-clear', 'Clear enemy units')}${btn('t-copy', 'Copy state')}${btn('t-paste', 'Load state')}
+      </span></section>`;
+  }
+  // Every card by name, for the card box (built once).
+  let devListHTML = '';
+  function devList() {
+    if (!devListHTML) devListHTML = `<datalist id="tcards">${Object.values(CARDS).filter(d => d.type !== 'ruler' && d.name).sort((a, b) => a.name.localeCompare(b.name))
+      .map(d => `<option value="${esc(d.id)}">${esc(d.name)}${d.enemy ? ' (enemy)' : d.fac ? ' · ' + esc(FACTIONS[d.fac].name) : ''}</option>`).join('')}</datalist>`;
+    return devListHTML;
+  }
+  // A card from the card box: an id, or a name (exact first, then the first that starts with it).
+  function devCard(q) {
+    q = String(q || '').trim().toLowerCase(); if (!q) return null;
+    const all = Object.values(CARDS).filter(d => d.type !== 'ruler' && d.name);
+    return all.find(d => d.id.toLowerCase() === q) || all.find(d => d.name.toLowerCase() === q) || all.find(d => d.name.toLowerCase().startsWith(q)) || null;
+  }
+  // The developer tools that act on the battle (the older ones stay in onClick). Returns false for a tool it doesn't know.
+  function devClick(a, G) {
+    const want = () => { const d = devCard(UI.tcard); if (!d) toast('No card called that. Pick one from the list.'); return d; };
+    const lane = () => { const v = parseInt(UI.tlane, 10); return v >= 1 && v <= G.N ? v - 1 : null; };
+    switch (a) {
+      case 't-give': { const d = want(); if (!d) return; act(() => { const u = E.mk(G, d.id, UI.pi); G.c[u].zone = 'hand'; G.players[UI.pi].hand.push(u); E.log(G, `Dev tools: ${d.name} is added to ${G.players[UI.pi].name}'s hand.`); }); return; }
+      case 't-ally': case 't-foe': {
+        const d = want(); if (!d) return; if (d.type !== 'unit') { toast(`${esc(d.name)} isn't a unit.`); return; }
+        const foe = a === 't-foe', l = lane(), mine = E.lanesOf(G, UI.pi), arr = foe ? G.enemy : G.ally;
+        const at = l != null ? (arr[l] ? null : l) : mine.find(x => !arr[x]);
+        if (at == null) { toast('That space is taken.'); return; }
+        act(() => {
+          const pi = G.lanes[at].owners.includes(UI.pi) ? UI.pi : G.lanes[at].owners[0], u = E.mk(G, d.id, foe ? E.foeFor(G, pi) : pi);
+          if (foe) G.c[u].for = pi;
+          E.enter(G, u, foe ? 'e' : 'a', at); E.log(G, `Dev tools: ${d.name} is put into ${E.ln(at)}.`); E.flush(G);
+        });
+        return; }
+      case 't-life': { const v = parseInt(UI.tlife, 10); if (!(v > 0)) return; act(() => { G.lifeMax = Math.max(G.lifeMax, v); G.life = v; E.check(G); }); return; }
+      case 't-mana10': act(() => { const P = G.players[UI.pi]; P.max = Math.max(P.max, 10); P.mana = P.max; }); return;
+      case 't-reveal': act(() => { for (const I of G.intents) I.hidden = false; }); return;
+      case 't-clear': act(() => { for (const u of G.enemy) if (u) E.destroy(G, u, 'by the dev tools'); E.flush(G); E.check(G); }); return;
+      case 't-copy': {
+        const txt = JSON.stringify({ v: 1, G, run: S.run });
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Battle state copied. Paste it into a file for scripts/dev.js battle --state, or into Load state.'), () => { window.prompt('Copy the battle state:', txt); });
+        return; }
+      case 't-paste': {
+        const txt = window.prompt('Paste a battle state (from Copy state):'); if (!txt) return;
+        let o; try { o = JSON.parse(txt); } catch (e) { toast('That isn\'t a battle state.'); return; }
+        const g = o && (o.G || o); if (!g || !g.players || !g.c || g.players.length !== G.players.length) { toast('That state needs a table with the same number of players.'); return; }
+        S.G = g; UI.sel = null; UI.undo = []; changed(); render(); save(); schedule(); toast('Battle state loaded.'); return; }
+    }
+    return false;
   }
   // Enemy intents for this round, as a row of tokens over the board.
   function intentsRail(G) {
@@ -1881,6 +1937,7 @@
     const a = t.dataset.a, G = S.G, st = S.setup;
     if (t.disabled) return;
     if (a.startsWith('db') && dbClick(a, t)) { render(); return; }
+    if (a.startsWith('t-')) { if (!devAll() || !G) return; if (devClick(a, G) !== false) return; }
     switch (a) {
       case 'spinl': if (W3) W3.turn(-1); return;
       case 'spinr': if (W3) W3.turn(1); return;
@@ -1921,7 +1978,7 @@
       case 'closepile-bg': if (e.target === t) UI.pile = null; else return; break;
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
       case 'quit': UI.pile = null; if (isClient()) { leaveTable(); UI.menu = 'online'; return; } clearTimeout(timer); UI.menu = isHost() ? 'online' : 'main'; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
-      case 'tools': if (isClient() || LOCAL) return; UI.tools = !UI.tools; break;
+      case 'tools': if (!devAll()) return; UI.tools = !UI.tools; break;
       case 'stab': UI.stab = t.dataset.v; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
       case 'hand': {
@@ -1976,7 +2033,7 @@
     const t = e.target;
     if (t.id === 'pix-models' || t.id === 'pix-scenery') { if (W3) W3.setPixel(t.id.slice(4), t.value); return; }
     if (t.id === 'nname') { setName(t.value); return; }
-    if (['dbname', 'dbq', 'accname', 'accpass'].includes(t.id)) return; // kept up to date as you type
+    if (['dbname', 'dbq', 'accname', 'accpass', 'tcard', 'tlane', 'tlife', 'tfloor'].includes(t.id)) return; // kept up to date as you type
     if (t.id === 'speed') { if (isClient()) return; UI.speed = t.value; try { localStorage.setItem('coop-demo-speed', UI.speed); } catch (x) { /* ignore */ } schedule(); }
     if (t.id === 'enc') doCmd({ k: 'senc', v: t.value });
     if (t.dataset && t.dataset.a === 'sdeck') {
@@ -2265,7 +2322,7 @@
   document.addEventListener('click', onClick);
   { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
   document.addEventListener('change', onChange);
-  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; if (e.target.id === 'tfloor') UI.tfloor = e.target.value; });
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; if (e.target.id === 'tfloor') UI.tfloor = e.target.value; if (['tcard', 'tlane', 'tlife'].includes(e.target.id)) UI[e.target.id] = e.target.value; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.accform')) { e.preventDefault(); accSubmit(e.target.closest('.accform').dataset.v); } });
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
@@ -2403,7 +2460,7 @@
       case 'sasc': if (!local || S.screen !== 'setup' || !ascOpen(c.v | 0)) return; st.asc = c.v | 0; break;
       // Testing tools: jump to any floor. In a built Ascension the run moves to that floor's fight (a fresh plan if the Ascension
       // changes); anywhere else only the view moves there, so the setting can be checked before its foes exist.
-      case 't-floor': { if (!local || !R || R.mode !== 'run') return; const f = c.v | 0; if (f < 1 || f > CAMPAIGN.FLOORS) return;
+      case 't-floor': { if (!local || !devAll() || !R || R.mode !== 'run') return; const f = c.v | 0; if (f < 1 || f > CAMPAIGN.FLOORS) return;
         const a = CAMPAIGN.ascOf(f);
         if (!CAMPAIGN.ready(a)) { R.testFloor = f; break; }
         if (a !== R.ascension) { R.ascension = a; R.plan = CAMPAIGN.plan(a, Math.random, () => EVENTS[rint(EVENTS.length)].id); }
@@ -2759,6 +2816,40 @@
         me.raf = requestAnimationFrame(step); }, 450);
     });
   })();
+  // The developer console (docs/dev-tools.md): window.DEV exists only for developer accounts, on the page that runs the game.
+  // Handy from the browser console and from Playwright (page.evaluate) to reach any battle in one step.
+  const DEVAPI = {
+    get G() { return S.G; }, get S() { return S; }, E, CARDS, ENCOUNTERS, RULERS, CAMPAIGN,
+    // start({ mode: 'battle' | 'run', enc, asc, rulers: [ids], n, tools, speed, mulligan }): leaves whatever is on and starts at once.
+    start(o = {}) {
+      const st = S.setup, rulers = (o.rulers || []).map(id => RULERS.find(r => r.id === id) || (() => { throw new Error('No ruler ' + id); })());
+      st.n = Math.max(2, Math.min(4, o.n || rulers.length || st.n || 2));
+      rulers.forEach((r, i) => { st.players[i] = { faction: r.fac, ruler: r.id }; });
+      st.mode = o.mode === 'run' ? 'run' : 'battle';
+      if (o.enc) { if (!ENCOUNTERS.some(e => e.id === o.enc)) throw new Error('No encounter ' + o.enc); st.enc = o.enc; }
+      if (o.asc) st.asc = o.asc;
+      clearTimeout(timer); UI.decks = false; UI.tools = !!o.tools; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null;
+      newRun(); if (o.speed) DEVAPI.speed(o.speed);
+      // Everyone keeps their opening hand unless { mulligan: true }.
+      if (S.G && S.G.phase === 'mull' && !o.mulligan) { for (const P of S.G.players) E.mulligan(S.G, P.i, []); UI.pi = firstMine(S.G); changed(); render(); schedule(); }
+      return S.G;
+    },
+    give(id, pi) { if (pi != null) UI.pi = pi; UI.tcard = id; return devClick('t-give', S.G); },
+    unit(id, lane, foe) { UI.tcard = id; UI.tlane = lane == null ? '' : String(lane); return devClick(foe ? 't-foe' : 't-ally', S.G); },
+    life(n) { UI.tlife = String(n); return devClick('t-life', S.G); },
+    mana() { return devClick('t-mana10', S.G); },
+    reveal() { return devClick('t-reveal', S.G); },
+    clear() { return devClick('t-clear', S.G); },
+    win() { act(() => { S.G.elife = 0; E.check(S.G); }); },
+    lose() { act(() => { S.G.life = 0; E.check(S.G); }); },
+    floor(n) { doCmd({ k: 't-floor', v: n }); },
+    speed(v) { if (SPEEDS[v] == null) throw new Error('Speeds: ' + Object.keys(SPEEDS).join(', ')); UI.speed = v; schedule(); },
+    state() { return JSON.parse(JSON.stringify({ v: 1, G: S.G, run: S.run })); },
+    load(o) { const g = o && (o.G || o); if (!g || !g.players || !g.c) throw new Error('Not a battle state'); S.G = g; UI.sel = null; UI.undo = []; S.screen = 'battle'; changed(); render(); save(); schedule(); },
+  };
+  for (const k of ['give', 'unit', 'life', 'mana', 'reveal', 'clear', 'win', 'lose', 'floor', 'speed', 'load']) { const f = DEVAPI[k]; DEVAPI[k] = (...x) => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); if (!S.G && k !== 'floor' && k !== 'speed') throw new Error('Start a battle first: DEV.start({ enc: \'wolves\' })'); return f(...x); }; }
+  { const f = DEVAPI.start; DEVAPI.start = o => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); return f(o); }; }
+  Object.defineProperty(window, 'DEV', { get: () => (devOK() ? DEVAPI : undefined), configurable: true });
   window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, fitCards, fitText, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
   startOnline();
 }
