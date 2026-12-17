@@ -1201,13 +1201,14 @@ function buildOutdoors() {
   OUT.occ = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), new THREE.MeshBasicMaterial({ colorWrite: false }));
   OUT.occ.layers.set(CRISP); OUT.occ.renderOrder = -10; OUT.occ.frustumCulled = false; g.add(OUT.occ);
   OUT.ringG = new THREE.Group(); OUT.ringG.visible = false; scene.add(OUT.ringG);
-  // four flat pixel skulls that circle just outside the boss's ring
+  // four flat pixel skulls that circle just outside the boss's ring, each facing out from the tower
   OUT.skulls = [];
   const skull = skullTex();
   for (let i = 0; i < 4; i++) {
     const k = new THREE.Group();
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff4a2a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .4, fog: false })); glow.scale.set(2, 2, 1); k.add(glow);
-    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: skull, transparent: true, alphaTest: .5, fog: false })); face.scale.set(1, 1, 1); k.add(face);
+    // a flat upright plaque, turned below so it always faces out from the tower (the skull is symmetrical, so its back reads the same)
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skull, alphaTest: .5, side: THREE.DoubleSide, fog: false })); k.add(face);
     OUT.ringG.add(k); OUT.skulls.push(k);
   }
   allLights();
@@ -1271,7 +1272,7 @@ function stepOutdoors(dt) {
   // the skulls round the boss's ring
   const bi = sc.rings.findIndex(r => r.boss);
   OUT.skulls.forEach((k, i) => { k.visible = bi >= 0; if (bi < 0) return; const sz = .2 * Math.sqrt(L.Rin / 1.4) + .05, a = st.t * .35 + i * Math.PI / 2, R = L.Rin - .035 + sz * .75;
-    k.scale.setScalar(sz); k.position.set(Math.sin(a) * R, OUT.rings[bi].g.position.y + sz * .55 + Math.sin(st.t * 2 + i) * .03, Math.cos(a) * R); });
+    k.scale.setScalar(sz); k.position.set(Math.sin(a) * R, OUT.rings[bi].g.position.y + sz * .55 + Math.sin(st.t * 2 + i) * .03, Math.cos(a) * R); k.rotation.y = a; });
   // hovering the tower where the board lies behind it shows the board through it
   let behind = false;
   if (OUT.ptr && st.mode === 'battle') {
