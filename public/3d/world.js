@@ -1167,6 +1167,30 @@ W.scene = function (sc) {
 W.outdoors = () => OUT.on;
 W.out = OUT; // for the testing harness
 const RINGCOL = { won: '#ffc84a', now: '#ff3b2b', future: '#dfe9ff' };
+// a 16x16 pixel skull with red eyes, drawn once for the boss ring's skulls
+function skullTex() {
+  const rows = [
+    '................',
+    '....KKKKKKKK....',
+    '..KKBBBBBBBBKK..',
+    '.KBBHHBBBBBBBSK.',
+    '.KBHBBBBBBBBBSK.',
+    'KBBBBBBBBBBBBBSK',
+    'KBBEEEBBBBEEEBSK',
+    'KBEERREBBERREEBK',
+    'KBEERREBBERREESK',
+    'KBBEEEBBBBEEEBSK',
+    '.KBBBBBNNBBBBSK.',
+    '..KSBBBNNBBBSK..',
+    '...KBKBKBKBKBK..',
+    '...KBBBBBBBBSK..',
+    '....KKKKKKKKK...',
+    '................'];
+  const P = { K: '#1a0e0c', B: '#efe6cf', H: '#ffffff', S: '#b8a988', E: '#2a1210', R: '#ff4a2a', N: '#3a2018' };
+  const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, i) => { if (P[ch]) { x.fillStyle = P[ch]; x.fillRect(i, y, 1, 1); } }));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
+}
 function buildOutdoors() {
   const T = OUT.T = buildTower(THREE, { look: 'colour' });
   const g = OUT.grp = new THREE.Group(); g.add(...T.scene.children); g.visible = false; scene.add(g);
@@ -1177,14 +1201,13 @@ function buildOutdoors() {
   OUT.occ = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), new THREE.MeshBasicMaterial({ colorWrite: false }));
   OUT.occ.layers.set(CRISP); OUT.occ.renderOrder = -10; OUT.occ.frustumCulled = false; g.add(OUT.occ);
   OUT.ringG = new THREE.Group(); OUT.ringG.visible = false; scene.add(OUT.ringG);
-  // four skulls that circle the tower at the boss's floor
+  // four flat pixel skulls that circle just outside the boss's ring
   OUT.skulls = [];
-  const bone = new THREE.MeshLambertMaterial({ color: '#efe6cf', emissive: '#3a2a20' }), hole = new THREE.MeshBasicMaterial({ color: '#14090a' }), eye = new THREE.MeshBasicMaterial({ color: '#ff5a3a' });
+  const skull = skullTex();
   for (let i = 0; i < 4; i++) {
-    const k = new THREE.Group(), head = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 8), bone); head.scale.set(1, .92, 1.08); k.add(head);
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(.62, .26, .5), bone); jaw.position.set(0, -.46, .2); k.add(jaw);
-    for (const x of [-.19, .19]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), hole); e.position.set(x, -.02, .45); k.add(e); const p = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), eye); p.position.set(x, -.02, .55); k.add(p); }
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff4a2a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .45, fog: false })); glow.scale.set(2.2, 2.2, 1); k.add(glow);
+    const k = new THREE.Group();
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: st.tex.glow, color: '#ff4a2a', blending: THREE.AdditiveBlending, depthWrite: false, opacity: .4, fog: false })); glow.scale.set(2, 2, 1); k.add(glow);
+    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: skull, transparent: true, alphaTest: .5, fog: false })); face.scale.set(1, 1, 1); k.add(face);
     OUT.ringG.add(k); OUT.skulls.push(k);
   }
   allLights();
@@ -1247,8 +1270,8 @@ function stepOutdoors(dt) {
   });
   // the skulls round the boss's ring
   const bi = sc.rings.findIndex(r => r.boss);
-  OUT.skulls.forEach((k, i) => { k.visible = bi >= 0; if (bi < 0) return; const a = st.t * .35 + i * Math.PI / 2, R = L.Rin - .02, sz = .2 * Math.sqrt(L.Rin / 1.4) + .05;
-    k.scale.setScalar(sz); k.position.set(Math.sin(a) * R, OUT.rings[bi].g.position.y + sz * .9 + Math.sin(st.t * 2 + i) * .03, Math.cos(a) * R); k.rotation.y = a + Math.PI / 2; });
+  OUT.skulls.forEach((k, i) => { k.visible = bi >= 0; if (bi < 0) return; const sz = .2 * Math.sqrt(L.Rin / 1.4) + .05, a = st.t * .35 + i * Math.PI / 2, R = L.Rin - .035 + sz * .75;
+    k.scale.setScalar(sz); k.position.set(Math.sin(a) * R, OUT.rings[bi].g.position.y + sz * .55 + Math.sin(st.t * 2 + i) * .03, Math.cos(a) * R); });
   // hovering the tower where the board lies behind it shows the board through it
   let behind = false;
   if (OUT.ptr && st.mode === 'battle') {
