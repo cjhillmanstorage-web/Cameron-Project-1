@@ -1697,7 +1697,7 @@
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     if (inp && inp[0]) { const el = document.getElementById(inp[0]); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(inp[1], inp[2]); } catch (e) { /* not a text field */ } } }
     else if (focusA && focusA[0]) { const sel = `[data-a="${focusA[0]}"]` + (focusA[1] ? `[data-uid="${focusA[1]}"]` : '') + (focusA[2] ? `[data-i="${focusA[2]}"]` : '') + (focusA[3] ? `[data-v="${focusA[3]}"]` : ''); const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
-    fitTable(); holdBoard(); fitHand(); banner(); climbCheck();
+    fitTable(); holdBoard(); fitHand(); fitCards(); banner(); climbCheck();
     { const w = $('.boardwrap'); if (w) w.classList.toggle('canpan', w.scrollWidth > w.clientWidth + 2); }
     if (ZM.on) zoomShow();
     if (S.screen === 'battle' && S.G) {
@@ -1989,18 +1989,45 @@
   // A card keeps its size when it is looked at closely: the smallest text zoom (down to 70%) at which its rules fit.
   // Rules text has one standard size and shrinks only as far as it must to fit its box. On units the box stops at the
   // top of Atk and Def: the strip between them is kept clear for Enchant and other information.
+  // Measured from the last line, not scrollHeight: a flex box's scrollHeight can leave out its bottom padding,
+  // and that padding is what keeps text clear of Atk and Def. Offsets ignore the hand's tilt.
+  function txFits(t) {
+    const l = t.lastElementChild; if (!l) return true;
+    const pb = parseFloat(getComputedStyle(t).paddingBottom) || 0;
+    return l.offsetTop + l.offsetHeight - t.offsetTop <= t.clientHeight - pb + 0.5 && t.scrollWidth <= t.clientWidth + 1;
+  }
   function fitText(t) {
     t.style.removeProperty('--fz');
-    // Measured from the last line, not scrollHeight: a flex box's scrollHeight can leave out its bottom padding,
-    // and that padding is what keeps text clear of Atk and Def. Offsets ignore the hand's tilt.
-    const fits = () => { const l = t.lastElementChild; if (!l) return true;
-      const pb = parseFloat(getComputedStyle(t).paddingBottom) || 0;
-      return l.offsetTop + l.offsetHeight - t.offsetTop <= t.clientHeight - pb + 0.5 && t.scrollWidth <= t.clientWidth + 1; };
+    const fits = () => txFits(t);
     if (fits()) return 1;
     let lo = 0.5, hi = 1;
     while (hi - lo > 0.01) { const m = (lo + hi) / 2; t.style.setProperty('--fz', m); if (fits()) lo = m; else hi = m; }
     t.style.setProperty('--fz', lo.toFixed(3)); return lo;
   }
+  // Every card outside the hand gets the same fitted text as it would have in the hand. Done for all of them at once:
+  // each step sets every card's text size, then measures them all, so a screen of cards costs a few layouts, not
+  // a few per card. A card's result is remembered by its text and box size, so redraws don't measure it again.
+  const FITC = new Map();
+  function fitCards(root = document) {
+    const txs = [...root.querySelectorAll('.card:not(.big) .tx')].filter(t => !t.closest('.fan') && t.isConnected);
+    if (!txs.length) return;
+    const todo = [];
+    for (const t of txs) { const k = t.clientWidth + 'x' + t.clientHeight + '|' + t.innerHTML; t._fk = k;
+      if (!t.clientWidth) continue;
+      if (FITC.has(k)) { const z = FITC.get(k); if (z < 1) t.style.setProperty('--fz', z); else t.style.removeProperty('--fz'); }
+      else { t.style.removeProperty('--fz'); todo.push(t); } }
+    const big = todo.filter(t => !txFits(t));
+    for (const t of todo) if (!big.includes(t)) FITC.set(t._fk, 1);
+    const lo = big.map(() => 0.5), hi = big.map(() => 1);
+    for (let n = 0; n < 6 && big.length; n++) {
+      big.forEach((t, i) => t.style.setProperty('--fz', (lo[i] + hi[i]) / 2));
+      big.forEach((t, i) => { const m = (lo[i] + hi[i]) / 2; if (txFits(t)) lo[i] = m; else hi[i] = m; });
+    }
+    big.forEach((t, i) => { const z = +lo[i].toFixed(3); t.style.setProperty('--fz', z); FITC.set(t._fk, z); });
+    if (FITC.size > 3000) FITC.clear();
+  }
+  // A size measured before the card fonts arrived is wrong once they do: measure again.
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { FITC.clear(); fitCards(); fitHand(); });
   const tip = { key: null, el: null, t: 0, touch: 0 };
   function placeTip(el) {
     const t = $('#tip'); if (!t || t.hidden) return;
@@ -2713,6 +2740,6 @@
         me.raf = requestAnimationFrame(step); }, 450);
     });
   })();
-  window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
+  window.DEMO = { get S() { return S; }, UI, ON, render, tick, ref: { cardFace, fitCards, fitText, KW, SCHOOL, ST, kwHelp, kwName, RARN, termsHTML }, view: () => (isHost() ? shareView() : S) };
   startOnline();
 }

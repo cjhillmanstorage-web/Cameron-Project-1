@@ -216,7 +216,7 @@ body.w3::before,body.w3::after{display:none}
 .w3 .log li.round{font-family:var(--pixel)}
 /* the bottom bar: the ruler, then the hand between the mana pool and End turn, then the deck and graveyard.
    Icons only; the hand's zone has a fixed width, so a bigger hand overlaps more and nothing else moves. */
-.w3 .pbar{--ctl:100px;--cw:196px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 580px);grid-area:dock;position:relative;z-index:4;display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:0 0 4px;min-width:0}
+.w3 .pbar{--ctl:100px;--cw:var(--hcw);--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 580px);grid-area:dock;position:relative;z-index:4;display:flex;align-items:flex-end;justify-content:center;gap:14px;padding:0 0 4px;min-width:0}
 .w3 .hzone{position:relative;flex:0 1 var(--hz);width:var(--hz);min-width:0;display:flex;align-items:flex-end}
 .w3 .game.table .pbar .hwrap{flex:1 1 auto;width:100%;z-index:auto;border:0;background:none;box-shadow:none;border-radius:0;padding:0}
 /* bigger, flatter cards that read at a glance; the fan's curve and tilt stay inside the hand's box */
@@ -306,12 +306,15 @@ body.w3::before,body.w3::after{display:none}
 .w3 .mana.orb.pool.noburn{filter:saturate(.4) brightness(.8)}
 .w3 .mana.orb.pool.dropover{transform:scale(1.08)}
 /* shorter and narrower screens */
-@media(max-height:1040px){.w3 .pbar{--cw:180px}}
-@media(max-height:900px){.w3 .pbar{--cw:168px;--ctl:92px}}
-@media(max-height:780px){.w3 .pbar{--cw:146px;--ctl:80px}}
+/* --hcwn is the width of a hand card in px; every other card on screen is drawn from the same size */
+.w3{--hcwn:196;--hcw:calc(var(--hcwn) * 1px)}
+@media(max-height:1040px){.w3{--hcwn:180}}
+@media(max-height:900px){.w3{--hcwn:168}.w3 .pbar{--ctl:92px}}
+@media(max-height:780px){.w3{--hcwn:146}.w3 .pbar{--ctl:80px}}
 /* narrower screens: a smaller portrait and piles, so the hand keeps most of the width */
 @media(max-width:1180px){
-  .w3 .pbar{--ctl:84px;--cw:150px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 400px);gap:8px}
+  .w3{--hcwn:150}
+  .w3 .pbar{--ctl:84px;--hz:min(calc(var(--cw) * 5.4 + 80px),100vw - 400px);gap:8px}
   .w3 .rport .rframe{width:84px;height:102px;padding:5px;border-radius:42px 42px 3px 3px}.w3 .rport .rpa{border-radius:37px 37px 2px 2px}
   .w3 .rport .rname{padding:2px 6px;max-width:110px}.w3 .rport .rname b{font-size:12px}.w3 .rport .rname small{display:none}
   .w3 .ppiles{gap:10px}.w3 .ppiles .pile{width:72px;min-height:104px}.w3 .ppiles .pile .stack{width:54px;height:72px}.w3 .ppiles .pile .stack>b{min-width:30px;height:30px;font-size:14px}
@@ -575,7 +578,6 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 
 /* Deckbuilder: every card the same size and shape; long rules text is cut with a fade and scrolls on hover */
 /* ...and so do the cards dealt by events and packs */
-.w3 .dbcard .card.mini,.w3 .pkfront .card{height:236px;min-height:0}
 .w3 .dbcard .card.mini .tx,.w3 .pkfront .card .tx{flex:1 1 0;min-height:0;overflow:hidden;position:relative;scrollbar-width:none}
 .w3 .dbcard .card.mini .tx::-webkit-scrollbar,.w3 .pkfront .card .tx::-webkit-scrollbar{display:none}
 .w3 .dbcard .card.mini .tx.more:not(.rolling),.w3 .pkfront .card .tx.more:not(.rolling){-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 22px),transparent)}
@@ -635,3 +637,19 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .pp .hand.fan.scroll .card.play{margin-top:0}
 /* card previews (hover card and zoom): larger standard rules text, still shrunk only as far as needed to fit */
 .w3 #tip .card.big .tx,.w3 #zoom .card.big .tx{font-size:calc(18px * var(--fz,1))}
+
+/* ---------- every card looks like it does in the hand ----------
+   Opening hand, piles, offers, packs, the deckbuilder and the drag ghost use the hand card's size and proportions,
+   and the same rules text, shrunk only as far as it must to fit (fitCards in ui.js). The hover card is the same card
+   drawn larger: hand size, zoomed. */
+.w3 .card:not(.big,.fan .card,.none){width:var(--hcw);height:calc(var(--hcw) * 1.222);min-height:0;flex:none}
+.w3 .card:not(.big,.fan .card) .art{height:calc(var(--hcw) * .511)}
+.w3 .card:not(.big,.fan .card) .tx{min-height:0;overflow:hidden}
+.w3 #tip .card.big,.w3 #zoom .card.big{width:var(--hcw);height:calc(var(--hcw) * 1.222);zoom:calc(278 / var(--hcwn))}
+.w3 #tip .card.big .art,.w3 #zoom .card.big .art{height:calc(var(--hcw) * .511)}
+.w3 #tip .card.big .tx,.w3 #zoom .card.big .tx{font-size:calc(13.5px * var(--fz,1))}
+.w3 .dbcard .card.mini{zoom:calc(136 / var(--hcwn))}
+.w3 .dbgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.w3 .pk{width:var(--hcw)}.w3 .pk,.w3 .pkin{min-height:calc(var(--hcw) * 1.222)}
+.w3 .discover .card{min-height:0}
+.w3 .dragghost .card{width:var(--hcw)}
