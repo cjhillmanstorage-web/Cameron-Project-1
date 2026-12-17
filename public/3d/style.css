@@ -137,7 +137,6 @@ body.w3::before,body.w3::after{display:none}
 .w3 .atk.up{box-shadow:none;filter:drop-shadow(0 0 4px var(--good))}.w3 .atk.dn{box-shadow:none;filter:drop-shadow(0 0 4px var(--bad))}
 .w3 .card.sel{box-shadow:0 0 0 0 transparent,0 0 24px rgba(255,217,138,.75)}
 .w3 .card.sel>.frame{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 5px var(--gold2),inset 0 0 0 7px #05040a}
-.w3 .card.play>.frame{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.75)}
 .w3 .card.sig>.frame{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--gold),inset 2px 2px 0 4px #fff0c0,inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(255,217,138,.55)}
 .w3 .card.r-R,.w3 .card.r-X{box-shadow:0 6px 0 rgba(0,0,0,.4)}
 .w3 .card.big{width:auto}
@@ -623,12 +622,16 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .card .tx .tg.sig{box-shadow:inset 0 0 0 1px #5a3a0c}
 .w3 .card .tx .tg.kw{box-shadow:inset 0 0 0 1px #05040a}
 .w3 .card .tx .tgi.kw{box-shadow:inset 0 0 0 1px #5a4028}
-/* a card you can cast: its green ring slowly fades in and out */
-.w3 .card.play>.frame{animation:playpulse 2.4s ease-in-out infinite}
-@keyframes playpulse{
-  0%,100%{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.85)}
-  50%{box-shadow:inset 0 0 0 2px #05040a,inset 0 0 0 4px var(--fc),inset 0 0 0 6px #05040a,inset 0 0 0 8px rgba(125,255,168,.12)}}
-.w3 .card.play.sel>.frame{animation:none}
-@media (prefers-reduced-motion:reduce){.w3 .card.play>.frame{animation:none}}
+/* A card you can cast glows gold round its outside and sits a little higher in your hand.
+   A card's own clip-path would cut off any glow, so a castable card draws its chamfered back and frame
+   on clipped children instead, and the glow is a drop-shadow that follows that shape. */
+.w3 .card.play{clip-path:none;background:none;box-shadow:none!important;isolation:isolate;
+  filter:drop-shadow(0 0 3px rgba(255,214,120,.95)) drop-shadow(0 0 9px rgba(255,170,50,.7))}
+.w3 .card.play::before{content:"";position:absolute;inset:0;z-index:-1;background:#14111b;
+  clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.w3 .card.play>.frame{clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.w3 button.card.play:hover:not(:disabled){filter:brightness(1.08) drop-shadow(0 0 3px rgba(255,214,120,.95)) drop-shadow(0 0 12px rgba(255,170,50,.8))}
+.w3 .pp .hand.fan .card.play{margin-top:-12px}
+.w3 .pp .hand.fan.scroll .card.play{margin-top:0}
 /* card previews (hover card and zoom): larger standard rules text, still shrunk only as far as needed to fit */
 .w3 #tip .card.big .tx,.w3 #zoom .card.big .tx{font-size:calc(18px * var(--fz,1))}
