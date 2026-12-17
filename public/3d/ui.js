@@ -1996,34 +1996,53 @@
     const pb = parseFloat(getComputedStyle(t).paddingBottom) || 0;
     return l.offsetTop + l.offsetHeight - t.offsetTop <= t.clientHeight - pb + 0.5 && t.scrollWidth <= t.clientWidth + 1;
   }
+  // The search ends right at the size where the last word would wrap, so round down and keep a 1% margin:
+  // rounding up by a hair, or a slightly different text renderer, would push it onto a line under Atk and Def.
+  const fitSafe = lo => Math.max(0.5, Math.floor((lo - 0.01) * 1000) / 1000);
+  // A few cards have more rules than fit even at the smallest text size. Those get a shorter picture
+  // (class longtx) and are fitted again, rather than letting text run under Atk and Def.
   function fitText(t) {
+    const card = t.closest('.card'); if (card) card.classList.remove('longtx');
     t.style.removeProperty('--fz');
     const fits = () => txFits(t);
     if (fits()) return 1;
-    let lo = 0.5, hi = 1;
-    while (hi - lo > 0.01) { const m = (lo + hi) / 2; t.style.setProperty('--fz', m); if (fits()) lo = m; else hi = m; }
-    t.style.setProperty('--fz', lo.toFixed(3)); return lo;
+    const search = () => { let lo = 0.5, hi = 1;
+      while (hi - lo > 0.01) { const m = (lo + hi) / 2; t.style.setProperty('--fz', m); if (fits()) lo = m; else hi = m; }
+      return lo; };
+    let lo = search();
+    if (lo === 0.5 && card) { t.style.setProperty('--fz', 0.5); if (!fits()) { card.classList.add('longtx'); t.style.removeProperty('--fz'); lo = fits() ? 1 : search(); } }
+    const z = lo >= 1 ? 1 : fitSafe(lo); if (z < 1) t.style.setProperty('--fz', z); else t.style.removeProperty('--fz'); return z;
   }
   // Every card outside the hand gets the same fitted text as it would have in the hand. Done for all of them at once:
   // each step sets every card's text size, then measures them all, so a screen of cards costs a few layouts, not
   // a few per card. A card's result is remembered by its text and box size, so redraws don't measure it again.
   const FITC = new Map();
+  function fitBatch(list) {
+    const lo = list.map(() => 0.5), hi = list.map(() => 1);
+    for (let n = 0; n < 6 && list.length; n++) {
+      list.forEach((t, i) => t.style.setProperty('--fz', (lo[i] + hi[i]) / 2));
+      list.forEach((t, i) => { const m = (lo[i] + hi[i]) / 2; if (txFits(t)) lo[i] = m; else hi[i] = m; });
+    }
+    return lo;
+  }
   function fitCards(root = document) {
     const txs = [...root.querySelectorAll('.card:not(.big) .tx')].filter(t => !t.closest('.fan') && t.isConnected);
     if (!txs.length) return;
-    const todo = [];
-    for (const t of txs) { const k = t.clientWidth + 'x' + t.clientHeight + '|' + t.innerHTML; t._fk = k;
+    const todo = [], set = (t, z, long) => { t.closest('.card').classList.toggle('longtx', long); if (z < 1) t.style.setProperty('--fz', z); else t.style.removeProperty('--fz'); };
+    for (const t of txs) { t.closest('.card').classList.remove('longtx');
+      const k = t.clientWidth + 'x' + t.clientHeight + '|' + t.innerHTML; t._fk = k;
       if (!t.clientWidth) continue;
-      if (FITC.has(k)) { const z = FITC.get(k); if (z < 1) t.style.setProperty('--fz', z); else t.style.removeProperty('--fz'); }
+      if (FITC.has(k)) { const f = FITC.get(k); set(t, f.z, f.long); }
       else { t.style.removeProperty('--fz'); todo.push(t); } }
     const big = todo.filter(t => !txFits(t));
-    for (const t of todo) if (!big.includes(t)) FITC.set(t._fk, 1);
-    const lo = big.map(() => 0.5), hi = big.map(() => 1);
-    for (let n = 0; n < 6 && big.length; n++) {
-      big.forEach((t, i) => t.style.setProperty('--fz', (lo[i] + hi[i]) / 2));
-      big.forEach((t, i) => { const m = (lo[i] + hi[i]) / 2; if (txFits(t)) lo[i] = m; else hi[i] = m; });
-    }
-    big.forEach((t, i) => { const z = +lo[i].toFixed(3); t.style.setProperty('--fz', z); FITC.set(t._fk, z); });
+    for (const t of todo) if (!big.includes(t)) FITC.set(t._fk, { z: 1, long: false });
+    const lo = fitBatch(big);
+    // the ones still too long at the smallest size: shorter picture, then fit again
+    const long = big.filter((t, i) => { if (lo[i] > 0.5) return false; t.style.setProperty('--fz', 0.5); return !txFits(t); });
+    long.forEach(t => { t.closest('.card').classList.add('longtx'); t.style.removeProperty('--fz'); });
+    const longBig = long.filter(t => !txFits(t)), lo2 = fitBatch(longBig);
+    big.forEach((t, i) => { if (long.includes(t)) return; const z = fitSafe(lo[i]); set(t, z, false); FITC.set(t._fk, { z, long: false }); });
+    long.forEach(t => { const k = longBig.indexOf(t), z = k < 0 ? 1 : fitSafe(lo2[k]); set(t, z, true); FITC.set(t._fk, { z, long: true }); });
     if (FITC.size > 3000) FITC.clear();
   }
   // A size measured before the card fonts arrived is wrong once they do: measure again.

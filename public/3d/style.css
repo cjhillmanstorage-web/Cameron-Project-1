@@ -653,3 +653,6 @@ body[data-intro="0"] main.title .logo{transform:scale(.96)}
 .w3 .pk{width:var(--hcw)}.w3 .pk,.w3 .pkin{min-height:calc(var(--hcw) * 1.222)}
 .w3 .discover .card{min-height:0}
 .w3 .dragghost .card{width:var(--hcw)}
+/* a card whose rules don't fit even at the smallest text size gets a shorter picture (fitText / fitCards) */
+.w3 .card.longtx .art{height:calc(var(--hcw) * .4)!important}
+.w3 #tip .card.big.longtx .art,.w3 #zoom .card.big.longtx .art{height:calc(var(--hcw) * .4)!important}
