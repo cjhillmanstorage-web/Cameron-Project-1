@@ -1,0 +1,23 @@
+{
+  "about": "An example of every part of a scenario. Lanes and players are numbered as on the screen.",
+  "enc": "wolves",
+  "rulers": ["r_minsabre", "r_ktessa"],
+  "seed": 5,
+  "life": 25,
+  "elife": 12,
+  "players": [
+    { "clearHand": true, "hand": ["d_tracker", "d_edmuster"], "top": ["d_squire"], "grave": ["d_squire"], "mana": 6, "max": 6, "monarch": true },
+    { "insight": 4, "curses": [] }
+  ],
+  "ally": [
+    { "id": "d_squire", "lane": 3, "dmg": 1, "kw": ["Guard"], "status": { "shield": 2 } },
+    { "id": "d_embersentry", "lane": 4, "atk": 2, "fresh": true }
+  ],
+  "enemy": [
+    { "id": "e_direwolf", "lane": 3 },
+    { "id": "e_wolf", "lane": 5, "dmg": 1, "lock": true }
+  ],
+  "foes": [{ "p": 1, "threat": 3, "top": ["e_direwolf"] }],
+  "intents": [{ "p": 1, "id": "e_wolf" }, { "p": 2, "id": "e_direwolf", "hidden": true }],
+  "ops": [["play", 1, "d_tracker", "a2"], ["resolve"]]
+}

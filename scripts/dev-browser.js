@@ -5,7 +5,10 @@
 //   --base URL       the server (default http://127.0.0.1:8787), which needs DEV_KEY as for scripts/dev.js
 //   --enc ID         start a single battle against this encounter (default scrappers); --run ASC starts a Full run instead
 //   --rulers ID,ID   rulers for the seats
-//   --tools          open the Dev tools bar
+//   --scenario FILE  build the battle from a scenario file instead (docs/dev-tools.md); --enc and --rulers then add to it
+//   --tools          open the Dev tools panel (otherwise even its button is hidden, so the screen is exactly a player's)
+//   --tab NAME       the panel's tab: battle, cards, units, foes, scen, run
+//   --ai             AI teammates play every seat, yours too
 //   --eval JS        run this in the page after the start (repeatable), e.g. "DEV.give('d_tracker')"
 //   --wait MS        wait this long before the screenshot (default 1500)
 //   --shot FILE      the screenshot (default dev-shot.png in the scratch folder or the current folder)
@@ -53,7 +56,14 @@ async function dev(method, p, body) {
   else {
     const start = { mode: opt('run') ? 'run' : 'battle', asc: +(opt('run') || 1), enc: opt('enc') || 'scrappers', tools: flag('tools'), speed: 'fast' };
     if (opt('rulers')) start.rulers = opt('rulers').split(',');
-    await page.evaluate(o => { window.DEV.start(o); }, start);
+    if (opt('scenario')) {
+      const t = fs.readFileSync(opt('scenario'), 'utf8'), sc = opt('scenario').endsWith('.js') ? require('vm').runInNewContext('(' + t.trim().replace(/;$/, '') + ')') : JSON.parse(t);
+      if (opt('enc')) sc.enc = opt('enc'); if (start.rulers) sc.rulers = start.rulers;
+      await page.evaluate(([sc, tools]) => { window.DEMO.UI.tools = tools; window.DEV.scenario(sc); window.DEV.speed('fast'); }, [sc, start.tools]);
+    } else await page.evaluate(o => { window.DEV.start(o); }, start);
+    if (opt('tab')) await page.evaluate(t => { window.DEMO.UI.dvTab = t; window.DEMO.render(); }, opt('tab'));
+    if (flag('ai')) await page.evaluate(() => window.DEV.ai(true));
+    if (!start.tools) await page.addStyleTag({ content: '[data-a="tools"]{display:none!important}' });
     await page.waitForTimeout(500);
     for (const js of all('eval')) { const out = await page.evaluate(js).catch(e => 'error: ' + e.message); console.log(`> ${js}\n${out === undefined ? '' : JSON.stringify(out)}`); }
   }

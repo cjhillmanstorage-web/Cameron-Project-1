@@ -44,6 +44,7 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 | `public/net.js`, `public/room.js` | Host ↔ player sync, lobby connection. |
 | `src/worker.js` | Cloudflare Worker: serves `public/`, Lobby and Accounts Durable Objects. Relays only; never runs the game. |
 | `scripts/sim.js` | Headless playtests and balance numbers. |
+| `public/devkit.js` | Developer kit: set a battle up in any state (scenarios), shared by the Dev tools, `DEV` and the scripts. |
 | `scripts/dev.js`, `scripts/dev-browser.js` | Developer tools: accounts and roles, card lookup, one AI battle with a log, headless browser with screenshots. |
 | `docs/` | Design docs: faction redesign, mechanics research, card reference, music prompts. |
 | `mockups/` | Visual mock-ups and screenshots. |
@@ -53,7 +54,7 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 - **Branches:** `DTMainBuild` is the main build branch. Cloudflare deploys the repository's default branch automatically; don't deploy mid-game.
 - **Run locally:** `npm install`, then `npm run dev`, open <http://localhost:8787> in two browsers.
 - **Balance:** `node scripts/sim.js --games 40 --cards`; encounter power: `node scripts/sim.js --mode battle --games 4 --power`; table check: `node scripts/sim.js --check`.
-- **Testing:** developer accounts get the in-game Dev tools and the `DEV` console; see `docs/dev-tools.md`. Locally: `node scripts/dev.js keygen`, `npm run dev`, then `node scripts/dev-browser.js --enc wolves --tools --shot shot.png` (signs in as Claude-Dev).
+- **Testing:** developer accounts get the in-game Dev tools panel and the `DEV` console; any situation can be written as a **scenario** (`docs/dev-tools.md`, `public/devkit.js`). Headless: `node scripts/dev.js battle --scenario FILE --show`. In a browser: `node scripts/dev.js keygen`, `npm run dev`, then `node scripts/dev-browser.js --scenario FILE --shot shot.png` (signs in as Claude-Dev).
 - **Commit messages:** short, plain sentence describing the player-visible result (see `git log`).
 - **Card text:** plain, consistent templating; it must never run under the Atk and Def gems.
 
@@ -63,10 +64,12 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 - Day/Night was replaced by **Rooted** (Lómen).
 - Purity was removed from Drakengarde.
 - Life amounts were kept unchanged in the balance pass of 2026-12-14.
+- From 2026-12-18 `scripts/sim.js` plays on the ring table, as the game does (`FLAT=1` for the old board). Earlier sim numbers were on the straight board.
 
 ## Thread log
 
 Add one line per thread that finished something notable: date, topic, outcome.
 
 - 2026-12-17: Master thread created (this file).
+- 2026-12-18: Dev tools panel floats (no layout change), many more tools, scenarios (`public/devkit.js`), sim on the ring.
 - 2026-12-17: Developer tools: dev role and `/api/dev/` (DEV_KEY secret), in-game Dev tools and `DEV` console for developers only, `scripts/dev.js`, `scripts/dev-browser.js`.

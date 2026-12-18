@@ -1001,6 +1001,30 @@
     }
     return '';
   };
+  // One revealed enemy card as an intent: where it goes and what it aims at. taken and takenEn are the enemy and ally spaces
+  // other intents this round already claimed (they are updated). Used by E.reveal and by the developer tools.
+  E.makeIntent = (G, uid, fk, pi, taken = new Set(), takenEn = new Set()) => {
+    const d = D(G.c[uid].id);
+    const I = { uid, foe: fk, for: pi, speed: d.speed, lane: null, side: null, tgt: null, done: false, why: '' };
+    if (d.type === 'unit') { const r = E.placeLane(G, d, pi, taken); I.lane = r.lane; I.why = r.why; if (I.lane != null) { taken.add(I.lane); I.side = 'e'; } }
+    else if (d.type === 'enchant' && d.place === 'allyGap') {
+      // A trap: the empty ally space furthest along its tie arrow with nothing on it yet.
+      const ts = seatSort(G, pi, d.tie), free = E.lanesOf(G, pi).filter(l => !takenEn.has(l) && !G.ally[l] && !G.aen[l]).sort(ts);
+      const any = free.length ? free : E.lanesOf(G, pi).filter(l => !takenEn.has(l)).sort(ts);
+      I.lane = any[0]; I.side = 'a'; takenEn.add(I.lane); I.why = free.length ? `The ${dirWord(d.tie)} empty ally space (${d.tie}), where a unit may step` : `No empty ally space, so the ${dirWord(d.tie)} space (${d.tie})`;
+    }
+    else if (d.type === 'enchant') {
+      const lanes = E.lanesOf(G, pi).filter(l => !takenEn.has(l)), ts = seatSort(G, pi, d.tie);
+      const withU = lanes.filter(l => E.visA(G, l));
+      if (withU.length) {
+        const m = Math.max(...withU.map(l => E.stats(G, G.ally[l]).atk)), b = withU.filter(l => E.stats(G, G.ally[l]).atk === m).sort(ts);
+        I.lane = b[0]; I.why = `On the space of ${E.cname(G, G.ally[b[0]])} (${E.ln(b[0])}): the highest Atk (${m}) in ${whose(G, pi)}${tieNote(b.length, d.tie)}`;
+      } else { I.lane = lanes.sort(ts)[0]; I.why = `No units in ${whose(G, pi)}, so the ${dirWord(d.tie)} ally space (${d.tie})`; }
+      I.side = 'a'; takenEn.add(I.lane);
+    }
+    if (d.pick) { I.tgt = E.enemyPick(G, d.pick, pi, d.tie); I.why = E.pickWhy(G, d, pi, I.tgt); }
+    return I;
+  };
   E.reveal = G => {
     const carry = G.intents.filter(I => I.locked && !I.done).map(I => ({ ...I, locked: false, carried: true }));
     const nCarry = carry.length; G.intents = carry; const taken = new Set(carry.filter(I => I.side === 'e' && I.lane != null).map(I => I.lane)), takenEn = new Set();
@@ -1012,24 +1036,7 @@
         if (n > 0) { if (!f.deck.length) break; if (spent + (D(G.c[f.deck[0]].id).tc || 1) > E.threatOf(G, fk, pi)) break; }
         const uid = drawFoe(G, fk); if (!uid) break;
         const d = D(G.c[uid].id); spent += d.tc || 1; n++;
-        const I = { uid, foe: fk, for: pi, speed: d.speed, lane: null, side: null, tgt: null, done: false, why: '' };
-        if (d.type === 'unit') { const r = E.placeLane(G, d, pi, taken); I.lane = r.lane; I.why = r.why; if (I.lane != null) { taken.add(I.lane); I.side = 'e'; } }
-        else if (d.type === 'enchant' && d.place === 'allyGap') {
-          // A trap: the empty ally space furthest along its tie arrow with nothing on it yet.
-          const ts = seatSort(G, pi, d.tie), free = E.lanesOf(G, pi).filter(l => !takenEn.has(l) && !G.ally[l] && !G.aen[l]).sort(ts);
-          const any = free.length ? free : E.lanesOf(G, pi).filter(l => !takenEn.has(l)).sort(ts);
-          I.lane = any[0]; I.side = 'a'; takenEn.add(I.lane); I.why = free.length ? `The ${dirWord(d.tie)} empty ally space (${d.tie}), where a unit may step` : `No empty ally space, so the ${dirWord(d.tie)} space (${d.tie})`;
-        }
-        else if (d.type === 'enchant') {
-          const lanes = E.lanesOf(G, pi).filter(l => !takenEn.has(l)), ts = seatSort(G, pi, d.tie);
-          const withU = lanes.filter(l => E.visA(G, l));
-          if (withU.length) {
-            const m = Math.max(...withU.map(l => E.stats(G, G.ally[l]).atk)), b = withU.filter(l => E.stats(G, G.ally[l]).atk === m).sort(ts);
-            I.lane = b[0]; I.why = `On the space of ${E.cname(G, G.ally[b[0]])} (${E.ln(b[0])}): the highest Atk (${m}) in ${whose(G, pi)}${tieNote(b.length, d.tie)}`;
-          } else { I.lane = lanes.sort(ts)[0]; I.why = `No units in ${whose(G, pi)}, so the ${dirWord(d.tie)} ally space (${d.tie})`; }
-          I.side = 'a'; takenEn.add(I.lane);
-        }
-        if (d.pick) { I.tgt = E.enemyPick(G, d.pick, pi, d.tie); I.why = E.pickWhy(G, d, pi, I.tgt); }
+        const I = E.makeIntent(G, uid, fk, pi, taken, takenEn);
         G.c[uid].zone = 'intent'; G.intents.push(I);
         log(G, `${E.who(G, fk)} reveals ${d.name} (${d.speed}) for ${G.players[pi].name}.`);
       }

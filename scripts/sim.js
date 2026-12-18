@@ -8,6 +8,7 @@
 //   --cards          print per-card statistics
 //   --seed N         base seed
 //   --enc IDS        battle mode: only these encounters (comma-separated)
+//   FLAT=1           play on the old straight board (the game itself always uses the ring table)
 //   --power          battle mode: print each encounter's power rating and compare it with the campaign table
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -28,7 +29,7 @@ function load() {
 function makeBot(X) {
   const { E } = X, { main } = X.BOT.make(X);
   function battle(cfg, stats) {
-    const G = E.newBattle({ ...cfg, ring: !!process.env.RING }); G.sim = true; G.auto = true;
+    const G = E.newBattle({ ...cfg, ring: !process.env.FLAT }); G.sim = true; G.auto = true;
     for (const P of G.players) E.mulligan(G, P.i, []);
     for (let n = 0; n < 20000; n++) {
       if (G.phase === 'won' || G.phase === 'lost') break;

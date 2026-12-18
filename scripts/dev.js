@@ -17,11 +17,12 @@
 //   node scripts/dev.js battle [options]            AI teammates play one battle; prints the log and the board
 //     --enc ID  --rulers ID,ID  --seed N  --rounds N (stop after round N)  --life N
 //     --hand ID,ID (added to P1's hand)  --board ID@LANE,ID@LANE (enemy units placed at the start)
+//     --scenario FILE (any situation: docs/dev-tools.md)  --show (set it up and print it, don't play)
 //     --state FILE (continue a game copied with the in-game "Copy state")  --save FILE  --quiet (no log)
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
-const BOOL = ['dev', 'quiet', 'force', 'json'];
+const BOOL = ['dev', 'quiet', 'force', 'json', 'show'];
 const args = process.argv.slice(2), cmd = args[0];
 const pos = args.filter((a, i) => i > 0 && !a.startsWith('--') && !(args[i - 1].startsWith('--') && !BOOL.includes(args[i - 1].slice(2))));
 const opt = k => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : null; }, flag = k => args.includes('--' + k);
@@ -31,7 +32,7 @@ const die = m => { console.error(m); process.exit(1); };
 function load() {
   const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, Boolean, Infinity, isNaN, parseInt, parseFloat, Error, Symbol };
   ctx.globalThis = ctx; vm.createContext(ctx);
-  for (const f of ['cardkit.js', 'fac/D.js', 'fac/A.js', 'fac/I.js', 'fac/L.js', 'fac/W.js', 'foes.js', 'cards.js', 'campaign.js', 'engine.js', 'bot.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['cardkit.js', 'fac/D.js', 'fac/A.js', 'fac/I.js', 'fac/L.js', 'fac/W.js', 'foes.js', 'cards.js', 'campaign.js', 'engine.js', 'bot.js', 'devkit.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', f), 'utf8'), ctx, { filename: f });
   return ctx;
 }
 
@@ -109,34 +110,45 @@ function encCmd(id) {
 // ---------- one battle, played by the AI ----------
 function board(X, G) {
   const { E } = X, D = id => X.CARDS[id];
-  const unit = u => { if (!u) return '·'; const s = E.stats(G, u); return `${D(G.c[u].id).name} ${s.atk}/${s.rem}${G.c[u].hidden ? ' (face down)' : ''}`; };
-  const out = [`Round ${G.round}, ${G.phase}. Party life ${G.life}/${G.lifeMax}, enemy life ${G.elife}/${G.emax}.`];
+  const unit = u => {
+    if (!u) return '·'; const s = E.stats(G, u), c = G.c[u], st = c.st || {};
+    const tags = [...s.kw, ...['shield', 'emp', 'weak', 'exp'].filter(k => st[k]).map(k => k + ' ' + st[k]), st.stun ? 'stunned' : '', E.locked(G, u) ? 'Locked' : '', c.hidden ? 'face down' : '', c.entered === G.round ? 'new' : ''].filter(Boolean);
+    return `${D(c.id).name} ${s.atk}/${s.rem}${tags.length ? ' [' + tags.join(', ') + ']' : ''}`;
+  };
+  const out = [`Round ${G.round}, ${G.phase}. Party life ${G.life}/${G.lifeMax}, enemy life ${G.elife}/${G.emax}.${G.monarch != null ? ` Monarch: P${G.monarch + 1}.` : ''}`];
   for (let l = 0; l < G.N; l++) {
     if (!G.ally[l] && !G.enemy[l] && !G.aen[l] && !G.een[l]) continue;
-    out.push(`  lane ${String(l + 1).padStart(2)} (${G.lanes[l].owners.map(p => 'P' + (p + 1)).join('+')}): ${unit(G.ally[l]).padEnd(30)} vs ${unit(G.enemy[l])}`);
+    out.push(`  lane ${String(l + 1).padStart(2)} (${G.lanes[l].owners.map(p => 'P' + (p + 1)).join('+')}): ${unit(G.ally[l]).padEnd(44)} vs ${unit(G.enemy[l])}${G.aen[l] ? '  (friendly space: ' + D(G.c[G.aen[l]].id).name + ')' : ''}${G.een[l] ? '  (enemy space: ' + D(G.c[G.een[l]].id).name + ')' : ''}`);
   }
-  for (const P of G.players) out.push(`  ${P.name} (${P.ruler}): mana ${P.mana}/${P.max}, hand ${P.hand.map(u => D(G.c[u].id).name).join(', ') || 'empty'}; deck ${P.deck.length}, grave ${P.grave.length}`);
+  const its = G.intents.filter(I => !I.done).map((I, i) => `${I.hidden ? '(hidden) ' : ''}${D(G.c[I.uid].id).name} for P${I.for + 1}${I.lane != null ? ' at ' + (I.side || 'e') + (I.lane + 1) : ''}${I.locked ? ' (Locked)' : ''}`);
+  if (its.length) out.push('  Intents: ' + its.join('; '));
+  for (const P of G.players) out.push(`  ${P.name} (${P.ruler}): mana ${P.mana}/${P.max}, hand ${P.hand.map(u => D(G.c[u].id).name).join(', ') || 'empty'}; deck ${P.deck.length}, grave ${P.grave.length}${P.insight ? ', insight ' + P.insight : ''}${P.edicts.length ? ', edicts ' + P.edicts.map(u => D(G.c[u].id).name).join(', ') : ''}`);
   return out.join('\n');
 }
+// A scenario file: JSON (or a .js file whose last expression is the object).
+function readScenario(f) { const t = fs.readFileSync(f, 'utf8'); return f.endsWith('.js') ? vm.runInNewContext('(' + t.trim().replace(/;$/, '') + ')') : JSON.parse(t); }
 function battleCmd() {
-  const X = load(), { E } = X, bot = X.BOT.make(X);
+  const X = load(), { E, DEVKIT: K } = X, bot = X.BOT.make(X);
   let G;
-  if (opt('state')) {
-    const raw = JSON.parse(fs.readFileSync(opt('state'), 'utf8')); G = raw.G || raw;
-    if (!G || !G.players || !G.c) die('That file holds no game state.');
-  } else {
-    const rulers = (opt('rulers') || X.RULERS.slice(0, 2).map(r => r.id).join(',')).split(',').map(id => X.RULERS.find(r => r.id === id) || die(`No ruler ${id}. Rulers: ${X.RULERS.map(r => r.id).join(', ')}`));
-    const enc = opt('enc') || 'scrappers'; if (!X.ENCOUNTERS.some(e => e.id === enc)) die(`No encounter ${enc}. Try: node scripts/dev.js enc`);
-    const life = +(opt('life') || 30 * rulers.length);
-    const players = rulers.map((r, i) => ({ name: 'P' + (i + 1), faction: r.fac, ruler: r.id, deck: (X.STARTERS[r.id] || X.STARTERS[r.fac]).slice() }));
-    G = E.newBattle({ players, enc, life, lifeMax: Math.max(life, 30 * rulers.length), seed: +(opt('seed') || 1), ring: true });
-    for (const id of (opt('hand') || '').split(',').filter(Boolean)) { if (!X.CARDS[id]) die('No card ' + id); const u = E.mk(G, id, 0); G.c[u].zone = 'hand'; G.players[0].hand.push(u); }
-    for (const p of (opt('board') || '').split(',').filter(Boolean)) {
-      const [id, lane] = p.split('@'); if (!X.CARDS[id]) die('No card ' + id);
-      const l = (+lane || 1) - 1, pi = G.lanes[l] ? G.lanes[l].owners[0] : 0, u = E.mk(G, id, E.foeFor(G, pi)); G.c[u].for = pi; E.enter(G, u, 'e', l); G.c[u].entered = 0;
+  try {
+    if (opt('state')) {
+      const raw = JSON.parse(fs.readFileSync(opt('state'), 'utf8')); G = raw.G || raw;
+      if (!G || !G.players || !G.c) die('That file holds no game state.');
+      if (opt('scenario')) K.apply(G, readScenario(opt('scenario')));
+    } else {
+      const sc = opt('scenario') ? readScenario(opt('scenario')) : {};
+      if (opt('enc')) sc.enc = opt('enc');
+      if (opt('rulers')) sc.rulers = opt('rulers').split(',');
+      if (opt('seed')) sc.seed = +opt('seed');
+      if (opt('life')) sc.life = +opt('life');
+      const hand = (opt('hand') || '').split(',').filter(Boolean);
+      if (hand.length) { sc.players = sc.players || []; sc.players[0] = { ...(sc.players[0] || {}), hand: [...((sc.players[0] || {}).hand || []), ...hand] }; }
+      const foes = (opt('board') || '').split(',').filter(Boolean).map(x => { const [id, lane] = x.split('@'); return { id, lane: +lane || null }; });
+      if (foes.length) sc.enemy = [...(sc.enemy || []), ...foes];
+      G = K.battleFrom(sc);
     }
-    G.pend = [];
-  }
+  } catch (e) { die('Scenario: ' + e.message); }
+  if (flag('show') || opt('rounds') === '0') { console.log(board(X, G)); console.log('\nTargets and ops: docs/dev-tools.md'); return; }
   G.auto = true;
   if (G.phase === 'mull') for (const P of G.players) E.mulligan(G, P.i, []);
   const stop = +(opt('rounds') || 30), quiet = flag('quiet');

@@ -361,6 +361,7 @@ body.w3::before,body.w3::after{display:none}
 .w3 .pile>span:last-child{font-family:var(--tiny);font-size:10px;font-weight:400;color:var(--ink2);text-shadow:0 2px 0 #000}
 .w3 .pstat i{border-radius:0;border:2px solid #05040a;font-family:var(--tiny);font-size:9px;font-weight:400}
 .w3 .tools{border-radius:0}
+.w3 .game.table>.devpanel{position:fixed;z-index:50}
 
 /* ---------- the board: invisible boxes over the 3D spaces ---------- */
 .w3 .boardwrap{overflow:visible;padding:0;perspective:none;touch-action:none;cursor:grab}

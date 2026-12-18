@@ -240,8 +240,21 @@ table.deck .b{min-height:36px;min-width:40px;padding:2px 10px}
 .rulechip b{font-family:var(--display);color:var(--gold2)}.rulechip i{font-style:normal;font-weight:800;color:var(--bad)}
 .tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(0,0,0,.3);border-radius:10px;padding:6px 10px;border:1px dashed var(--line2)}
 .tools .b{min-height:36px;font-size:15px}
-.tools .trow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}
-.tools input{font:inherit;font-size:14px}
+/* Dev tools: a floating window over the battle. It is out of the page's flow, so nothing on the table moves when it opens. */
+.devpanel{position:fixed;top:calc(var(--toph,58px) + 8px);right:10px;z-index:40;width:min(600px,calc(100vw - 20px));max-height:calc(100dvh - var(--toph,58px) - 20px);display:flex;flex-direction:column;
+  background:rgba(18,14,10,.94);border:1px dashed var(--line2);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.6);font-size:14px}
+.devpanel.left{right:auto;left:10px}
+.devpanel.min{width:auto}
+.devpanel .dvhead{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line2)}
+.devpanel .dvtabs{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px 0}
+.devpanel .dvbody{overflow:auto;padding:6px 10px 10px}
+.devpanel .dvrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.devpanel .b{min-height:30px;font-size:13px;padding:4px 9px}
+.devpanel .dvf,.devpanel .dvc{display:inline-flex;align-items:center;gap:4px;color:var(--ink2)}
+.devpanel input,.devpanel select,.devpanel textarea{font:inherit;font-size:13px;background:#120e0b;color:var(--ink);border:1px solid #574631;border-radius:5px;padding:3px 5px}
+.devpanel input[type=number]{width:5.5em}
+.devpanel textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:12px}
+.devpanel p{margin:4px 0}
 
 /* the players' shared life: a flask of light */
 .lifeorb{--d:118px;position:relative;isolation:isolate;flex:none;width:var(--d);height:var(--d);border-radius:50%;overflow:hidden;display:grid;place-items:center;transition:--p .7s ease;

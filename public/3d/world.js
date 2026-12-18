@@ -1130,6 +1130,8 @@ W.intro = function () {
   return true;
 };
 W.introOn = () => intro.on;
+// The developer tools jump straight into a battle: end the intro there and then.
+W.skipIntro = () => { if (intro.on) endIntro(); };
 function stepIntro(dt) {
   const t = intro.t += dt, T = intro.T, c = intro.cam;
   const stage = t >= INTRO.panel ? 2 : t >= INTRO.logo ? 1 : 0;
