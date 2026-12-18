@@ -6,11 +6,10 @@
 //   --enc ID         start a single battle against this encounter (default scrappers); --run ASC starts a Full run instead
 //   --rulers ID,ID   rulers for the seats
 //   --scenario FILE  build the battle from a scenario file instead (docs/dev-tools.md); --enc and --rulers then add to it
-//   --tools          open the Dev tools panel (otherwise even its button is hidden, so the screen is exactly a player's)
-//   --tab NAME       the panel's tab: battle, cards, units, foes, scen, run
 //   --ai             AI teammates play every seat, yours too
 //   --eval JS        run this in the page after the start (repeatable), e.g. "DEV.give('d_tracker')"
 //   --wait MS        wait this long before the screenshot (default 1500)
+//   --json           print the battle summary (devkit K.summary) as JSON at the end
 //   --shot FILE      the screenshot (default dev-shot.png in the scratch folder or the current folder)
 //   --size WxH       window size (default 1600x900)
 'use strict';
@@ -54,16 +53,15 @@ async function dev(method, p, body) {
   await page.waitForTimeout(800);
   if (!isDev) console.log(`${name} is not a developer: window.DEV is ${await page.evaluate(() => typeof window.DEV)}.`);
   else {
-    const start = { mode: opt('run') ? 'run' : 'battle', asc: +(opt('run') || 1), enc: opt('enc') || 'scrappers', tools: flag('tools'), speed: 'fast' };
+    const start = { mode: opt('run') ? 'run' : 'battle', asc: +(opt('run') || 1), enc: opt('enc') || 'scrappers', speed: 'fast' };
     if (opt('rulers')) start.rulers = opt('rulers').split(',');
     if (opt('scenario')) {
       const t = fs.readFileSync(opt('scenario'), 'utf8'), sc = opt('scenario').endsWith('.js') ? require('vm').runInNewContext('(' + t.trim().replace(/;$/, '') + ')') : JSON.parse(t);
       if (opt('enc')) sc.enc = opt('enc'); if (start.rulers) sc.rulers = start.rulers;
-      await page.evaluate(([sc, tools]) => { window.DEMO.UI.tools = tools; window.DEV.scenario(sc); window.DEV.speed('fast'); }, [sc, start.tools]);
+      await page.evaluate(sc => { window.DEV.scenario(sc); window.DEV.speed('fast'); }, Array.isArray(sc) ? sc[0] : sc);
     } else await page.evaluate(o => { window.DEV.start(o); }, start);
-    if (opt('tab')) await page.evaluate(t => { window.DEMO.UI.dvTab = t; window.DEMO.render(); }, opt('tab'));
     if (flag('ai')) await page.evaluate(() => window.DEV.ai(true));
-    if (!start.tools) await page.addStyleTag({ content: '[data-a="tools"]{display:none!important}' });
+
     await page.waitForTimeout(500);
     for (const js of all('eval')) { const out = await page.evaluate(js).catch(e => 'error: ' + e.message); console.log(`> ${js}\n${out === undefined ? '' : JSON.stringify(out)}`); }
   }
@@ -72,6 +70,7 @@ async function dev(method, p, body) {
   await page.screenshot({ path: shot });
   const G = await page.evaluate(() => window.DEMO.S.G && { round: window.DEMO.S.G.round, phase: window.DEMO.S.G.phase, life: window.DEMO.S.G.life, elife: window.DEMO.S.G.elife });
   console.log(`Screenshot: ${path.resolve(shot)}${G ? `\nBattle: round ${G.round}, ${G.phase}, party life ${G.life}, enemy life ${G.elife}` : ''}`);
+  if (flag('json')) console.log(JSON.stringify(await page.evaluate(() => window.DEV && window.DEMO.S.G ? window.DEV.summary() : null)));
   if (errs.length) console.log('\nErrors in the page:\n  ' + errs.join('\n  '));
   await browser.close();
   process.exitCode = errs.length ? 2 : 0;

@@ -54,7 +54,7 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 - **Branches:** `DTMainBuild` is the main build branch. Cloudflare deploys the repository's default branch automatically; don't deploy mid-game.
 - **Run locally:** `npm install`, then `npm run dev`, open <http://localhost:8787> in two browsers.
 - **Balance:** `node scripts/sim.js --games 40 --cards`; encounter power: `node scripts/sim.js --mode battle --games 4 --power`; table check: `node scripts/sim.js --check`.
-- **Testing:** developer accounts get the in-game Dev tools panel and the `DEV` console; any situation can be written as a **scenario** (`docs/dev-tools.md`, `public/devkit.js`). Headless: `node scripts/dev.js battle --scenario FILE --show`. In a browser: `node scripts/dev.js keygen`, `npm run dev`, then `node scripts/dev-browser.js --scenario FILE --shot shot.png` (signs in as Claude-Dev).
+- **Testing (dev tools are for Claude, not people: favour speed and machine-readable output):** write a **scenario** with `expect` in `scripts/scenarios/` and run `node scripts/dev.js test` (headless, ms). `dev.js battle --scenario FILE --json` for the state; `dev-browser.js` only for things the page does. See `docs/dev-tools.md`.
 - **Commit messages:** short, plain sentence describing the player-visible result (see `git log`).
 - **Card text:** plain, consistent templating; it must never run under the Atk and Def gems.
 
@@ -71,5 +71,5 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 Add one line per thread that finished something notable: date, topic, outcome.
 
 - 2026-12-17: Master thread created (this file).
-- 2026-12-18: Dev tools panel floats (no layout change), many more tools, scenarios (`public/devkit.js`), sim on the ring.
+- 2026-12-18: Dev tools reworked for Claude: in-game panel removed (screen = a player's), scenarios with `expect`, `dev.js test`, JSON summaries, relative lanes (`P1:3`), sim on the ring.
 - 2026-12-17: Developer tools: dev role and `/api/dev/` (DEV_KEY secret), in-game Dev tools and `DEV` console for developers only, `scripts/dev.js`, `scripts/dev-browser.js`.

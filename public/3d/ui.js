@@ -73,7 +73,7 @@
   const FACS = ['D', 'A', 'I', 'L', 'W'];
   const defaultsP = i => { const f = FACS[i % FACS.length]; return { faction: f, ruler: RULERS.find(r => r.fac === f).id }; };
   let S = { screen: 'setup', setup: { n: 2, players: [0, 1, 2, 3].map(defaultsP), mode: 'run', enc: 'scrappers', asc: 1 }, run: null, G: null, evt: null, packs: null };
-  const UI = { dv: {}, order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
+  const UI = { order: {}, ordRound: 0, pi: 0, sel: null, hover: null, speed: 'normal', tools: false, paused: false, help: false, peek: false, mull: {}, undo: [], cd: null, pv: null, pvVer: -1, ver: 0, deckPi: 0 };
   try { const sp = localStorage.getItem('coop-demo-speed'); if (sp && SPEEDS[sp] != null) UI.speed = sp; } catch (e) { /* storage unavailable */ }
 
   // ---------- your collection: unlocked cards, rulers and saved decks ----------
@@ -726,7 +726,7 @@
     const ascl = R.mode === 'run' && R.ascension ? `<span class="asctag" title="Floors ${CAMPAIGN.floorsOf(R.ascension)[0]} to ${CAMPAIGN.floorsOf(R.ascension)[4]} of the Dragon Tower">Ascension ${R.ascension}${R.testFloor ? ` · viewing floor ${R.testFloor}` : ''}</span>` : '';
     return `${brand}${ascl}<ol class="track" aria-label="Run">${track}</ol><span class="grow"></span>
       ${isClient() ? '' : `<label class="sel small">Speed <select id="speed" data-a="speed">${Object.keys(SPEEDS).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${cap(k)}</option>`).join('')}</select></label>`}
-      ${pix}${S.screen === 'battle' && devAll() ? btn('tools', UI.tools ? 'Hide tools' : 'Dev tools', '', UI.tools ? 'on' : '') : ''}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
+      ${pix}${books}${isClient() ? '' : btn('quit', isHost() ? 'Back to the table' : 'Menu')}`;
   }
   // The online strip: the table, its seats, and how to invite people.
   function onlineBar() {
@@ -796,159 +796,6 @@
     const bombs = atLife.map(({ I, i }, k) => `<span class="lbomb ${D(G.c[I.uid].id).speed}" style="--k:${k}" data-h="i:${i}" data-ii="${i}" tabindex="0" aria-label="${esc(E.cname(G, I.uid))} will hit Party life for ${dmgOf(I) || 'some'}">${art(G.c[I.uid].id, 'lbart')}<i class="fuse" aria-hidden="true"></i><b>−${dmgOf(I) || '?'}</b></span>`).join('');
     return `<div class="lifewrap ${dmg ? 'threat' : ''}"><div class="lifeorb lifebox ally" style="--p:${pct}" aria-label="Party life ${G.life} of ${G.lifeMax}${dmg ? `, ${dmg} incoming` : ''}"><span class="liq" aria-hidden="true"></span>${band}<span class="lv"><b>${G.life}</b><small>${dmg ? `<em>−${dmg} incoming</em>` : `/ ${G.lifeMax}`}</small></span></div>${bombs}</div>
       <span class="olab">Party life</span>${pv ? `<div class="pv">${pvt}</div>` : ''}`;
-  }
-  // ---------- developer tools panel (docs/dev-tools.md) ----------
-  // A floating window over the battle: it covers part of the screen but moves nothing, so the layout stays as players see it.
-  // Every field keeps its value in UI.dv (by its data-dv name). The operations are DEVKIT's (public/devkit.js), so whatever
-  // the panel builds, a scenario or scripts/dev.js can build too.
-  const DV_TABS = [['battle', 'Battle'], ['cards', 'Cards'], ['units', 'Units'], ['foes', 'Foes'], ['scen', 'Scenario'], ['run', 'Run']];
-  const dvv = (k, d = '') => (UI.dv && UI.dv[k] != null ? UI.dv[k] : d);
-  const dIn = (k, label, o = {}) => `<label class="dvf ${o.cls || ''}">${label}<input data-dv="${k}" id="dv-${k}" type="${o.type || 'text'}" ${o.list ? `list="${o.list}"` : ''} ${o.size ? `size="${o.size}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} placeholder="${esc(o.ph || '')}" value="${esc(dvv(k))}"></label>`;
-  const dChk = (k, label) => `<label class="dvc"><input type="checkbox" data-dv="${k}" id="dv-${k}" ${dvv(k) ? 'checked' : ''}>${label}</label>`;
-  const dSel = (k, label, opts, d) => `<label class="dvf">${label}<select data-dv="${k}" id="dv-${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(dvv(k, d)) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const dBtn = (op, label, cls = '') => btn('dv', label, `data-v="${op}"`, cls);
-  const dRow = (...x) => `<div class="dvrow">${x.join('')}</div>`;
-  function toolsBar() {
-    const G = S.G, tab = UI.dvTab || 'battle', n = G ? G.players.length : 2;
-    const head = `<div class="dvhead"><b>Dev tools</b>${G ? dSel('p', 'Acting for', G.players.map((P, i) => [i + 1, `P${i + 1} · ${D(P.ruler).name}`]), UI.pi + 1) : ''}<span class="grow"></span>
-      ${dBtn('side', UI.dvSide === 'l' ? 'Move right' : 'Move left', 'small')}${dBtn('min', UI.dvMin ? 'Open' : 'Fold', 'small')}${btn('tools', 'Close', '', 'small')}</div>`;
-    if (UI.dvMin) return `<section class="devpanel min ${UI.dvSide === 'l' ? 'left' : ''}" aria-label="Dev tools">${head}</section>`;
-    const tabs = `<div class="dvtabs" role="tablist">${DV_TABS.map(([k, t]) => btn('dvtab', t, `data-v="${k}" role="tab" aria-selected="${tab === k}"`, tab === k ? 'on' : '')).join('')}</div>`;
-    const lanes = G ? G.N : 28, cardIn = dIn('card', 'Card', { list: 'tcards', size: 20, ph: 'name or id' }) + devList();
-    let body = '';
-    if (tab === 'battle') body = [
-      dRow(btn('t-pause', UI.paused ? 'Resume Queue' : 'Pause Queue', '', UI.paused ? 'on' : ''), btn('t-step', 'Step once'), dBtn('resolve', 'Resolve Queue')),
-      dRow('<span class="lbl">Skip to</span>', dBtn('skip:main', 'Next Main Phase'), dBtn('skip:enemy', 'Enemy Phase'), dBtn('skip:end', 'End of round')),
-      dRow(dIn('round', 'Round', { type: 'number', min: 1, ph: G ? G.round : '' }), dBtn('round', 'Set')),
-      dRow(dIn('life', 'Party life', { type: 'number', min: 0, ph: G ? G.life : '' }), dIn('lifeMax', 'max', { type: 'number', min: 1, ph: G ? G.lifeMax : '' }), dIn('elife', 'Enemy life', { type: 'number', min: 0, ph: G ? G.elife : '' }), dIn('emax', 'max', { type: 'number', min: 1, ph: G ? G.emax : '' }), dBtn('life', 'Set')),
-      dRow(btn('t-heal', 'Heal players'), btn('t-edmg', 'Enemy life −5'), btn('t-win', 'Win battle'), btn('t-lose', 'Lose battle')),
-      dRow(dBtn('ai', UI.devAI ? 'AI plays every seat: on' : 'AI plays every seat', UI.devAI ? 'on' : ''), btn('t-peek', UI.peek ? 'Hide foe decks' : 'Peek at foe decks', '', UI.peek ? 'on' : ''), dBtn('seed', 'New random seed')),
-      '<p class="muted small">Undo takes back each change. Speed is in the top bar.</p>'].join('');
-    else if (tab === 'cards') body = [
-      dRow(cardIn, dSel('where', 'to', [['hand', 'Hand'], ['top', 'Top of deck'], ['bottom', 'Bottom of deck'], ['shuffle', 'Shuffled into deck'], ['grave', 'Graveyard'], ['sig', 'Ruler Zone'], ['edict', 'Proclaimed as an Edict'], ['curse', 'Shuffled in as a Curse']], 'hand'), dIn('times', '×', { type: 'number', min: 1, size: 2, ph: '1' }), dBtn('add', 'Add', 'primary')),
-      dRow(btn('t-draw', 'Draw a card'), dBtn('empty:hand', 'Empty hand'), dBtn('empty:deck', 'Empty deck'), dBtn('empty:grave', 'Empty Graveyard'), dBtn('empty:edicts', 'Remove Edicts')),
-      dRow(dIn('mana', 'Mana', { type: 'number', min: 0, ph: G ? G.players[UI.pi].mana : '' }), dIn('max', 'max', { type: 'number', min: 0, ph: G ? G.players[UI.pi].max : '' }), dIn('insight', 'Insight', { type: 'number', min: 0, ph: G ? G.players[UI.pi].insight : '' }), dIn('overload', 'Overload', { type: 'number', min: 0, ph: G ? G.players[UI.pi].overload : '' }), dBtn('player', 'Set')),
-      dRow(dBtn('mana10', 'Mana 10'), btn('t-mana', '+1 mana'), btn('t-max', '+1 max mana'), dBtn('crown', 'Make Monarch')),
-      G ? `<p class="muted small">Targets for the selected card: ${esc(devTry(() => DEVKIT.targets(G, UI.pi + 1, devCardId()).join(', ')) || 'add it to the hand first')}</p>` : '',
-      dRow(dIn('tgt', 'Play it at', { size: 8, ph: 'a3, e3, i2…' }), dChk('free', 'free'), dBtn('play', 'Play the card'), dBtn('burn', 'Burn it'))].join('');
-    else if (tab === 'units') body = [
-      dRow(cardIn, dSel('side', 'side', [['e', 'Enemy'], ['a', 'Friendly']], 'e'), dIn('lane', 'Lane', { type: 'number', min: 1, ph: `1–${lanes} (any)` })),
-      dRow(dIn('dmg', 'Damage', { type: 'number', min: 0, size: 3 }), dIn('atk', '+Atk', { type: 'number', size: 3 }), dIn('def', '+Def', { type: 'number', size: 3 }), dIn('kw', 'Keywords', { size: 16, ph: 'Guard, Swift' }), dChk('round', 'this round only')),
-      dRow(dIn('shield', 'Shield', { type: 'number', min: 0, size: 3 }), dIn('emp', 'Empower', { type: 'number', min: 0, size: 3 }), dIn('weak', 'Weaken', { type: 'number', min: 0, size: 3 }), dIn('exp', 'Expose', { type: 'number', min: 0, size: 3 }), dChk('stun', 'Stunned'), dChk('lock', 'Locked')),
-      dRow(dChk('fresh', 'entered this round'), dChk('hidden', 'face down'), dChk('triggers', 'run its on-play'), dChk('replace', 'replace what is there'), dBtn('unit', 'Put unit', 'primary'), dBtn('space', 'Put on space')),
-      `<p class="muted small">Change a unit on the board: name it by space (a3 = friendly lane 3, e3 = enemy lane 3). The options above apply to it.</p>`,
-      dRow(dIn('ref', 'Unit', { size: 5, ph: 'e3' }), dBtn('set', 'Change'), dIn('to', 'to lane', { type: 'number', min: 1, size: 3 }), dBtn('move', 'Move'), dIn('n', 'by', { type: 'number', min: 1, size: 3 }), dBtn('hurt', 'Damage'), dBtn('kill', 'Destroy'), dBtn('remove', 'Remove')),
-      dRow(dBtn('ready', 'Ready it (can Mobilise)'), dIn('atkt', 'Mobilise at', { size: 5, ph: 'e3 or l3' }), dBtn('mob', 'Attack'), dBtn('mobmove', 'Move to "to lane"'), dBtn('abil', 'Use its Order')),
-      dRow(dBtn('clear:e', 'Clear enemy units'), dBtn('clear:a', 'Clear friendly units'))].join('');
-    else if (tab === 'foes') body = [
-      `<p class="muted small">For the foe facing the acting player.</p>`,
-      dRow(dIn('threat', 'Threat', { type: 'number', min: 1, size: 3 }), dBtn('threat', 'Set')),
-      dRow(dIn('fcard', 'Enemy card', { list: 'tcards', size: 20, ph: 'e_wolf' }), dChk('fhide', 'hidden'), dIn('flane', 'lane', { type: 'number', min: 1, size: 3, ph: 'auto' }), dBtn('intent', 'Reveal as an intent now', 'primary'), dBtn('ftop', 'Put on top of its deck')),
-      dRow(dBtn('clearI', 'Clear this player\'s intents'), dBtn('clearIall', 'Clear all intents'), dBtn('reveal', 'Reveal hidden intents'))].join('');
-    else if (tab === 'scen') body = [
-      `<p class="muted small">A scenario builds a whole situation at once (keys in docs/dev-tools.md). Apply it to this battle, or start a new battle from it (its enc and rulers).</p>`,
-      `<textarea data-dv="scen" id="dv-scen" rows="9" spellcheck="false" placeholder='{ "enemy": [{ "id": "e_direwolf", "lane": 3 }], "players": [{ "hand": ["d_tracker"], "mana": 5 }] }'>${esc(dvv('scen'))}</textarea>`,
-      dRow(dBtn('scen', 'Apply to this battle', 'primary'), dBtn('scennew', 'New battle from it'), dBtn('scenex', 'Example')),
-      dRow(dBtn('copy', 'Copy state'), dBtn('paste', 'Load state'), dBtn('scencopy', 'Copy as scenario'))].join('');
-    else if (tab === 'run') body = [
-      dRow(dSel('enc', 'Encounter', ENCOUNTERS.map(e => [e.id, e.name]), S.setup.enc), dBtn('battle', 'Start this battle', 'primary')),
-      dRow(dIn('asc', 'Ascension', { type: 'number', min: 1, size: 3, ph: '1' }), dBtn('newrun', 'Start a Full run')),
-      S.run && S.run.mode === 'run' ? dRow(`<label class="dvf">Floor <input id="tfloor" type="number" min="1" max="${CAMPAIGN.FLOORS}" value="${UI.tfloor || S.run.testFloor || curFloor() || 1}"></label>`, btn('t-floor', 'Jump to floor')) : '',
-      S.run ? dRow(dSel('ev', 'Event', EVENTS.map(e => [e.id, e.name]), EVENTS[0].id), dBtn('event', 'Go to this event'), dIn('won', 'Packs for', { type: 'number', min: 1, size: 3, ph: '5' }), dBtn('packs', 'battles won: open packs')) : '',
-      S.run ? dRow(dIn('rlife', 'Run life', { type: 'number', min: 1, size: 4, ph: S.run.life }), dBtn('rlife', 'Set')) : ''].join('');
-    return `<section class="devpanel ${UI.dvSide === 'l' ? 'left' : ''}" aria-label="Dev tools">${head}${tabs}<div class="dvbody">${body}</div></section>`;
-  }
-  // Every card by name, for the card boxes (built once).
-  let devListHTML = '';
-  function devList() {
-    if (!devListHTML) devListHTML = `<datalist id="tcards">${Object.values(CARDS).filter(d => d.type !== 'ruler' && d.name).sort((a, b) => a.name.localeCompare(b.name))
-      .map(d => `<option value="${esc(d.id)}">${esc(d.name)}${d.enemy ? ' (enemy)' : d.fac ? ' · ' + esc(FACTIONS[d.fac].name) : ''}</option>`).join('')}</datalist>`;
-    return devListHTML;
-  }
-  // A card from a card box: an id, or a name (exact first, then the first that starts with it).
-  function devCard(q) {
-    q = String(q || '').trim().toLowerCase(); if (!q) return null;
-    const all = Object.values(CARDS).filter(d => d.type !== 'ruler' && d.name);
-    return all.find(d => d.id.toLowerCase() === q) || all.find(d => d.name.toLowerCase() === q) || all.find(d => d.name.toLowerCase().startsWith(q)) || null;
-  }
-  const devCardId = (k = 'card') => { const d = devCard(dvv(k)); if (!d) throw new Error('Pick a card from the list first.'); return d.id; };
-  const devTry = f => { try { return f(); } catch (e) { return ''; } };
-  const num = k => { const v = dvv(k); return v === '' || v == null ? null : +v; };
-  // Runs one change on the battle. A change that fails is taken back whole, and says why.
-  function devRun(fn) {
-    const G = S.G; if (!G) { toast('Start a battle first (Run tab).'); return; }
-    const snap = JSON.stringify(G); let err = null;
-    act(() => { try { fn(G); } catch (e) { err = e; return false; } });
-    if (err) { S.G = JSON.parse(snap); changed(); render(); toast(esc(err.message)); }
-  }
-  function devScenario() { const t = String(dvv('scen')).trim(); if (!t) throw new Error('Write or paste a scenario first.'); try { return JSON.parse(t); } catch (e) { throw new Error('The scenario is not valid JSON: ' + e.message); } }
-  const DV_EXAMPLE = { enc: 'wolves', life: 20, players: [{ clearHand: true, hand: ['d_tracker'], mana: 5, max: 5 }], ally: [{ id: 'd_squire', lane: 3, dmg: 1, status: { shield: 2 } }], enemy: [{ id: 'e_direwolf', lane: 3 }, { id: 'e_wolf', lane: 4 }], intents: [{ p: 1, id: 'e_wolf' }] };
-  // Copy text, or show it to copy by hand.
-  const devCopy = (txt, what) => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(`${what} copied.`), () => { window.prompt(`Copy the ${what.toLowerCase()}:`, txt); });
-  function devAct(op) {
-    const K = window.DEVKIT, p = UI.pi + 1, opts = () => ({ dmg: num('dmg'), atk: num('atk') || 0, def: num('def') || 0, kw: String(dvv('kw')).split(',').map(x => x.trim()).filter(Boolean), until: dvv('round') ? 'round' : undefined,
-      status: { shield: num('shield') || 0, emp: num('emp') || 0, weak: num('weak') || 0, exp: num('exp') || 0, stun: !!dvv('stun') }, lock: !!dvv('lock'), fresh: !!dvv('fresh'), hidden: !!dvv('hidden'), triggers: !!dvv('triggers'), replace: !!dvv('replace'), p });
-    const [k, arg] = op.split(':');
-    switch (k) {
-      case 'side': UI.dvSide = UI.dvSide === 'l' ? 'r' : 'l'; break;
-      case 'min': UI.dvMin = !UI.dvMin; break;
-      case 'resolve': devRun(G => K.resolve(G)); return;
-      case 'skip': devRun(G => K.skip(G, arg)); return;
-      case 'round': devRun(G => K.battle(G, { round: num('round') })); return;
-      case 'life': devRun(G => K.battle(G, { life: num('life'), lifeMax: num('lifeMax'), elife: num('elife'), emax: num('emax') })); return;
-      case 'seed': devRun(G => K.battle(G, { seed: Math.floor(Math.random() * 2 ** 31) })); return;
-      case 'ai': UI.devAI = !UI.devAI; aiSoon(50); break;
-      case 'add': devRun(G => { const id = devCardId(); for (let i = 0; i < Math.max(1, Math.min(30, num('times') || 1)); i++) K.add(G, p, id, dvv('where', 'hand')); }); return;
-      case 'empty': devRun(G => K.empty(G, p, arg)); return;
-      case 'player': devRun(G => K.player(G, p, { mana: num('mana'), max: num('max'), insight: num('insight'), overload: num('overload') })); return;
-      case 'mana10': devRun(G => { const P = G.players[UI.pi]; K.player(G, p, { max: Math.max(P.max, 10), mana: Math.max(P.max, 10) }); }); return;
-      case 'crown': devRun(G => K.crown(G, p)); return;
-      case 'play': devRun(G => K.play(G, p, devCardId(), dvv('tgt') || null, { free: !!dvv('free') })); return;
-      case 'burn': devRun(G => K.burn(G, p, devCardId())); return;
-      case 'unit': devRun(G => K.unit(G, dvv('side', 'e'), devCardId(), num('lane'), opts())); return;
-      case 'space': devRun(G => { const l = num('lane'); if (!l) throw new Error('Give the lane of the space.'); K.space(G, dvv('side', 'e'), devCardId(), l, { p, hidden: !!dvv('hidden') }); }); return;
-      case 'set': devRun(G => K.set(G, dvv('ref'), opts())); return;
-      case 'move': devRun(G => K.move(G, dvv('ref'), num('to'))); return;
-      case 'hurt': devRun(G => K.hurt(G, dvv('ref'), num('n') || 1)); return;
-      case 'kill': devRun(G => K.kill(G, dvv('ref'))); return;
-      case 'remove': devRun(G => K.remove(G, dvv('ref'))); return;
-      case 'ready': devRun(G => K.set(G, dvv('ref'), { ready: true })); return;
-      case 'mob': devRun(G => K.mob(G, p, dvv('ref'), 'atk', dvv('atkt') || null)); return;
-      case 'mobmove': devRun(G => K.mob(G, p, dvv('ref'), 'move', num('to'))); return;
-      case 'abil': devRun(G => K.abil(G, p, dvv('ref'), dvv('tgt') || null)); return;
-      case 'clear': devRun(G => K.clear(G, arg)); return;
-      case 'threat': devRun(G => K.threat(G, p, num('threat') || 1)); return;
-      case 'intent': devRun(G => K.intent(G, p, devCardId('fcard'), { hidden: !!dvv('fhide'), lane: num('flane') })); return;
-      case 'ftop': devRun(G => K.foeTop(G, p, [devCardId('fcard')])); return;
-      case 'clearI': devRun(G => K.clearIntents(G, p)); return;
-      case 'clearIall': devRun(G => K.clearIntents(G)); return;
-      case 'reveal': devRun(G => K.revealAll(G)); return;
-      case 'scen': devRun(G => K.apply(G, devScenario())); return;
-      case 'scennew': try { DEVAPI.scenario(devScenario()); } catch (e) { toast(esc(e.message)); } return;
-      case 'scenex': UI.dv.scen = JSON.stringify(DV_EXAMPLE, null, 1); break;
-      case 'scencopy': if (S.G) devCopy(JSON.stringify(devAsScenario(S.G), null, 1), 'Scenario'); return;
-      case 'copy': if (S.G) devCopy(JSON.stringify({ v: 1, G: S.G, run: S.run }), 'Battle state'); return;
-      case 'paste': {
-        const txt = window.prompt('Paste a battle state (from Copy state):'); if (!txt) return;
-        let o; try { o = JSON.parse(txt); } catch (e) { toast('That isn\'t a battle state.'); return; }
-        try { DEVAPI.load(o); toast('Battle state loaded.'); } catch (e) { toast(esc(e.message)); } return; }
-      case 'battle': DEVAPI.start({ enc: dvv('enc', S.setup.enc), rulers: S.run ? S.run.players.map(x => x.ruler) : undefined, tools: true }); return;
-      case 'newrun': DEVAPI.start({ mode: 'run', asc: num('asc') || 1, rulers: S.run ? S.run.players.map(x => x.ruler) : undefined, tools: true }); return;
-      case 'event': { const R = S.run; if (!R) return; clearTimeout(timer); UI.cd = null; S.G = null; S.screen = 'event'; S.evt = { id: dvv('ev', EVENTS[0].id), choice: {}, offer: {}, picked: {}, stage: 'choose', result: '' }; aiEvent(); break; }
-      case 'packs': { const R = S.run; if (!R) return; clearTimeout(timer); UI.cd = null; R.won = Math.max(1, num('won') || 5); R.over = true; R.result = 'won'; openPacks(); return; }
-      case 'rlife': { const R = S.run, v = num('rlife'); if (!R || !(v > 0)) return; R.life = v; R.max = Math.max(R.max, v); if (S.G) { S.G.life = v; S.G.lifeMax = Math.max(S.G.lifeMax, v); changed(); } break; }
-      default: return;
-    }
-    render(); save();
-  }
-  // The battle as it stands, written as a scenario (the board, hands, numbers and intents; not decks or Graveyards).
-  function devAsScenario(G) {
-    const unit = u => { const c = G.c[u], s = E.stats(G, u), o = { id: c.id, lane: c.lane + 1 }; if (c.dmg) o.dmg = c.dmg; if (c.hidden) o.hidden = true; if (c.entered === G.round) o.fresh = true; for (const k of ['shield', 'emp', 'weak', 'exp']) if (c.st && c.st[k]) (o.status = o.status || {})[k] = c.st[k];
-      const m = (c.mods || []).reduce((a, x) => ({ atk: a.atk + (x.atk || 0), def: a.def + (x.def || 0), kw: [...a.kw, ...(x.kw || [])] }), { atk: 0, def: 0, kw: [] }); if (m.atk) o.atk = m.atk; if (m.def) o.def = m.def; if (m.kw.length) o.kw = [...new Set(m.kw)]; void s; return o; };
-    return { enc: G.enc, rulers: G.players.map(P => P.ruler), round: G.round, life: G.life, lifeMax: G.lifeMax, elife: G.elife, emax: G.emax,
-      players: G.players.map(P => ({ clearHand: true, hand: P.hand.map(u => G.c[u].id), mana: P.mana, max: P.max, insight: P.insight || undefined, monarch: G.monarch === P.i || undefined })),
-      ally: G.ally.filter(Boolean).map(unit), enemy: G.enemy.filter(Boolean).map(unit),
-      intents: G.intents.filter(I => !I.done).map(I => ({ p: I.for + 1, id: G.c[I.uid].id, hidden: I.hidden || undefined })) };
   }
   // Enemy intents for this round, as a row of tokens over the board.
   function intentsRail(G) {
@@ -1354,7 +1201,7 @@
   function battleView() {
     const G = S.G, pv = preview(), T = selTargets(), anywhere = T.length === 1 && T[0].k === 'none';
     const ph = G.phase === 'endmain' ? 'main' : G.phase;
-    return `<main class="game table ph-${ph}">${UI.tools ? toolsBar() : ''}
+    return `<main class="game table ph-${ph}">
       <section class="hud">${hudHTML(G, pv)}</section>
       <div class="lifec">${G.players.length > 1 ? `<div class="lside">${seatTabs(G)}</div>` : ''}${lifeOrb(G, pv)}</div>
       <div class="centre">${intentsRail(G)}
@@ -1811,9 +1658,9 @@
   let lastEvs = [];
   function render() {
     const app = $('#app');
-    const keep = {}; for (const s of ['.boardwrap', '.hand', '.side', '.log ol', '.devpanel .dvbody']) { const el = $(s); if (el) keep[s] = [el.scrollLeft, el.scrollTop]; }
+    const keep = {}; for (const s of ['.boardwrap', '.hand', '.side', '.log ol']) { const el = $(s); if (el) keep[s] = [el.scrollLeft, el.scrollTop]; }
     const focusA = document.activeElement && document.activeElement.dataset ? [document.activeElement.dataset.a, document.activeElement.dataset.uid, document.activeElement.dataset.i, document.activeElement.dataset.v] : null;
-    const inp = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    const inp = document.activeElement && document.activeElement.tagName === 'INPUT' ? [document.activeElement.id, document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     // A boss fell: every page whose player was seated then records the next Ascension as unlocked, once.
     { const R0 = S.run, u = R0 && R0.unlock; if (u && UI.unlockSeen !== R0.id) { UI.unlockSeen = R0.id;
       if (Array.isArray(u.who) && u.who.includes(myKey()) && u.asc <= CAMPAIGN.ASC && unlockAsc(u.asc)) setTimeout(() => toast(`<b>Ascension ${u.asc} unlocked.</b> ${CAMPAIGN.ready(u.asc) ? 'Pick it in the lobby next time.' : 'It is not built yet.'}`), 400); } }
@@ -2029,7 +1876,6 @@
     const a = t.dataset.a, G = S.G, st = S.setup;
     if (t.disabled) return;
     if (a.startsWith('db') && dbClick(a, t)) { render(); return; }
-    if (a === 'dv' || a === 'dvtab' || a.startsWith('t-')) { if (!devAll()) return; if (a === 'dv') { devAct(t.dataset.v); return; } if (a === 'dvtab') { UI.dvTab = t.dataset.v; render(); return; } if (!G && a !== 't-floor') return; }
     switch (a) {
       case 'spinl': if (W3) W3.turn(-1); return;
       case 'spinr': if (W3) W3.turn(1); return;
@@ -2070,7 +1916,6 @@
       case 'closepile-bg': if (e.target === t) UI.pile = null; else return; break;
       case 'closehelp-bg': if (e.target === t) UI.help = false; else return; break;
       case 'quit': UI.pile = null; if (isClient()) { leaveTable(); UI.menu = 'online'; return; } clearTimeout(timer); UI.menu = isHost() ? 'online' : 'main'; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null; UI.cd = null; if (isHost()) fixSeats(); save(); break;
-      case 'tools': if (!devAll()) return; UI.tools = !UI.tools; break;
       case 'stab': UI.stab = t.dataset.v; break;
       case 'ptab': UI.pi = +t.dataset.i; UI.sel = null; UI.focusLanes = true; break;
       case 'hand': {
@@ -2097,17 +1942,6 @@
       case 'mull': { if (!mySeat(UI.pi)) return; const u = t.dataset.uid, arr = UI.mull[UI.pi] = UI.mull[UI.pi] || []; const i = arr.indexOf(u); if (i >= 0) arr.splice(i, 1); else arr.push(u); break; }
       case 'mullgo': { doCmd({ k: 'mull', pi: UI.pi, uids: UI.mull[UI.pi] || [] }); if (!isClient() && S.G.phase !== 'mull') { UI.pi = firstMine(S.G); UI.focusLanes = true; } break; }
       case 'next': doCmd({ k: 'next' }); return;
-      case 't-pause': if (isClient()) return; UI.paused = !UI.paused; if (!UI.paused) schedule(50); break;
-      case 't-step': if (G.queue.length) E.resolveNext(G); else if (G.phase !== 'main') E.advance(G); changed(); break;
-      case 't-mana': act(() => { G.players[UI.pi].mana++; }); return;
-      case 't-max': act(() => { G.players[UI.pi].max++; G.players[UI.pi].mana++; }); return;
-      case 't-draw': act(() => { E.draw(G, UI.pi, 1); E.check(G); }); return;
-      case 't-heal': act(() => { G.life = G.lifeMax; }); return;
-      case 't-edmg': act(() => { G.elife -= 5; E.check(G); }); return;
-      case 't-win': act(() => { G.elife = 0; E.check(G); }); return;
-      case 't-lose': act(() => { G.life = 0; E.check(G); }); return;
-      case 't-peek': UI.peek = !UI.peek; break;
-      case 't-floor': { const el = $('#tfloor'); doCmd({ k: 't-floor', v: el ? +el.value : 1 }); UI.tfloor = ''; return; }
       case 'echoose': doCmd({ k: 'echoose', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'epick': doCmd({ k: 'epick', i: +t.dataset.i, v: t.dataset.v }); break;
       case 'eapply': doCmd({ k: 'eapply' }); break;
@@ -2121,14 +1955,11 @@
     }
     render();
   }
-  // A Dev tools field keeps its value across redraws.
-  function devField(el) { UI.dv = UI.dv || {}; UI.dv[el.dataset.dv] = el.type === 'checkbox' ? el.checked : el.value; }
   function onChange(e) {
     const t = e.target;
     if (t.id === 'pix-models' || t.id === 'pix-scenery') { if (W3) W3.setPixel(t.id.slice(4), t.value); return; }
     if (t.id === 'nname') { setName(t.value); return; }
-    if (['dbname', 'dbq', 'accname', 'accpass', 'tfloor'].includes(t.id)) return; // kept up to date as you type
-    if (t.dataset && t.dataset.dv) { devField(t); if (t.dataset.dv === 'p') { UI.pi = Math.max(0, (+t.value || 1) - 1); UI.sel = null; } if (t.type === 'checkbox' || t.tagName === 'SELECT') render(); return; }
+    if (['dbname', 'dbq', 'accname', 'accpass'].includes(t.id)) return; // kept up to date as you type
     if (t.id === 'speed') { if (isClient()) return; UI.speed = t.value; try { localStorage.setItem('coop-demo-speed', UI.speed); } catch (x) { /* ignore */ } schedule(); }
     if (t.id === 'enc') doCmd({ k: 'senc', v: t.value });
     if (t.dataset && t.dataset.a === 'sdeck') {
@@ -2417,7 +2248,7 @@
   document.addEventListener('click', onClick);
   { const tt = document.getElementById('toast'); if (tt) tt.addEventListener('click', e => { if (e.target.closest('.tx')) { tt.hidden = true; clearTimeout(toastT); } }); }
   document.addEventListener('change', onChange);
-  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; if (e.target.id === 'tfloor') UI.tfloor = e.target.value; if (e.target.dataset && e.target.dataset.dv) devField(e.target); });
+  document.addEventListener('input', e => { if (e.target.id === 'nname') ON.me = nm(e.target.value) || nm(ACC.name) || ''; if (e.target.id === 'accname') ACC.nv = e.target.value; if (e.target.id === 'accpass') ACC.pv = e.target.value; if (e.target.id === 'dbq') { DB.q = e.target.value; render(); } if (e.target.id === 'dbname') DB.name = e.target.value; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.accform')) { e.preventDefault(); accSubmit(e.target.closest('.accform').dataset.v); } });
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
@@ -2768,7 +2599,7 @@
     clearTimeout(timer); clearInterval(cdTimer); UI.cd = null;
     ON.local = S; ON.mode = 'client'; ON.T = T; ON.last = null; ON.code = code; ON.hostHere = false; ON.peer = null; ON.peers = []; ON.conn = true;
     S = { screen: 'wait', setup: JSON.parse(JSON.stringify(S.setup)), run: null, G: null, evt: null, packs: null, M: null };
-    UI.sel = null; UI.tools = false; UI.paused = false; UI.undo = []; UI.mull = {}; UI.peek = false;
+    UI.sel = null; UI.paused = false; UI.undo = []; UI.mull = {}; UI.peek = false;
     ON.link = NET.follow(T, { name: ON.me || 'Player', want, onState, onHost: hp => { ON.hostHere = !!hp; render(); },
       onPeers: peers => { ON.peers = peers; const me = peers.find(p => p.sameTab); if (me) ON.peer = me.peer; render(); }, onError: netFail });
     watchConn(T);
@@ -2911,7 +2742,7 @@
         me.raf = requestAnimationFrame(step); }, 450);
     });
   })();
-  // Like devRun, but a failure is thrown to the caller (the console) instead of shown.
+  // Runs one change; a failure is taken back whole is thrown to the caller (the console) instead of shown.
   function devRunOrThrow(fn) { const G = S.G, snap = JSON.stringify(G); let err = null; act(() => { try { fn(G); } catch (e) { err = e; return false; } }); if (err) { S.G = JSON.parse(snap); changed(); render(); throw err; } }
   // The developer console (docs/dev-tools.md): window.DEV exists only for developer accounts, on the page that runs the game.
   // Handy from the browser console and from Playwright (page.evaluate) to reach any battle in one step.
@@ -2926,7 +2757,7 @@
       if (o.enc) { if (!ENCOUNTERS.some(e => e.id === o.enc)) throw new Error('No encounter ' + o.enc); st.enc = o.enc; }
       if (o.asc) st.asc = o.asc;
       if (W3 && W3.skipIntro) W3.skipIntro();
-      clearTimeout(timer); UI.decks = false; UI.paused = false; UI.tools = !!o.tools; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null;
+      clearTimeout(timer); UI.decks = false; UI.paused = false; S.screen = 'setup'; S.G = null; S.run = null; S.packs = null; S.evt = null;
       newRun(); if (o.speed) DEVAPI.speed(o.speed);
       // Everyone keeps their opening hand unless { mulligan: true }.
       if (S.G && S.G.phase === 'mull' && !o.mulligan) { for (const P of S.G.players) E.mulligan(S.G, P.i, []); UI.pi = firstMine(S.G); changed(); render(); schedule(); }
@@ -2942,9 +2773,16 @@
     clear(side = 'e') { return DEVAPI.do('clear', side); },
     apply(sc) { return DEVAPI.do('apply', sc); },
     // A new battle built from a scenario: its enc and rulers start the battle, the rest is applied to it.
-    scenario(sc = {}) { DEVAPI.start({ enc: sc.enc, rulers: sc.rulers, tools: UI.tools, speed: sc.speed }); if (sc.seed) S.G.seed = sc.seed >>> 0; DEVAPI.apply(sc); return S.G; },
+    scenario(sc = {}) { DEVAPI.start({ enc: sc.enc, rulers: sc.rulers, speed: sc.speed }); if (sc.seed) S.G.seed = sc.seed >>> 0; DEVAPI.apply(sc); return S.G; },
     ai(on = true) { UI.devAI = !!on; aiSoon(50); render(); },
-    asScenario() { return devAsScenario(S.G); },
+    asScenario() { return window.DEVKIT.toScenario(S.G); },
+    summary() { return window.DEVKIT.summary(S.G); },
+    check(expect) { return window.DEVKIT.check(S.G, expect); },
+    pause(on = true) { UI.paused = !!on; if (!on) schedule(50); },
+    step() { const G = S.G; if (G.queue.length) E.resolveNext(G); else if (G.phase !== 'main') E.advance(G); changed(); render(); },
+    // Leave the battle for an event screen, or for the packs after n battles won (a Full run only).
+    event(id = EVENTS[0].id) { const R = S.run; if (!R) throw new Error('Start a Full run first.'); clearTimeout(timer); S.G = null; S.screen = 'event'; S.evt = { id, choice: {}, offer: {}, picked: {}, stage: 'choose', result: '' }; aiEvent(); render(); },
+    packs(n = 5) { const R = S.run; if (!R) throw new Error('Start a Full run first.'); clearTimeout(timer); R.won = n; R.over = true; R.result = 'won'; openPacks(); },
     win() { act(() => { S.G.elife = 0; E.check(S.G); }); },
     lose() { act(() => { S.G.life = 0; E.check(S.G); }); },
     floor(n) { doCmd({ k: 't-floor', v: n }); },
@@ -2952,7 +2790,7 @@
     state() { return JSON.parse(JSON.stringify({ v: 1, G: S.G, run: S.run })); },
     load(o) { const g = o && (o.G || o); if (!g || !g.players || !g.c) throw new Error('Not a battle state'); S.G = g; UI.sel = null; UI.undo = []; S.screen = 'battle'; changed(); render(); save(); schedule(); },
   };
-  for (const k of ['do', 'give', 'unit', 'life', 'mana', 'reveal', 'clear', 'apply', 'ai', 'asScenario', 'win', 'lose', 'floor', 'speed', 'load']) { const f = DEVAPI[k]; DEVAPI[k] = (...x) => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); if (!S.G && k !== 'floor' && k !== 'speed') throw new Error('Start a battle first: DEV.start({ enc: \'wolves\' })'); return f(...x); }; }
+  for (const k of ['do', 'give', 'unit', 'life', 'mana', 'reveal', 'clear', 'apply', 'ai', 'asScenario', 'summary', 'check', 'pause', 'step', 'win', 'lose', 'floor', 'speed', 'load']) { const f = DEVAPI[k]; DEVAPI[k] = (...x) => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); if (!S.G && k !== 'floor' && k !== 'speed') throw new Error('Start a battle first: DEV.start({ enc: \'wolves\' })'); return f(...x); }; }
   { const f = DEVAPI.scenario; DEVAPI.scenario = o => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); return f(o); }; }
   { const f = DEVAPI.start; DEVAPI.start = o => { if (!devAll()) throw new Error('Developer accounts only, on the page that runs the game.'); return f(o); }; }
   Object.defineProperty(window, 'DEV', { get: () => (devOK() ? DEVAPI : undefined), configurable: true });

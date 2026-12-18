@@ -11,107 +11,93 @@ Tools for testing the game quickly. Only **developer accounts** can use them. Or
   - Local server: `node scripts/dev.js keygen` writes a random key to `.dev.vars`, which is not committed. Then restart `npm run dev`.
   - After 8 wrong keys in 5 minutes, the server refuses every key for 5 minutes. Developer accounts' sign-ins keep working.
 
-A developer account owns every card and ruler, and can pick any built Ascension.
+A developer account owns every card and ruler, and can pick any built Ascension. The tools are for Claude's playtesting; they don't need to look good.
 
-## Numbers
+## Use (for Claude: the fastest route first)
 
-Everything is numbered as the screen shows it: players **P1–P4 are 1–4**, lanes are **1 to N**. A unit or space is named by side and lane: **a3** is the friendly lane 3, **e3** the enemy lane 3. Targets for playing a card or attacking use the same names, plus **l3** (lane 3, empty), **i2** (the 2nd intent), **life** (the players), **a3+a4** (two targets) and **e3>4** (a Shift to lane 4). Leave a target out to take the first legal one.
+1. **A rules or card question → a test scenario, headless.** Write it in `scripts/scenarios/*.json` with `expect`, then run `node scripts/dev.js test [FILE] [--only TEXT]`. It needs no server and takes milliseconds.
+2. **"How does this situation play out?"** Run `node scripts/dev.js battle --scenario FILE --json [--rounds N]` for the state as JSON, or drop `--json` for the log and the board in text.
+3. **Odds.** Give a scenario `"seeds": N` and `"pass": ">= 0.7"`, or run `dev.js test FILE --seeds 50`.
+4. **Something only the page does** (screen, online, UI flow): run `node scripts/dev-browser.js --scenario FILE --eval "..." --json --shot FILE`. It needs `npm run dev` and a DEV_KEY.
 
-## In the game
+## Naming things
 
-These tools appear only on the page that runs the game: playing offline, or hosting an online table.
-
-The **Dev tools** button (top bar, in battle) opens a floating panel. It sits over the screen and moves nothing on the table, so the layout is the one players see. You can move it to the other side or fold it. Pick the player it acts for at the top. **Undo** takes back each change, and a change that fails is taken back whole and says why.
-
-| Tab | What it does |
-|---|---|
-| Battle | Pause or step the Queue, resolve it. Skip to the next Main Phase, the Enemy Phase or the end of the round. Set the round, party life and enemy life (and their maximums). Heal, win, lose. AI plays every seat (yours too). Peek at foe decks. New random seed. |
-| Cards | Any card to the hand, top or bottom of the deck, shuffled in, Graveyard, Ruler Zone, as an Edict, or as a Curse, any number of times. Empty the hand, deck, Graveyard or Edicts. Set mana, max mana, Insight and Overload. Make Monarch. List the card's legal targets, then play it there (free if you like), or burn it. |
-| Units | A unit on any friendly or enemy space, with damage, +Atk/+Def, keywords (this battle or this round), Shield, Empower, Weaken, Expose, Stunned, Locked, entered this round, face down, its on-play run or not. Enchants and traps on spaces. Change, move, damage, destroy (Last Words run) or remove (silently) a unit on the board. Ready it, Mobilise it (attack or move), use its Order. Clear either side. |
-| Foes | Set Threat. Reveal any enemy card as an intent now, placed and aimed by the normal rules (or in a lane you give; hidden if you like). Put cards on top of the foe's deck for the next reveal. Clear or reveal intents. |
-| Scenario | Build a whole situation from a scenario (below): apply it to this battle, or start a new battle from it. Copy the current battle as a scenario, and copy or load the full battle state. |
-| Run | Start any encounter, or a Full run at any Ascension. Jump to a floor, an event, or the packs after N battles won. Set the run's life. |
-
-**Browser console: `DEV`** (it is `undefined` for anyone else):
-
-```js
-DEV.start({ enc: 'wolves', rulers: ['r_minsabre', 'r_ktessa'], tools: true, speed: 'fast' }) // skips the mulligan unless mulligan: true
-DEV.start({ mode: 'run', asc: 3 })
-DEV.scenario({ enc: 'wolves', enemy: [{ id: 'e_direwolf', lane: 3 }] })  // a new battle from a scenario
-DEV.apply({ players: [{ hand: ['d_tracker'] }] })                       // a scenario onto the battle on now
-DEV.do('unit', 'e', 'e_wolf', 3, { dmg: 1 })   // any DEVKIT operation (list below), with undo
-DEV.do('play', 1, 'd_tracker', 'e3'); DEV.do('resolve')
-DEV.give('d_tracker'); DEV.unit('e_direwolf', 3, true); DEV.life(5); DEV.mana(); DEV.reveal(); DEV.clear()
-DEV.ai(true); DEV.win(); DEV.lose(); DEV.floor(12); DEV.speed('instant')
-DEV.state(); DEV.load(saved); DEV.asScenario()  // DEV.G, DEV.E, DEV.CARDS: the live state, the engine and the cards
-```
+- Players are P1–P4 (1–4). Lanes are 1–N, or **`P1:3`**, P1's 3rd lane from their left. Seats are shuffled by the seed, so tests use relative lanes.
+- Units and spaces are `a3` / `e3` (friendly or enemy, lane 3) or `P1:a3` / `P1:e3`.
+- Targets use the same names, plus:
+  - `l3` or `P1:l3`: an empty lane.
+  - `i2`: the 2nd intent.
+  - `life`: the players.
+  - `a3+a4`: two targets.
+  - `e3>4`: a Shift to lane 4.
+  - Leave the target out to take the first legal one. `targets(p, card)` lists the legal ones.
 
 ## Scenarios
 
-A scenario is one JSON object that describes a situation. The panel, `DEV.scenario`, `scripts/dev.js battle --scenario` and `scripts/dev-browser.js --scenario` all read it, and `public/devkit.js` builds it. Every key is optional. `scripts/scenarios/example.json` uses all of them.
+A scenario is one JSON object, or a file holding a list of them. `public/devkit.js` builds it. Every key is optional, and `scripts/scenarios/example.json` uses most of them.
 
 | Key | What it sets |
 |---|---|
-| `enc`, `rulers`, `seed`, `decks` | The battle (new battles only). `decks` is a list of card-id lists, one per player. |
+| `name` | A label for test output. |
+| `enc`, `rulers`, `seed`, `decks` | The battle. `decks` is a list of card-id lists, one per player. |
 | `mulligan` | `true` to stop at the mulligan. Otherwise everyone keeps their hand. |
 | `skipTo` | Where to start: a round number, `"enemy"` or `"end"`. The default is the first Main Phase. |
 | `life`, `lifeMax`, `elife`, `emax`, `round` | Battle numbers. |
-| `players[i]` | P(i+1): `clearHand`, `clearDeck`, `clearGrave`, then `hand`, `top`, `bottom`, `shuffle`, `grave`, `curses`, `edicts` (card-id lists), `mana`, `max`, `insight`, `overload`, `monarch`. |
-| `ally`, `enemy` | Units: `{ id, lane, p, dmg, atk, def, kw, until, status: { shield, emp, weak, exp, stun }, lock, fresh, hidden, rooted, inspired, triggers, replace }`. Units are ready to act unless `fresh`. |
-| `spaces` | Enchants and traps: `{ id, lane, side: "a" or "e", hidden }`. |
+| `players[i]` | `clearHand`, `clearDeck`, `clearGrave`, then `hand`, `top`, `bottom`, `shuffle`, `grave`, `curses`, `edicts` (id lists), `mana`, `max`, `insight`, `overload`, `monarch`. |
+| `ally`, `enemy` | Units: `{ id, lane, p, dmg, atk, def, kw, until, status: { shield, emp, weak, exp, stun }, lock, fresh, hidden, rooted, inspired, triggers, replace }`. Units are ready to act unless `fresh`. On-play effects don't run unless `triggers`. |
+| `spaces` | `{ id, lane, side: "a" or "e", hidden }`. |
 | `foes` | `{ p, threat, top: [ids] }` for the foe facing P(p). |
-| `intents` | `[{ p, id, hidden, lane, speed }]`, revealed now. Unresolved intents are cleared first. |
-| `ops` | Any operations, in order: `[["play", 1, "d_tracker", "e3"], ["resolve"], ["skip", "enemy"]]`. |
+| `intents` | `[{ p, id, hidden, lane, speed }]`, revealed now after clearing the unresolved ones. `[]` clears them all. |
+| `ops` | Operations, in order: `[["play", 1, "d_tracker", "P1:a5"], ["resolve"], ["skip", "end"]]`. |
+| `play` | After the ops, AI teammates play every seat: `"round"`, a round number, or `"end"`. |
+| `expect` | Checks on the summary: `{ "P1:e3.dmg": 1, "phase": "won", "life": ">= 20", "P1.hand": "has d_tracker", "log": "has Ambush", "e5": null }`. Operators: `>=`, `<=`, `>`, `<`, `!=`, `=`, `has`, `!has`. Engine errors fail a test unless `expect` names `errs`. |
+| `seeds`, `pass` | Run with seeds 1..N, and set the share of runs that must pass (default: all). |
 
-**Operations** (`public/devkit.js`; the first argument, the battle, is left out in `ops` and `DEV.do`):
+**Operations** (`public/devkit.js`). The battle `G` is the first argument; leave it out in `ops` and `DEV.do`.
 
 | Operations | What they do |
 |---|---|
-| `add(p, id, where)`, `empty(p, zone)`, `player(p, {...})`, `crown(p)` | Cards in zones and player numbers. |
-| `unit(side, id, lane, o)`, `set(ref, o)`, `move(ref, lane)`, `hurt(ref, n)`, `kill(ref)`, `remove(ref)`, `clear(side)`, `space(side, id, lane)` | The board. |
+| `add(p, id, where)`, `empty(p, zone)`, `player(p, {...})`, `crown(p)` | Zones (`hand`, `top`, `bottom`, `shuffle`, `grave`, `sig`, `edict`, `curse`) and player numbers. |
+| `unit(side, id, lane, o)`, `set(ref, o)`, `move(ref, lane)`, `hurt(ref, n)`, `kill(ref)`, `remove(ref)`, `clear(side)`, `space(side, id, lane)` | The board. `kill` runs Last Words; `remove` is silent. |
 | `threat(p, n)`, `foeTop(p, ids)`, `intent(p, id, o)`, `clearIntents(p)`, `revealAll()` | The foes. |
-| `battle({...})`, `skip(to)`, `resolve()` | The battle and its flow. |
-| `targets(p, card)`, `play(p, card, target, {free})`, `burn(p, card)`, `abil(p, ref, target)`, `mob(p, ref, "atk" or "move", target)`, `pass(p)` | Act as a player. |
+| `battle({...})`, `skip(to)`, `resolve()`, `auto(to)` | Flow: `skip` has everyone pass; `auto` has the AI play. |
+| `targets(p, card)`, `play(p, card, target, {free})`, `burn(p, card)`, `abil(p, ref, target)`, `mob(p, ref, "atk" or "move", target)`, `pass(p)` | Act as a player, through the normal rules. Plays wait in the Queue until `resolve`. |
+| `summary()`, `check(expect)`, `toScenario()` | Read the state. |
 
-## From the command line
+The **summary** is `round`, `phase`, `life`, `lifeMax`, `elife`, `emax`, `monarch`, `queue`, `allies` and `enemies` (counts), plus:
+- one key per occupied space: `a3` and `e3` hold `{ id, atk, def, rem, dmg, kw, st, hidden, locked, fresh, owner }`; `sa3` and `se3` hold the enchant or trap on that space;
+- `P1`…: `{ mana, max, insight, overload, passed, lanes, hand, deck, top, grave, edicts }`;
+- `foes`, `intents`, `errs`, and `log` (the last 80 lines).
 
-`scripts/dev.js` has two kinds of command.
-
-Commands that need no server use the same engine, cards and ring table as the browser:
-
-```bash
-node scripts/dev.js card ember            # find cards by name or id
-node scripts/dev.js enc wolves            # an encounter's foe deck (no id: list them all)
-node scripts/dev.js battle --scenario scripts/scenarios/example.json --show   # build it and print the board
-node scripts/dev.js battle --scenario my.json --rounds 3   # then AI teammates play it out, with the log
-node scripts/dev.js battle --enc wolves --rulers r_minsabre,r_ktessa --seed 3 --hand d_tracker --board e_direwolf@3
-node scripts/dev.js battle --state bug.json   # continue a battle saved with Copy state (add --scenario to change it first)
-```
-
-`battle` exits with code 2 if the engine reported errors, and prints those errors.
-
-Accounts commands work on a running server (`--base URL` for the live game; the key comes from `DEV_KEY`):
+## Command line
 
 ```bash
-node scripts/dev.js accounts | show NAME | make NAME [--dev] [--pass P] | grant NAME | revoke NAME
-node scripts/dev.js token NAME | unlock NAME | reset NAME
+node scripts/dev.js test [FILES|DIRS] [--seeds N] [--only TEXT] [--json]   # exit 1 if any fail
+node scripts/dev.js battle --scenario FILE [--only NAME] [--show | --rounds N] [--json] [--quiet] [--save state.json]
+node scripts/dev.js battle --state state.json [--scenario FILE]               # continue a saved state
+node scripts/dev.js card QUERY | enc [ID]
+node scripts/dev.js keygen | accounts | show NAME | make NAME [--dev] | grant NAME | revoke NAME | token NAME | unlock NAME | reset NAME
+node scripts/dev-browser.js [--scenario FILE | --enc ID --rulers A,B | --run ASC] [--eval JS]... [--ai] [--json] [--wait MS] [--shot FILE] [--as NAME]
 ```
 
-`scripts/dev-browser.js` opens the game in headless Chromium, signed in as an account. By default that is **Claude-Dev**, a developer account the script makes if it's missing. It then starts a battle or scenario, runs your steps and saves a screenshot. It also prints any errors from the page. The Dev tools button is hidden unless you pass `--tools`, so the screenshot is exactly a player's screen.
+## In the page: `DEV` (developer accounts only, on the page that runs the game)
 
-```bash
-node scripts/dev-browser.js --scenario scripts/scenarios/example.json --shot shot.png
-node scripts/dev-browser.js --enc wolves --tools --tab units --eval "DEV.do('unit', 'e', 'e_wolf', 2)" --shot shot.png
-node scripts/dev-browser.js --enc scrappers --ai --wait 20000 --shot later.png   # AI plays every seat
-node scripts/dev-browser.js --as Some-Player --shot menu.png                     # as an ordinary player
-```
+There is no panel: the screen is exactly a player's. From the console or `--eval` you have:
+- `DEV.start({ enc, rulers, mode, asc, speed, mulligan })` and `DEV.scenario(sc)`
+- `DEV.apply(sc)` and `DEV.do(op, ...args)`: any operation, with undo.
+- `DEV.summary()` and `DEV.check(expect)`
+- `DEV.ai(on)`, `DEV.pause(on)`, `DEV.step()`, `DEV.speed(v)`
+- `DEV.win()`, `DEV.lose()`, `DEV.floor(n)`, `DEV.event(id)`, `DEV.packs(n)`
+- `DEV.state()`, `DEV.load(s)`, `DEV.asScenario()`
+- `DEV.G`, `DEV.E`, `DEV.CARDS`
+
+In the page, the game resolves the Queue on its own ticks. Call `DEV.do('resolve')` before a check that depends on a play.
 
 ## How close a test is to real play
 
-- The panel floats over the screen and moves nothing. Screenshots from `dev-browser.js` without `--tools` don't even show its button.
-- Set-up operations change the state directly. Mana isn't spent and on-play effects don't run unless you ask (`triggers`, `free: false`). Use `play`, `mob` and `abil` to test what players do, because they go through the same rules as clicking.
-- `DEV.start` skips the mulligan and the title intro. Starter decks are used unless a scenario gives `decks`.
-- `scripts/sim.js` plays on the ring table like the game. `FLAT=1` gives the old straight board.
+- Set-up operations change the state directly: no mana is spent and no triggers run unless asked. `play`, `mob` and `abil` go through the same rules as clicking.
+- Starter decks are used unless `decks` is given. The mulligan is skipped unless `mulligan` is set.
+- `dev.js` and `sim.js` use the ring table like the game (`FLAT=1` gives the old board for `sim.js`).
 
 ## Server API
 

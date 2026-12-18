@@ -8,11 +8,17 @@
   const fail = m => { throw new Error(m); };
   const card = id => D(id) || fail(`No card "${id}". Look it up with: node scripts/dev.js card NAME`);
   const pIdx = (G, p) => { const pi = (p == null ? 1 : p) - 1; if (!G.players[pi]) fail(`No player P${p}: this table has ${G.players.length}.`); return pi; };
-  const lIdx = (G, l) => { const x = l - 1; if (!(x >= 0 && x < G.N)) fail(`No lane ${l}: lanes are 1 to ${G.N}.`); return x; };
+  // A lane: its number (1..N), or "P1:3" for P1's 3rd lane from their left (seats are shuffled, so tests use these).
+  const rel = (G, v) => { const m = /^P(\d):(\d+)$/.exec(String(v)); if (!m) return null; const ls = E().lanesOf(G, pIdx(G, +m[1])); const l = ls[+m[2] - 1]; if (l == null) fail(`P${m[1]} has ${ls.length} lanes, not ${m[2]}.`); return l + 1; };
+  K.lane = (G, v) => rel(G, v) || +v;
+  // "P1:e3" (the enemy space on P1's 3rd lane) as an absolute ref, "e14".
+  const absRef = (G, r) => { const m = /^(P\d):([ae])(\d+)$/.exec(String(r)); return m ? m[2] + rel(G, m[1] + ':' + m[3]) : r; };
+  K.ref = absRef;
+  const lIdx = (G, l) => { if (rel(G, l)) l = rel(G, l); const x = l - 1; if (!(x >= 0 && x < G.N)) fail(`No lane ${l}: lanes are 1 to ${G.N}.`); return x; };
   const note = (G, m) => E().log(G, 'Dev tools: ' + m);
   // A unit by uid, by "a3"/"e3" (side and lane), or by card id (the first on the board).
   K.find = (G, ref) => {
-    if (G.c[ref]) return ref;
+    if (G.c[ref]) return ref; ref = absRef(G, ref);
     const m = /^([ae])(\d+)$/.exec(String(ref)); if (m) return (m[1] === 'a' ? G.ally : G.enemy)[lIdx(G, +m[2])] || fail(`No unit at ${ref}.`);
     return [...G.ally, ...G.enemy].find(u => u && G.c[u].id === ref) || fail(`No unit "${ref}" on the board.`);
   };
@@ -177,6 +183,7 @@
   const pickT = (G, list, spec, what) => {
     if (!list.length) fail(`${what} has no legal target right now.`);
     if (spec == null || spec === '') return list[0];
+    spec = String(spec).split('+').map(x => x.replace(/^(P\d:[ae]\d+)/, y => absRef(G, y)).replace(/^P(\d):l(\d+)$/, (y, p, n) => 'l' + rel(G, `P${p}:${n}`))).join('+');
     const t = list.find(x => tname(G, x) === spec) || list.find(x => tname(G, x).replace(/^adv:/, '') === spec);
     return t || fail(`${what} can't target ${spec}. Legal: ${list.map(x => tname(G, x)).join(', ')}`);
   };
@@ -204,6 +211,76 @@
   K.pass = (G, p) => { if (p == null) G.players.forEach(P => (P.passed = true)); else G.players[pIdx(G, p)].passed = true; };
   // Resolve everything waiting in the Queue.
   K.resolve = G => { const Ex = E(); let n = 0; while (G.queue.length && n < 2000 && G.phase !== 'won' && G.phase !== 'lost') { Ex.resolveNext(G); n++; } return n; };
+
+  // ---------- reading a battle: summary, checks, play-out ----------
+  // The state as plain data, keyed the way tests name things: a3/e3 (units), P1.. (players), sa3/se3 (spaces).
+  K.summary = G => {
+    const Ex = E(), out = { round: G.round, phase: G.phase, life: G.life, lifeMax: G.lifeMax, elife: G.elife, emax: G.emax, monarch: G.monarch == null ? null : 'P' + (G.monarch + 1), queue: G.queue.length };
+    const unit = u => { const c = G.c[u], s = Ex.stats(G, u), st = {}; for (const k of ['shield', 'emp', 'weak', 'exp']) if (c.st && c.st[k]) st[k] = c.st[k]; if (c.st && c.st.stun) st.stun = true;
+      return { id: c.id, name: D(c.id).name, atk: s.atk, def: s.def, rem: s.rem, dmg: c.dmg || 0, kw: s.kw, st, hidden: !!c.hidden, locked: Ex.locked(G, u), fresh: c.entered === G.round, owner: Ex.isP(c.owner) ? 'P' + (c.owner + 1) : c.owner, for: c.for != null ? 'P' + (c.for + 1) : undefined }; };
+    for (let l = 0; l < G.N; l++) {
+      if (G.ally[l]) out['a' + (l + 1)] = unit(G.ally[l]); if (G.enemy[l]) out['e' + (l + 1)] = unit(G.enemy[l]); // empty spaces are left out
+      if (G.aen[l]) out['sa' + (l + 1)] = G.c[G.aen[l]].id; if (G.een[l]) out['se' + (l + 1)] = G.c[G.een[l]].id;
+    }
+    out.allies = G.ally.filter(Boolean).length; out.enemies = G.enemy.filter(Boolean).length;
+    const ids = a => a.map(u => G.c[u].id);
+    G.players.forEach((P, i) => { out['P' + (i + 1)] = { ruler: P.ruler, mana: P.mana, max: P.max, insight: P.insight, overload: P.overload, passed: P.passed, lanes: Ex.lanesOf(G, i).map(l => l + 1),
+      hand: ids(P.hand), deck: P.deck.length, top: ids(P.deck.slice(0, 3)), grave: ids(P.grave), edicts: ids(P.edicts), rz: P.rz.length }; });
+    out.foes = {}; for (const [k, f] of Object.entries(G.foes)) out.foes[k] = { name: f.name, threat: f.threat, tp: f.tp, deck: f.deck.length, top: ids(f.deck.slice(0, 3)), grave: f.grave.length };
+    out.intents = G.intents.map(I => ({ p: I.for + 1, id: G.c[I.uid].id, at: I.lane != null ? (I.side || 'e') + (I.lane + 1) : null, tgt: I.tgt ? K.tname(G, I.tgt) : null, speed: I.speed, hidden: !!I.hidden, done: !!I.done, locked: !!I.locked, cancelled: !!I.cancelled }));
+    out.errs = (G.errs || []).slice(); out.log = G.log.slice(-80).map(L => `[${L.r}] ${L.m}`);
+    return out;
+  };
+  // Checks on the summary. expect: { "path": want }. A path walks the summary (e3.atk, P1.hand.length, log).
+  // want: a value (equal), null (nothing there), or a string with an operator: ">= 20", "< 3", "!= 0", "has d_tracker"
+  // (an array holds it, or a text or the log contains it), "!has Ambush".
+  K.check = (G, expect = {}) => {
+    const S = K.summary(G), get = path => absRef(G, path.split('.')[0]).concat(path.includes('.') ? path.slice(path.indexOf('.')) : '').split('.').reduce((o, k) => (o == null ? undefined : o[k]), S);
+    return Object.entries(expect).map(([path, want]) => {
+      const got = get(path); let ok;
+      const m = typeof want === 'string' && /^(>=|<=|!=|>|<|=|!has |has )\s*(.*)$/.exec(want);
+      if (!m) ok = JSON.stringify(got === undefined ? null : got) === JSON.stringify(want);
+      else {
+        const [, op, raw] = m, n = Number(raw), v = raw === '' || isNaN(n) ? raw : n;
+        const has = () => (Array.isArray(got) ? (path === 'log' || path === 'errs' ? got.some(x => String(x).includes(raw)) : got.includes(v) || got.includes(raw)) : String(got).includes(raw));
+        ok = op === '>=' ? got >= v : op === '<=' ? got <= v : op === '>' ? got > v : op === '<' ? got < v : op === '!=' ? JSON.stringify(got) !== JSON.stringify(v) : op === '=' ? JSON.stringify(got) === JSON.stringify(v) : op.trim() === 'has' ? has() : !has();
+      }
+      return { path, want, got: got === undefined ? null : got, ok: !!ok };
+    });
+  };
+  // The AI teammates (bot.js) play every seat. to: 'round' (to the next Main Phase), a round number (to its Main Phase), or 'end'.
+  let BOTM = null;
+  K.auto = (G, to = 'end') => {
+    const Ex = E(), bot = BOTM || (BOTM = globalThis.BOT.make(globalThis)), r0 = G.round, auto = G.auto; G.auto = true;
+    const stop = () => G.phase === 'won' || G.phase === 'lost' || (to !== 'end' && G.phase === 'main' && !G.queue.length && (to === 'round' ? G.round > r0 : G.round >= to));
+    for (let n = 0; n < 40000 && !stop(); n++) {
+      if (G.round > 40) break;
+      if (G.phase === 'mull') { for (const P of G.players) Ex.mulligan(G, P.i, []); continue; }
+      if (G.queue.length) { Ex.resolveNext(G); continue; }
+      if (G.phase === 'main') { for (const pi of G.seats) if (!G.players[pi].passed) bot.main(G, pi, {}); G.players.forEach(p => (p.passed = true)); Ex.endMain(G); continue; }
+      Ex.advance(G);
+    }
+    G.auto = auto; return G.phase;
+  };
+  // The battle as it stands, written as a scenario (board, hands, numbers and intents; not decks or Graveyards).
+  K.toScenario = G => {
+    const unit = u => { const c = G.c[u], o = { id: c.id, lane: c.lane + 1 }; if (c.dmg) o.dmg = c.dmg; if (c.hidden) o.hidden = true; if (c.entered === G.round) o.fresh = true;
+      for (const k of ['shield', 'emp', 'weak', 'exp']) if (c.st && c.st[k]) (o.status = o.status || {})[k] = c.st[k];
+      const m = (c.mods || []).reduce((a, x) => ({ atk: a.atk + (x.atk || 0), def: a.def + (x.def || 0), kw: [...a.kw, ...(x.kw || [])] }), { atk: 0, def: 0, kw: [] });
+      if (m.atk) o.atk = m.atk; if (m.def) o.def = m.def; if (m.kw.length) o.kw = [...new Set(m.kw)]; return o; };
+    return { enc: G.enc, rulers: G.players.map(P => P.ruler), round: G.round, life: G.life, lifeMax: G.lifeMax, elife: G.elife, emax: G.emax,
+      players: G.players.map(P => ({ clearHand: true, hand: P.hand.map(u => G.c[u].id), mana: P.mana, max: P.max, insight: P.insight || undefined, monarch: G.monarch === P.i || undefined })),
+      ally: G.ally.filter(Boolean).map(unit), enemy: G.enemy.filter(Boolean).map(unit),
+      intents: G.intents.filter(I => !I.done).map(I => ({ p: I.for + 1, id: G.c[I.uid].id, hidden: I.hidden || undefined })) };
+  };
+  // One whole test: build the battle, play it out if sc.play says so ('round', a round number, 'end'), then check sc.expect.
+  K.run = (sc = {}) => {
+    const G = K.battleFrom(sc);
+    if (sc.play != null) K.auto(G, sc.play);
+    const checks = K.check(G, sc.expect || {});
+    if (sc.expect && !('errs' in sc.expect) && (G.errs || []).length) checks.push({ path: 'errs', want: [], got: G.errs.slice(), ok: false });
+    return { G, checks, ok: checks.every(c => c.ok) };
+  };
 
   // ---------- scenarios ----------
   // A whole situation in one object (docs/dev-tools.md lists every key). Applied to G in order: battle numbers, players,

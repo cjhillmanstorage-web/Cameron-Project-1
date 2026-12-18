@@ -1,0 +1,25 @@
+[
+  { "name": "Shield prevents damage first",
+    "enc": "wolves", "intents": [],
+    "ally": [{ "id": "d_squire", "lane": "P1:3", "status": { "shield": 2 } }],
+    "ops": [["hurt", "P1:a3", 3]],
+    "expect": { "P1:a3.dmg": 1, "P1:a3.st.shield": null } },
+
+  { "name": "Ember-Eyed Tracker hits the enemy with the lowest remaining Def",
+    "enc": "wolves", "intents": [],
+    "players": [{ "clearHand": true, "hand": ["d_tracker"], "mana": 5, "max": 5 }],
+    "enemy": [{ "id": "e_wolf", "lane": "P1:3" }, { "id": "e_direwolf", "lane": "P1:4" }],
+    "ops": [["play", 1, "d_tracker", "P1:a5"], ["resolve"]],
+    "expect": { "P1:e3.dmg": 1, "P1:e4.dmg": 0, "P1:a5.id": "d_tracker", "P1.mana": "< 5" } },
+
+  { "name": "An attacker must attack a Guard among its blockers",
+    "enc": "wolves", "intents": [],
+    "ally": [{ "id": "d_embersentry", "lane": "P1:2" }, { "id": "d_squire", "lane": "P1:4" }],
+    "enemy": [{ "id": "e_direwolf", "lane": "P1:3" }],
+    "ops": [["skip", "end"]],
+    "expect": { "P1:a2.dmg": "> 0", "P1:a4.dmg": 0, "log": "has Dire Wolf" } },
+
+  { "name": "Two players beat the Wolf pack from full life most of the time",
+    "enc": "wolves", "play": "end", "seeds": 10, "pass": ">= 0.7",
+    "expect": { "phase": "won" } }
+]

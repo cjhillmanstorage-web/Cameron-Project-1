@@ -14,7 +14,8 @@
 // The game itself, with no server (the same engine and cards the browser runs):
 //   node scripts/dev.js card QUERY                  find cards by name or id and print them
 //   node scripts/dev.js enc [ID]                    list encounters, or one encounter's foe deck
-//   node scripts/dev.js battle [options]            AI teammates play one battle; prints the log and the board
+//   node scripts/dev.js test [FILES|DIRS] [--seeds N] [--only TEXT] [--json]   run scenarios that have "expect" (default: scripts/scenarios)
+//   node scripts/dev.js battle [options]            AI teammates play one battle; prints the log and the board (--json: the summary only)
 //     --enc ID  --rulers ID,ID  --seed N  --rounds N (stop after round N)  --life N
 //     --hand ID,ID (added to P1's hand)  --board ID@LANE,ID@LANE (enemy units placed at the start)
 //     --scenario FILE (any situation: docs/dev-tools.md)  --show (set it up and print it, don't play)
@@ -127,6 +128,8 @@ function board(X, G) {
 }
 // A scenario file: JSON (or a .js file whose last expression is the object).
 function readScenario(f) { const t = fs.readFileSync(f, 'utf8'); return f.endsWith('.js') ? vm.runInNewContext('(' + t.trim().replace(/;$/, '') + ')') : JSON.parse(t); }
+// One scenario for battle: from a list, the one whose name contains --only, else the first.
+function oneScenario(f) { const x = readScenario(f); if (!Array.isArray(x)) return x; return (opt('only') && x.find(sc => (sc.name || '').includes(opt('only')))) || x[0]; }
 function battleCmd() {
   const X = load(), { E, DEVKIT: K } = X, bot = X.BOT.make(X);
   let G;
@@ -134,9 +137,9 @@ function battleCmd() {
     if (opt('state')) {
       const raw = JSON.parse(fs.readFileSync(opt('state'), 'utf8')); G = raw.G || raw;
       if (!G || !G.players || !G.c) die('That file holds no game state.');
-      if (opt('scenario')) K.apply(G, readScenario(opt('scenario')));
+      if (opt('scenario')) K.apply(G, oneScenario(opt('scenario')));
     } else {
-      const sc = opt('scenario') ? readScenario(opt('scenario')) : {};
+      const sc = opt('scenario') ? oneScenario(opt('scenario')) : {};
       if (opt('enc')) sc.enc = opt('enc');
       if (opt('rulers')) sc.rulers = opt('rulers').split(',');
       if (opt('seed')) sc.seed = +opt('seed');
@@ -148,7 +151,12 @@ function battleCmd() {
       G = K.battleFrom(sc);
     }
   } catch (e) { die('Scenario: ' + e.message); }
-  if (flag('show') || opt('rounds') === '0') { console.log(board(X, G)); console.log('\nTargets and ops: docs/dev-tools.md'); return; }
+  if (flag('json')) { // machine output: the summary only (devkit K.summary)
+    if (!flag('show') && opt('rounds') !== '0') K.auto(G, opt('rounds') ? +opt('rounds') + 1 : 'end');
+    const out = K.summary(G); if (flag('quiet')) delete out.log;
+    console.log(JSON.stringify(out)); if (opt('save')) fs.writeFileSync(opt('save'), JSON.stringify(G)); process.exitCode = out.errs.length ? 2 : 0; return;
+  }
+  if (flag('show') || opt('rounds') === '0') { console.log(board(X, G)); return; }
   G.auto = true;
   if (G.phase === 'mull') for (const P of G.players) E.mulligan(G, P.i, []);
   const stop = +(opt('rounds') || 30), quiet = flag('quiet');
@@ -170,7 +178,48 @@ function battleCmd() {
   process.exitCode = (G.errs || []).length ? 2 : 0;
 }
 
+// ---------- tests: scenarios that check themselves ----------
+// Each file holds a scenario or a list of them. A scenario's "expect" is checked after its ops and its "play"
+// ('round', a round number, 'end'). "seeds": N runs it N times (seeds 1..N) and reports how often it passed;
+// "pass": ">= 0.8" sets the share needed (default all). --seeds N overrides; --only TEXT runs names containing TEXT.
+function testFiles(paths) {
+  const out = [];
+  for (const p of paths.length ? paths : [path.join(ROOT, 'scripts', 'scenarios')]) {
+    if (fs.statSync(p).isDirectory()) out.push(...testFiles(fs.readdirSync(p).filter(f => /\.(json|js)$/.test(f)).sort().map(f => path.join(p, f))));
+    else out.push(p);
+  }
+  return out;
+}
+function testCmd() {
+  const X = load(), K = X.DEVKIT, results = [], json = flag('json');
+  for (const f of testFiles(pos)) {
+    let list; try { list = readScenario(f); } catch (e) { results.push({ name: path.basename(f), ok: false, error: 'unreadable: ' + e.message }); continue; }
+    list = Array.isArray(list) ? list : [list];
+    list.forEach((sc, k) => {
+      if (!sc.expect) return; // a scenario with nothing to check is a set-up, not a test
+      const name = `${path.basename(f)}${list.length > 1 ? '#' + (k + 1) : ''}${sc.name ? ' ' + sc.name : ''}`;
+      if (opt('only') && !name.includes(opt('only'))) return;
+      const n = +(opt('seeds') || sc.seeds || 1), runs = [];
+      for (let i = 0; i < n; i++) {
+        try { const r = K.run(n > 1 ? { ...sc, seed: (sc.seed || 0) + i + 1 } : sc); runs.push({ ok: r.ok, failed: r.checks.filter(c => !c.ok) }); }
+        catch (e) { runs.push({ ok: false, error: e.message }); }
+      }
+      const passed = runs.filter(r => r.ok).length, need = sc.pass ? +String(sc.pass).replace(/[^\d.]/g, '') : 1;
+      const first = runs.find(r => !r.ok);
+      results.push({ name, ok: passed / n >= need, passed, runs: n, ...(first ? { firstFail: first.error || first.failed } : {}) });
+    });
+  }
+  if (json) console.log(JSON.stringify(results));
+  else for (const r of results) {
+    console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.runs > 1 ? ` (${r.passed}/${r.runs})` : ''}`);
+    if (!r.ok) console.log('     ' + (r.error || (typeof r.firstFail === 'string' ? r.firstFail : (r.firstFail || []).map(c => `${c.path}: wanted ${JSON.stringify(c.want)}, got ${JSON.stringify(c.got).slice(0, 200)}`).join('\n     '))));
+  }
+  if (!json) console.log(`\n${results.filter(r => r.ok).length}/${results.length} passed.`);
+  process.exitCode = results.every(r => r.ok) ? 0 : 1;
+}
+
 (async () => {
+  if (cmd === 'test') return testCmd();
   if (ACCOUNT_CMDS[cmd]) return ACCOUNT_CMDS[cmd](pos[0]);
   if (cmd === 'card') return cardCmd(pos[0]);
   if (cmd === 'enc') return encCmd(pos[0]);
