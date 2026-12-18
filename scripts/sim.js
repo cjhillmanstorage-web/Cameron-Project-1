@@ -8,6 +8,8 @@
 //   --cards          print per-card statistics
 //   --seed N         base seed
 //   --enc IDS        battle mode: only these encounters (comma-separated)
+//   --asc N          run mode: play Ascension N as the campaign plans it (random standards, an elite, the boss).
+//                    Without it, runs use the old fixed mix (scrappers, hexers, swarm, warband, colossus).
 //   FLAT=1           play on the old straight board (the game itself always uses the ring table)
 //   --power          battle mode: print each encounter's power rating and compare it with the campaign table
 'use strict';
@@ -60,14 +62,17 @@ function worker(job) {
     const rulers = job.table.map(id => RULERS.find(r => r.id === id));
     const players = rulers.map((r, i) => ({ name: 'P' + (i + 1), faction: r.fac, ruler: r.id, deck: deckFor(r) }));
     const n = players.length;
-    let plan;
-    if (job.mode === 'run') { const b = shuffle(['scrappers', 'hexers', 'swarm']); plan = [b[0], b[1], 'rest', b[2], 'warband', 'colossus']; }
+    let plan, stage = null;
+    // A planned Ascension: the first event is a rest, as in the fixed mix; the second (after the elite) is skipped.
+    if (job.mode === 'run' && job.asc) { let ev = 0; const P = X.CAMPAIGN.plan(job.asc, rnd, () => ev++); plan = P.filter(x => x.k !== 'event' || x.ev === 0).map(x => (x.k === 'event' ? 'rest' : x.enc)); stage = ['Battle 1', 'Battle 2', 'Battle 3', 'Elite', 'Boss']; }
+    else if (job.mode === 'run') { const b = shuffle(['scrappers', 'hexers', 'swarm']); plan = [b[0], b[1], 'rest', b[2], 'warband', 'colossus']; }
     else plan = [job.enc];
+    let si = 0;
     let life = 30 * n; const max = 30 * n; let won = true;
     for (const st of plan) {
       if (st === 'rest') { life = Math.min(max, life + 6 * n); continue; }
       const G = bot.battle({ players, enc: st, life, lifeMax: max, seed: Math.floor(rnd() * 2 ** 31) }, out.cards);
-      const e = out.enc[st] || (out.enc[st] = { n: 0, w: 0, rounds: 0, lifeLost: 0 });
+      const key = stage ? stage[si++] : st, e = out.enc[key] || (out.enc[key] = { n: 0, w: 0, rounds: 0, lifeLost: 0 });
       for (const m of G.errs || []) { const k = m.replace(/c\d+/g, 'c#'); out.errs[k] = (out.errs[k] || 0) + 1; }
       e.n++; e.rounds += G.round; e.lifeLost += life - Math.max(0, G.life);
       if (G.phase !== 'won') { won = false; break; }
@@ -105,11 +110,13 @@ if (flag('table')) {
 let rulers = X.RULERS.map(r => r.id);
 if (opt('ruler')) rulers = opt('ruler').split(',');
 const jobs = [];
+const asc = +(opt('asc') || 0) || null;
+if (asc && !X.CAMPAIGN.ready(asc)) { console.error(`Ascension ${asc} isn't built yet.`); process.exit(1); }
 const encs = mode === 'battle' ? (opt('enc') ? opt('enc').split(',') : X.ENCOUNTERS.map(e => e.id)) : [null];
 for (const r of rulers) for (const enc of encs) {
   const table = [r]; for (let i = 1; i < np; i++) table.push(rulers[(rulers.indexOf(r) + i) % rulers.length]);
   const chunks = 4, per = Math.ceil(games / chunks);
-  for (let c = 0; c < chunks; c++) jobs.push({ key: r + (enc ? ' vs ' + enc : ''), ruler: r, table, enc, mode, deck, games: Math.min(per, games - c * per), seed: seed0 * 1000 + jobs.length * 7919 + 1 });
+  for (let c = 0; c < chunks; c++) jobs.push({ key: r + (enc ? ' vs ' + enc : ''), ruler: r, table, enc, mode, deck, asc, games: Math.min(per, games - c * per), seed: seed0 * 1000 + jobs.length * 7919 + 1 });
 }
 const cpu = require('os').cpus().length;
 const results = {}, ERRS = {};
@@ -130,8 +137,8 @@ function launch() {
 }
 function report() {
   const pct = (w, n) => (n ? Math.round((100 * w) / n) + '%' : '—');
-  console.log(`\n${mode === 'run' ? 'Full runs' : 'Single battles'}, ${np} player${np > 1 ? 's' : ''}, ${deck} decks, ${games} games each (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
-  const encOrder = mode === 'battle' ? encs : ['scrappers', 'hexers', 'swarm', 'warband', 'colossus'];
+  console.log(`\n${mode === 'run' ? (asc ? `Ascension ${asc} (floors ${X.CAMPAIGN.floorsOf(asc)[0]}-${X.CAMPAIGN.floorsOf(asc)[4]}) full runs` : 'Full runs') : 'Single battles'}, ${np} player${np > 1 ? 's' : ''}, ${deck} decks, ${games} games each (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
+  const encOrder = mode === 'battle' ? encs : asc ? ['Battle 1', 'Battle 2', 'Battle 3', 'Elite', 'Boss'] : ['scrappers', 'hexers', 'swarm', 'warband', 'colossus'];
   if (flag('power')) return power();
   console.log('Ruler'.padEnd(34) + (mode === 'run' ? 'Run win  ' : '') + encOrder.map(e => e.slice(0, 9).padEnd(11)).join('') + 'Avg rounds');
   const allCards = {};
