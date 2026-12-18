@@ -70,15 +70,21 @@
   K.buff = (G, uid, a, d, src, until) => { if (uid) E.mod(G, uid, { atk: a, def: d, until: until || 'battle', label: `${a >= 0 ? '+' : ''}${a}/${d >= 0 ? '+' : ''}${d}` }, src || 'Effect'); };
   K.give = (G, uid, kw, src, until) => { if (uid) E.mod(G, uid, { kw: [].concat(kw), until: until || 'battle', label: [].concat(kw).join(', ') }, src || 'Effect'); };
   K.summon = (G, pi, id, lane, n = 1, tie = '→') => { const out = []; for (let k = 0; k < n; k++) { const u = E.summon(G, 'a', pi, id, lane, tie); if (u) out.push(u); } return out; };
-  K.summonBeside = (G, pi, uid, id) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return null; const l = E.adj(G, c.lane).find(x => !G.ally[x] && E.lanesOf(G, pi).includes(x)); return l == null ? null : E.summon(G, 'a', pi, id, l, '→'); };
+  // Empty friendly spaces beside a lane, whoever's lanes they are ("beside" doesn't mean "in your lanes").
+  K.emptyBeside = (G, l) => E.adj(G, l).filter(x => !G.ally[x]);
+  // Summon into a named space, whoever's lane it is; nothing if it's taken.
+  K.summonAt = (G, pi, id, l) => E.summon(G, 'a', pi, id, l, '→', null, { exact: true });
+  K.summonBeside = (G, pi, uid, id) => { const c = G.c[uid]; if (!c || c.zone !== 'board') return null; const l = K.emptyBeside(G, c.lane)[0]; return l == null ? null : K.summonAt(G, pi, id, l); };
   K.grave = (G, pi, f) => G.players[pi].grave.filter(u => !f || f(D(G.c[u].id), u));
   K.pool = f => globalThis.PLAYER_CARDS.filter(d => d.rar && d.rar !== 'S' && f(d)).map(d => d.id);
   K.sanct = (max = 99) => K.pool(d => d.type === 'spell' && d.school === 'Sanctioned' && (d.cost || 0) <= max);
   // ---------- hook builders ----------
   // An aura on the unit itself while cond holds: L is { atk, def, kw, label }.
   K.self = (cond, L) => ({ fn(G, src, uid) { if (src === uid && G.c[uid].zone === 'board' && cond(G, uid)) return L; } });
-  // An aura on other friendly units (same controller) that pass test.
+  // An aura on your other units (the same controller as this) that pass test. For "other friendly units", use K.allies.
   K.others = (test, L) => ({ fn(G, src, uid) { const s = G.c[src], u = G.c[uid]; if (src !== uid && s.side === 'a' && u.side === 'a' && E.ctl(G, uid) === E.ctl(G, src) && test(G, src, uid)) return typeof L === 'function' ? L(G, src, uid) : L; } });
+  // An aura on other friendly units: any player's units, not only the ones this unit's controller controls.
+  K.allies = (test, L) => ({ fn(G, src, uid) { const s = G.c[src], u = G.c[uid]; if (src !== uid && s.side === 'a' && u.side === 'a' && test(G, src, uid)) return typeof L === 'function' ? L(G, src, uid) : L; } });
   K.besideTest = (G, src, uid) => E.dist(G, G.c[src].lane, G.c[uid].lane) === 1;
   K.on = fn => ({ fn });
   K.order = (cost, cd, tgt, text, fn, x = {}) => ({ order: true, cost, cd, tgt, text, fn, ...x });

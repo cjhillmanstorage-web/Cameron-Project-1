@@ -35,7 +35,7 @@
     U('d_gatewarden', 'C', 2, 'Gate Warden', 'Soldier', '1/4', ['Guard'], '',
       { act: K.order(0, 2, 'none', 'Order (Cooldown 2): this gets Shielded 2.', (G, x) => K.shield(G, x.src, 2)) }),
     U('d_shieldknight', 'C', 3, 'Shieldwall Knight', 'Knight', '2/5', ['Guard'], 'Friendly units beside this get +0/+1.',
-      { aura: K.others(K.besideTest, { def: 1, label: '+0/+1' }) }),
+      { aura: K.allies(K.besideTest, { def: 1, label: '+0/+1' }) }),
     U('d_lancer', 'C', 3, 'Cavalry Lancer', 'Knight', '3/3', ['Charge'], 'While Inspired, also Nimble.', { aura: K.self(K.insp, { kw: ['Nimble'], label: 'Inspired: Nimble' }) }),
     U('d_drillmaster', 'C', 3, 'Drillmaster', 'Knight', '2/4', [], '',
       { act: K.order(1, 0, 'friendlyUnit', 'Order (1): Inspire a friendly Soldier.', (G, x) => E.inspire(G, x.tgt.uid), { tf: (G, src, u) => K.tribe(G, u, 'Soldier') }) }),
@@ -71,7 +71,7 @@
     U('d_duelist', 'U', 3, 'Pyrulia Duelist', 'Drakmetamorph', '3/2', ['Nimble'], '', { burn: 'f_duelist' }),
     U('d_wyvern', 'U', 3, 'Wyvern Rider', 'Knight', '3/2', ['Mobile 2'], 'Slay: draw a card.', { slay: K.on((G, x) => E.draw(G, x.who, 1)) }),
     U('d_watchcaptain', 'U', 3, 'Tower Watch Captain', 'Knight', '2/4', ['Guard'], 'Friendly units with Guard beside this get +1 Atk.',
-      { aura: K.others((G, s, u) => K.besideTest(G, s, u) && guard(G, u), { atk: 1, label: '+1 Atk' }) }),
+      { aura: K.allies((G, s, u) => K.besideTest(G, s, u) && guard(G, u), { atk: 1, label: '+1 Atk' }) }),
     U('d_marshal', 'U', 3, 'Inspiring Marshal', 'Knight', '2/3', [], 'On play: Inspire each friendly unit beside this.', { onPlay: K.on((G, x) => { for (const u of K.beside(G, x.src)) E.inspire(G, u); }) }),
     U('d_templar', 'U', 3, 'Scale-Sworn Templar', 'Drakmetamorph Knight', '2/4', ['Guard'], '', { burn: 'f_templar' }),
     U('d_gatecaptain', 'U', 3, 'Captain of the Gate', 'Knight', '2/5', ['Guard'], '',
@@ -91,7 +91,7 @@
         { tf: (G, src, u) => K.beside(G, src).includes(u) }) }),
     U('d_lancecaptain', 'U', 4, 'Lancer Captain', 'Knight', '4/3', ['Charge'], 'Flank: Nimble.', { aura: K.self(K.flank, { kw: ['Nimble'], label: 'Flank: Nimble' }) }),
     U('d_bannerknight', 'U', 4, 'Banner Knight of Pyrulia', 'Knight', '3/4', [], 'Inspired friendly units beside this have Retaliate.',
-      { aura: K.others((G, s, u) => K.besideTest(G, s, u) && K.insp(G, u), { kw: ['Retaliate'], label: 'Retaliate' }) }),
+      { aura: K.allies((G, s, u) => K.besideTest(G, s, u) && K.insp(G, u), { kw: ['Retaliate'], label: 'Retaliate' }) }),
     U('d_sentinel', 'U', 5, 'Royal Guard Sentinel', 'Knight', '3/7', ['Guard'], '',
       { act: K.order(0, 2, 'none', 'Order (Cooldown 2): friendly units with Guard get Shielded 2.', (G, x) => K.shield(G, K.friends(G).filter(u => guard(G, u)), 2)) }),
     U('d_paladin', 'U', 5, 'Paladin of Dromok', 'Knight', '4/5', ['Guard'], 'On play: Inspire each other friendly Knight.',
@@ -138,7 +138,7 @@
       { burn: 'f_elder', onBurn: K.on((G, x) => { if (G.c[x.src].zone === 'board' && x.data.drak) E.draw(G, x.who, 1); }) }),
     U('d_heir', 'R', 4, 'Heir of Dromok', 'Drakmetamorph Knight', '3/4', ['Charge'], '', { burn: 'f_scion' }),
     U('d_phalanx', 'R', 5, 'Royal Guard Phalanx', 'Knight', '4/7', ['Guard'], 'Friendly units with Guard beside this have Retaliate.',
-      { aura: K.others((G, s, u) => K.besideTest(G, s, u) && guard(G, u), { kw: ['Retaliate'], label: 'Retaliate' }),
+      { aura: K.allies((G, s, u) => K.besideTest(G, s, u) && guard(G, u), { kw: ['Retaliate'], label: 'Retaliate' }),
         act: K.order(0, 3, 'none', 'Order (Cooldown 3): summon a 1/3 Royal Guard into an empty space beside this.', (G, x) => K.summonBeside(G, x.who, x.src, 't_guard'), { tf: null }) }),
     U('d_wyrmguard', 'R', 5, 'Wyrmguard Champion', 'Drakmetamorph Knight', '4/5', ['Guard'], '', { burn: 'f_wyrmguard' }),
     S('d_lastcharge', 'R', 3, 'The Last Charge', 'Sanctioned', 'none', 'Friendly units get +2 Atk and Charge this round. Inspired units also get Nimble.',
@@ -148,11 +148,11 @@
     Ed('d_edtreasury', 'R', 3, 'Edict of the Crown Treasury', 'Edict. At the start of each round, if you control 3 or more Inspired units, you have 1 more mana this round and draw a card.',
       { startRound: K.on((G, x) => { if (K.myUnits(G, x.who).filter(u => K.insp(G, u)).length >= 3) { E.gainMana(G, x.who, 1); E.draw(G, x.who, 1); } }) }),
     Ed('d_charter', 'R', 4, 'The Great Charter', 'Edict. You can have 3 Edicts instead of 2. Whenever you play an Edict, Inspire each friendly unit.',
-      { edictSlots: 1, onEdict: K.on((G, x) => { for (const u of K.myUnits(G, x.who)) E.inspire(G, u); }) }),
+      { edictSlots: 1, onEdict: K.on((G, x) => { for (const u of K.friends(G)) E.inspire(G, u); }) }),
   ];
   const sigs = [
     S('s_rescue', 'S', 2, 'Rescue Mission', 'Sanctioned', 'friendlyUnit', 'Summon a 1/3 Royal Guard with Guard into each empty space beside a friendly unit. That unit gets Shielded 2.',
-      (G, x) => { const l = G.c[x.tgt.uid].lane; for (const a of E.adj(G, l)) if (!G.ally[a] && E.lanesOf(G, x.who).includes(a)) E.summon(G, 'a', x.who, 't_guard', a, '→'); K.shield(G, x.tgt.uid, 2); }),
+      (G, x) => { for (const a of K.emptyBeside(G, G.c[x.tgt.uid].lane)) K.summonAt(G, x.who, 't_guard', a); K.shield(G, x.tgt.uid, 2); }),
     // You choose the first intent; the rest of the 5 threat cost goes on the costliest other revealed intents that still fit.
     S('s_peace', 'S', 0, 'The Gentle King\'s Peace', 'Sanctioned', 'intent', 'Select enemy intents with total threat cost 5 or less. Cancel them and gain 2 life.',
       (G, x) => {
@@ -205,7 +205,7 @@
       passive: 'Your burned cards cost 1 less. Your Dragons have "Slay: gets +1/+1."',
       deckRule: { text: 'Your deck is 25 cards and must contain at least 6 Drakmetamorphs.', size: 25, req: [{ text: 'at least 6 Drakmetamorphs', n: 6, test: d => isK(d, 'Drakmetamorph') }] },
       costMod(G, pi, uid) { return G.c[uid].burned ? -1 : 0; },
-      onSlay: K.on((G, x) => { const k = x.data.by; if (k && G.c[k].zone === 'board' && G.c[k].side === 'a' && K.isDragon(G, k)) K.buff(G, k, 1, 1, 'Slay'); }) },
+      onSlay: K.on((G, x) => { const k = x.data.by; if (k && G.c[k].zone === 'board' && G.c[k].side === 'a' && E.ctl(G, k) === x.who && K.isDragon(G, k)) K.buff(G, k, 1, 1, 'Slay'); }) },
   ];
   FAC.D = { cards, sigs, tokens, rulers };
 })();

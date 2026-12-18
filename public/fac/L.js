@@ -48,7 +48,7 @@
       { spaceAura: K.on(() => ({ atk: -1, label: '−1 Atk' })), onEnter: K.on((G, x) => { const u = trap(G, x); if (u && x.data.shift) E.dmgUnit(G, u, 2, x.src); }) }),
     N('l_glade', 'C', 2, 'Moonlit Glade', 'Folk', 'ally', 'Enchant a friendly space: the unit here has +1 Atk, or +2 Atk while it\'s Rooted.', { spaceAura: K.on((G, en, u) => (u && rooted(G, u) ? { atk: 2, label: 'Glade: +2 Atk' } : { atk: 1, label: 'Glade: +1 Atk' })) }),
     // ----- uncommons -----
-    U('l_wisp', 'U', 1, 'Fen Wisp', 'Spirit', '1/1', ['Ethereal'], 'On play: Lock an enemy unit with 2 or less Atk.', { onPlay: K.on((G, x) => lockFoe(G, x.who, 2)) }),
+    U('l_wisp', 'U', 1, 'Fen Wisp', 'Spirit', '1/1', ['Ethereal'], 'On play: Lock an enemy unit in your lanes with 2 or less Atk.', { onPlay: K.on((G, x) => lockFoe(G, x.who, 2)) }),
     U('l_acolyte', 'U', 2, 'Acolyte of Sylmorin', 'Elf', '1/3', [], '', { act: K.order(0, 2, 'none', 'Order (Cooldown 2): Reveal.', (G, x) => E.revealOne(G, x.who)) }),
     U('l_hound', 'U', 2, 'Briar Hound', 'Beast', '2/2', [], '', amb('deal 1 damage to the triggering unit and Shift it.', withG((G, x) => { const u = by(x); if (u) { E.dmgUnit(G, u, 1, x.src); E.shift(G, u); } }))),
     U('l_huntress', 'U', 2, 'Moonshade Huntress', 'Elf', '2/2', [], 'Rooted: +1 Atk and Sneak.', { aura: whenRooted({ atk: 1, kw: ['Sneak'], label: 'Rooted: +1 Atk, Sneak' }) }),
@@ -84,7 +84,7 @@
     S('l_nightfall', 'U', 1, 'Nightfall', 'Folk', 'friendlyUnit', 'A friendly unit becomes Rooted. Draw a card.', (G, x) => { G.c[x.tgt.uid].rooted = true; E.log(G, `${E.cname(G, x.tgt.uid)} is Rooted.`, 'good'); E.draw(G, x.who, 1); }, { tf: (G, pi, u) => !E.rooted(G, u) }),
     S('l_dawn', 'U', 1, 'Dawnbreak', 'Folk', 'friendlyUnit', 'A friendly unit gets Shielded 2. If it\'s Rooted, it also grows.', (G, x) => { K.shield(G, x.tgt.uid, 2); if (rooted(G, x.tgt.uid)) E.grow(G, x.tgt.uid); }),
     S('l_shadowpath', 'U', 1, 'Shadowed Path', 'Folk', 'none', 'Your next Ambush unit this round costs 2 less. Draw a card.', (G, x) => { E.addDisc(G, x.who, 'amb', 2); E.draw(G, x.who, 1); }),
-    S('l_bloom', 'U', 2, 'Bloom', 'Folk', 'none', 'Friendly units with Grow get +1/+1.', (G, x) => { for (const u of K.myUnits(G, x.who)) if (hasGrow(G, u)) K.buff(G, u, 1, 1, 'Bloom'); }),
+    S('l_bloom', 'U', 2, 'Bloom', 'Folk', 'none', 'Friendly units with Grow get +1/+1.', (G) => { for (const u of K.friends(G)) if (hasGrow(G, u)) K.buff(G, u, 1, 1, 'Bloom'); }),
     S('l_riptide', 'U', 2, 'Riptide of Leaves', 'Folk', 'enemyUnit', 'Shift an enemy unit up to 2 spaces.', (G, x) => E.shiftTo(G, x.tgt.uid, x.tgt.to), { shiftTo: 2 }),
     S('l_secondsight', 'U', 2, 'Second Sight', 'Folk', 'intent', 'Lock an enemy intent with threat cost 1. Then Reveal twice.', (G, x) => { E.lockI(G, x.who, E.chosenIntent(G, x.tgt)); E.revealOne(G, x.who); E.revealOne(G, x.who); }, { tf: tc(1) }),
     S('l_lure', 'U', 2, 'Hunter\'s Lure', 'Folk', 'enemyUnit', 'Shift an enemy unit. If it ends opposite a friendly unit, that unit gets Empowered 2.',
@@ -96,9 +96,9 @@
     S('l_feral', 'U', 3, 'Feral Call', 'Folk', 'mySpace', 'Summon a 3/3 Wild Boar with Charge into an empty space in your lanes. Shift the enemy unit opposite it.', (G, x) => { const u = boar(G, x.who, x.tgt.lane, 't_wildboar'); if (u) shiftOpp(G, u); }),
     S('l_roots', 'U', 3, 'Binding Roots', 'Folk', 'enemyUnit', 'Lock an enemy unit and Stun it.', (G, x) => { E.lock(G, x.tgt.uid); E.status(G, x.tgt.uid, 'stun', 1); }),
     S('l_volley', 'U', 3, 'Moonlight Volley', 'Folk', 'none', 'Deal 2 damage to each enemy unit opposite a friendly Elf. Rooted Elves deal 3 instead.',
-      (G, x) => { for (const u of K.myUnits(G, x.who)) if (K.tribe(G, u, 'Elf')) { const t = K.opp(G, u); if (t) K.zap(G, x, t, rooted(G, u) ? 3 : 2); } }),
+      (G, x) => { for (const u of K.friends(G)) if (K.tribe(G, u, 'Elf')) { const t = K.opp(G, u); if (t) K.zap(G, x, t, rooted(G, u) ? 3 : 2); } }),
     S('l_stampede', 'U', 4, 'Stampede', 'Folk', 'none', 'Shift each enemy unit. Friendly Beasts get Empowered 2.',
-      (G, x) => { for (const u of stampOrder(G)) E.shift(G, u); K.emp(G, K.myUnits(G, x.who).filter(u => K.tribe(G, u, 'Beast')), 2); }),
+      (G, x) => { for (const u of stampOrder(G)) E.shift(G, u); K.emp(G, K.friends(G).filter(u => K.tribe(G, u, 'Beast')), 2); }),
     N('l_fern', 'U', 1, 'Ferngrowth', 'Folk', 'ally', 'Enchant a friendly space: the unit here has Grow, and Lurk while it\'s Rooted.', { spaceAura: K.on((G, en, u) => (u && rooted(G, u) ? { kw: ['Grow', 'Lurk'], label: 'Grow, Lurk' } : { kw: ['Grow'], label: 'Grow' })) }),
     N('l_snareline', 'U', 2, 'Snare Line', 'Folk', 'enemy', 'Enchant an enemy space: the unit here has −1 Atk. Whenever an enemy unit enters or is Shifted here, it\'s Stunned.',
       { spaceAura: K.on(() => ({ atk: -1, label: 'Snare Line: −1 Atk' })), onEnter: K.on((G, x) => { const u = trap(G, x); if (u) E.status(G, u, 'stun', 1); }) }),
@@ -119,7 +119,7 @@
       { onPlay: K.on((G, x) => { const l = G.c[x.src].lane; const ts = K.foes(G).sort((a, b) => E.dist(G, G.c[a].lane, l) - E.dist(G, G.c[b].lane, l)).slice(0, 2); for (const u of ts) E.shift(G, u); }) }),
     U('l_council', 'R', 5, 'The Oracle Council', 'Elf', '2/5', [], 'At the start of each round, Reveal, then Lock the enemy intent with the lowest threat cost.', { startRound: K.on((G, x) => { E.revealOne(G, x.who); E.lockIntent(G, x.who, 99, true); }) }),
     U('l_heartwood', 'R', 6, 'Heartwood Ancient', 'Treant', '4/9', ['Guard', 'Grow'], 'Your other units with Grow grow twice.', { growTwice: true }),
-    S('l_equinox', 'R', 3, 'Spring Equinox', 'Folk', 'none', 'Friendly units with Grow grow twice. Your units become Rooted.', (G, x) => { for (const u of K.myUnits(G, x.who)) { if (hasGrow(G, u)) E.grow(G, u, 2); G.c[u].rooted = true; } }),
+    S('l_equinox', 'R', 3, 'Spring Equinox', 'Folk', 'none', 'Friendly units with Grow grow twice. Your units become Rooted.', (G, x) => { for (const u of K.friends(G)) if (hasGrow(G, u)) E.grow(G, u, 2); for (const u of K.myUnits(G, x.who)) G.c[u].rooted = true; }),
     S('l_prophecy', 'R', 5, 'Sylmorin\'s Prophecy', 'Folk', 'none', 'Reveal every hidden intent. Lock 2 enemy intents.',
       (G, x) => { for (const I of G.intents) if (I.hidden && !I.done) { I.hidden = false; E.log(G, `Reveal: the hidden intent is ${E.cname(G, I.uid)}.`, 'good'); } E.lockIntent(G, x.who); E.lockIntent(G, x.who); }),
     S('l_boarwakes', 'R', 5, 'The Boar Wakes', 'Folk', 'mySpace', 'Summon a 6/6 Boar of Nyphoros with Charge and Overrun into an empty space in your lanes. Shift each enemy unit opposite the lanes beside it away from it.',
@@ -129,7 +129,7 @@
     N('l_endless', 'R', 4, 'The Endless Hunt', 'Folk', 'enemy', 'Enchant an enemy space: whenever a unit enters or is Shifted here, it\'s Locked and takes 2 damage.', { onEnter: K.on((G, x) => { const u = trap(G, x); if (u) { E.lock(G, u); E.dmgUnit(G, u, 2, x.src); } }) }),
   ];
   const sigs = [
-    S('s_heart', 'S', 2, 'Heart of the Forest', 'Folk', 'none', 'Friendly units gain Grow, then grow once.', (G, x) => { for (const u of K.myUnits(G, x.who)) { gainGrow(G, u, 'Heart of the Forest'); E.grow(G, u); } }),
+    S('s_heart', 'S', 2, 'Heart of the Forest', 'Folk', 'none', 'Friendly units gain Grow, then grow once.', (G) => { for (const u of K.friends(G)) { gainGrow(G, u, 'Heart of the Forest'); E.grow(G, u); } }),
     S('s_dream', 'S', 1, 'Sylmorin\'s Dream', 'Folk', 'intent', 'Lock an enemy intent with threat cost 2 or less (any player\'s). Then Reveal.', (G, x) => { E.lockI(G, x.who, E.chosenIntent(G, x.tgt)); E.revealOne(G, x.who); }, { tf: tc(2) }),
     S('s_ride', 'S', 3, 'Ride of Nyphoros', 'Folk', 'mySpace', 'Summon a 3/3 Wild Boar with Charge and Overrun into an empty space in your lanes. Shift the enemy unit opposite it.', (G, x) => { const u = boar(G, x.who, x.tgt.lane, 't_wildboar', true); if (u) shiftOpp(G, u); }),
   ];

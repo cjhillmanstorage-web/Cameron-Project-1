@@ -287,7 +287,7 @@ The Barbitos mages of the Spires and their Chitterfolk magic knights. Barbitos m
 | 1 | **Arcane Recall** | Spell · Sanctioned |  | Return up to 2 spells from your Graveyard to your hand. |
 | 3 | **Dromok's Lens** | Spell · Sanctioned |  | Spend all your Insight. Discover a Sanctioned spell for every 2 Insight spent. They cost 1 less this round. |
 | 3 | **The Spires' Barrier** | Spell · Sanctioned |  | Friendly units get Shielded 3. Gain 2 Insight. |
-| 5 | **Archmage's Storm** | Spell · Sanctioned |  | Deal 3 damage to each enemy unit. Combo: deal 4 instead. |
+| 5 | **Archmage's Storm** | Spell · Sanctioned |  | Deal 3 damage to each enemy unit in your lanes. Combo: deal 4 instead. |
 | 2 | **Lectern of the Spires** | Enchant · Sanctioned |  | Enchant a friendly space: the unit here has Study. At the start of each round, if you have 6 or more Insight, draw a card. |
 | 4 | **Edict of the Grand Library** | Edict · Sanctioned |  | Edict. At the start of each round, Discover a Sanctioned spell. It costs 1 less this round. |
 
@@ -320,7 +320,7 @@ The Barbitos mages of the Spires and their Chitterfolk magic knights. Barbitos m
 | 4 | **Stormcaller** | Unit · Barbitos | 3/4 | Spell Power 2. |
 | 5 | **Chitterfolk Champion** | Unit · Chitterfolk | 5/5 | Wither. Combo: on play, this gets Shielded 3 and Charge. |
 | 5 | **Runeforged Sentinel** | Unit · Construct | 3/7 | Guard, Immobile. Whenever you cast a spell, deal 1 damage to the enemy unit opposite this. |
-| 5 | **Spire Battlemage** | Unit · Barbitos | 4/5 | Spell Power 1. Combo: on play, deal 3 damage to an enemy unit. |
+| 5 | **Spire Battlemage** | Unit · Barbitos | 4/5 | Spell Power 1. Combo: on play, deal 3 damage to the enemy unit with the lowest remaining Def in your lanes. |
 | 6 | **Animated Library** | Unit · Construct | 4/8 | Immobile. At the start of each round, Discover a Sanctioned spell. |
 | 0 | **Aether Siphon** | Spell · Sanctioned |  | Gain 1 Insight. Combo: also draw a card. |
 | 1 | **Disrupting Glyph** | Spell · Sanctioned |  | An enemy unit gets Weakened 2. Combo: draw a card. |
@@ -334,7 +334,7 @@ The Barbitos mages of the Spires and their Chitterfolk magic knights. Barbitos m
 | 2 | **Phantasmal Knight** | Spell · Sanctioned |  | Summon a 3/1 Phantasm with Charge and Ethereal into an empty space in your lanes. |
 | 2 | **Rune of Warding** | Spell · Sanctioned |  | Friendly units get Shielded 1. Combo: Shielded 2 instead. |
 | 2 | **Twin Bolts** | Spell · Sanctioned |  | Deal 1 damage to two enemy units. Combo: 2 damage each. |
-| 3 | **Arcane Torrent** | Spell · Sanctioned |  | Deal 1 damage to each enemy unit. Combo: deal 2 instead. |
+| 3 | **Arcane Torrent** | Spell · Sanctioned |  | Deal 1 damage to each enemy unit in your lanes. Combo: deal 2 instead. |
 | 3 | **Chain Lightning** | Spell · Sanctioned |  | Deal 3 damage to an enemy unit, then 2 to an enemy unit beside it, then 1 to the next unit along. |
 | 3 | **Recite the Canon** | Spell · Sanctioned |  | Discover two Sanctioned spells. |
 | 3 | **Thesis Defence** | Spell · Sanctioned |  | Draw 2 cards. You may spend 3 Insight to draw a third. |
@@ -395,7 +395,7 @@ Small, brave beastfolk of the Vale who go wide and fight side by side. Kin Bond 
 
 - **Passive:** Your units with a friendly unit beside them get +1 Atk.
 - **Deck rule:** Your deck may contain 4 copies of each common Mouse.
-- **Signature spell: Longsword and Bow** (2 mana, Folk; 1 copy): Summon a 2/2 Mouse Knight with Guard and a 1/2 Mouse Archer with "Order: deal 1 damage to the enemy unit opposite this" into two empty spaces beside each other.
+- **Signature spell: Longsword and Bow** (2 mana, Folk; 1 copy): Summon a 2/2 Mouse Knight with Guard and a 1/2 Mouse Archer with "Order: deal 1 damage to the enemy unit opposite this" into two empty spaces beside each other in your lanes.
 
 #### Old Hob Barrowmere, *Badger Warden of the Hedgerows*
 
@@ -565,7 +565,7 @@ The elven forest-realm of Queen Ithilwen and the Council of Oracles. Oracles Rev
 
 | Cost | Name | Type | Stats | Text |
 |---|---|---|---|---|
-| 1 | **Fen Wisp** | Unit · Spirit | 1/1 | Ethereal. On play: Lock an enemy unit with 2 or less Atk. |
+| 1 | **Fen Wisp** | Unit · Spirit | 1/1 | Ethereal. On play: Lock an enemy unit in your lanes with 2 or less Atk. |
 | 2 | **Acolyte of Sylmorin** | Unit · Elf | 1/3 | Order (Cooldown 2): Reveal. |
 | 2 | **Briar Hound** | Unit · Beast | 2/2 | Ambush: deal 1 damage to the triggering unit and Shift it. |
 | 2 | **Dewdrop Dryad** | Unit · Dryad | 1/2 | Grow. Day: at the end of each round, remove 1 damage from friendly units beside this. |
@@ -684,7 +684,7 @@ Witches, liches and the monsters of the Isles. Death is a resource. Units leave 
 | Cost | Name | Type | Stats | Text |
 |---|---|---|---|---|
 | 3 | **The Pale Gravekeeper** | Unit · Necromancer | 2/4 | The first time each round a friendly unit's Last Words trigger, they trigger again. |
-| 4 | **Hag Matriarch** | Unit · Witch | 3/5 | Whenever you draw a Curse, deal 3 damage to an enemy unit and draw a card. |
+| 4 | **Hag Matriarch** | Unit · Witch | 3/5 | Whenever you draw a Curse, deal 3 damage to the enemy unit with the lowest remaining Def in your lanes and draw a card. |
 | 5 | **Bone Wyrm** | Unit · Undead | 5/5 | Undying. Last Words: deal 2 damage to the enemy units opposite this lane and the lanes beside it. |
 | 5 | **Brood-Mother of the Isles** | Unit · Monster | 4/5 | Whenever a friendly unit Devours, it gets an extra +1/+1. Last Words: summon two 2/2 Ghouls into this space and an empty space beside it. |
 | 6 | **Lich of the Drowned Isle** | Unit · Undead | 4/6 | Your Forbidden spells without Flashback have Flashback (their cost + 2). |
@@ -716,7 +716,7 @@ Witches, liches and the monsters of the Isles. Death is a resource. Units leave 
 | 3 | **Mire Leech** | Unit · Monster | 2/3 | Bloodied: Retaliate. At the end of each round, remove 1 damage from this. |
 | 3 | **Toadstool Familiar** | Unit · Monster | 1/3 | Last Words: a friendly Witch gets +2/+2. |
 | 3 | **Wailing Spirit** | Unit · Undead | 2/2 | Lurk. Last Words: enemy units get Weakened 1. |
-| 3 | **Witch of the Barrows** | Unit · Witch | 2/3 | Whenever you draw a Curse, deal 2 damage to an enemy unit. |
+| 3 | **Witch of the Barrows** | Unit · Witch | 2/3 | Whenever you draw a Curse, deal 2 damage to the enemy unit with the lowest remaining Def in your lanes. |
 | 4 | **Blood Ogre** | Unit · Monster | 5/4 | Bloodied: +2 Atk and Overrun. |
 | 4 | **Bone Golem** | Unit · Undead | 4/5 | Last Words: summon a 1/1 Husk into this space and one into an empty space beside it. |
 | 4 | **Coven Elder** | Unit · Witch | 3/4 | Your Forbidden spells cost 1 less, and each has Overload 1. |
@@ -732,13 +732,13 @@ Witches, liches and the monsters of the Isles. Death is a resource. Units leave 
 | 1 | **Exhume** | Spell · Forbidden |  | Return a unit from your Graveyard to your hand. Flashback (2). |
 | 1 | **Feast of Flesh** | Spell · Forbidden |  | A friendly unit Devours a friendly unit beside it. |
 | 2 | **Blood Price** | Spell · Forbidden |  | Your life loses 3. Draw 2 cards. You have 1 more mana this round. |
-| 2 | **Cleansing Pyre** | Spell · Folk |  | Cleanse your hand. For each Curse removed, deal 2 damage to an enemy unit. |
+| 2 | **Cleansing Pyre** | Spell · Folk |  | Cleanse your hand. For each Curse removed, deal 2 damage to the enemy unit with the lowest remaining Def in your lanes. |
 | 2 | **Corpse Explosion** | Spell · Forbidden |  | Destroy a friendly unit. Deal 2 damage to the enemy units opposite its lane and the lanes beside it. |
 | 2 | **Grave Rot** | Spell · Forbidden |  | An enemy unit gets Wither and Weakened 1. Flashback (2). |
 | 2 | **Harvest Ritual** | Spell · Forbidden |  | Destroy a friendly unit. You have mana equal to its cost more this round. Overload 1. |
 | 2 | **Necrotic Surge** | Spell · Forbidden |  | Friendly Undead get Empowered 2. Flashback (3). |
 | 2 | **Soul Harvest** | Spell · Forbidden |  | Destroy a friendly unit. Deal damage equal to its Atk to an enemy unit. Flashback (4). |
-| 3 | **Curse of the Drowned** | Spell · Forbidden |  | Deal 3 damage to each enemy unit. Add a Rot and a Blood Debt to your deck. |
+| 3 | **Curse of the Drowned** | Spell · Forbidden |  | Deal 3 damage to each enemy unit in your lanes. Add a Rot and a Blood Debt to your deck. |
 | 3 | **Hex of Unmaking** | Spell · Forbidden |  | Deal 5 damage to an enemy unit. Overload 2. |
 | 3 | **Unholy Pact** | Spell · Forbidden |  | Draw 3 cards. Overload 2. |
 | 4 | **Mass Grave** | Spell · Forbidden |  | Return up to 3 units that cost 2 or less from your Graveyard to empty spaces in your lanes as Risen. |
@@ -769,7 +769,7 @@ Witches, liches and the monsters of the Isles. Death is a resource. Units leave 
 | 1 | **Grave Pact** | Spell · Forbidden |  | Destroy a friendly unit. Draw 2 cards. |
 | 1 | **Hex of Frailty** | Spell · Forbidden |  | An enemy unit gets Weakened 2 and Exposed 1. |
 | 1 | **Necrotic Bolt** | Spell · Forbidden |  | Deal 2 damage to an enemy unit. Flashback (3). |
-| 2 | **Bone Spear** | Spell · Forbidden |  | A friendly unit takes 1 damage. Deal 3 damage to an enemy unit. |
+| 2 | **Bone Spear** | Spell · Forbidden |  | One of your units takes 1 damage. Deal 3 damage to an enemy unit. |
 | 2 | **Dark Bargain** | Spell · Forbidden |  | Draw 3 cards. Add a Blood Debt to your deck. |
 | 2 | **Raise Dead** | Spell · Forbidden |  | Return a unit that costs 3 or less from your Graveyard to an empty space in your lanes as Risen. |
 | 1 | **Withering Curse** | Enchant · Forbidden |  | Enchant an enemy space: the unit here has Wither. |
@@ -781,7 +781,7 @@ Witches, liches and the monsters of the Isles. Death is a resource. Units leave 
 |---|---|---|---|
 | Husk | Undead | 1/1 | — |
 | Ghoul | Undead | 2/2 | Bloodied: +2 Atk. |
-| Rot (Curse) | — | — | Unplayable. When you draw it, a friendly unit takes 1 damage. |
+| Rot (Curse) | — | — | Unplayable. When you draw it, one of your units takes 1 damage. |
 | Blood Debt (Curse) | — | — | Costs 1 to discard. If it's still in your hand at the end of the round, your life loses 2. |
 | Gnawing Hunger (Curse) | — | — | Unplayable. While it's in your hand, your hand size is 1 smaller. |
 

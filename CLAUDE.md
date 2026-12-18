@@ -64,6 +64,7 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 - Day/Night was replaced by **Rooted** (Lómen).
 - Purity was removed from Drakengarde.
 - Life amounts were kept unchanged in the balance pass of 2026-12-14.
+- Card words (2026-12-18): **your lane** = a lane you can play units to, shared lanes included; **your unit** = one you control, whoever owns it; **friendly unit** = any friendly player's. A card is only restricted where its text says so ("beside" crosses into a teammate's lane). Summons into a named space use `{ exact: true }`; "other friendly units" auras use `K.allies`. See `docs/targeting-and-lanes.md`.
 - From 2026-12-18 `scripts/sim.js` plays on the ring table, as the game does (`FLAT=1` for the old board). Earlier sim numbers were on the straight board.
 
 ## Thread log
@@ -71,5 +72,6 @@ Shared keywords and rules text are defined in `docs/faction-redesign.md` ("Share
 Add one line per thread that finished something notable: date, topic, outcome.
 
 - 2026-12-17: Master thread created (this file).
+- 2026-12-18: Targeting and lane ownership audit: about 60 cards now do what their text says, 11 texts reworded; `docs/targeting-and-lanes.md`, tests in `scripts/scenarios/lanes.json`.
 - 2026-12-18: Dev tools reworked for Claude: in-game panel removed (screen = a player's), scenarios with `expect`, `dev.js test`, JSON summaries, relative lanes (`P1:3`), sim on the ring.
 - 2026-12-17: Developer tools: dev role and `/api/dev/` (DEV_KEY secret), in-game Dev tools and `DEV` console for developers only, `scripts/dev.js`, `scripts/dev-browser.js`.

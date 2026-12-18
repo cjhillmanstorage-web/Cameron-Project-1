@@ -5,6 +5,7 @@
   const K = CK, { U, S, N, Ed, Tk } = K.mkFac('A'), D = K.D;
   const chit = (G, u) => K.tribe(G, u, 'Chitterfolk');
   const myChit = (G, pi) => K.myUnits(G, pi).filter(u => chit(G, u));
+  const friendChit = G => K.friends(G).filter(u => chit(G, u));
   const oppDmg = (G, x, n) => { const t = K.opp(G, x.src); if (t) E.dmgUnit(G, t, n + E.sp(G, x.who), x.src); };
   const disc = (G, pi, cmod, max) => E.discover(G, pi, K.sanct(max), { cmod: cmod || 0, why: 'Discover' });
   const onCast = fn => ({ onCast: K.on(fn) });
@@ -68,9 +69,9 @@
       { act: K.order(0, 0, 'none', 'Order (spend 2 Insight): return a spell from your Graveyard to your hand.', (G, x) => K.recall(G, x.who, K.graveSpells(G, x.who)[0]), { ins: 2 }) }),
     U('a_stormcaller', 'U', 4, 'Stormcaller', 'Barbitos', '3/4', ['Spell Power 2'], ''),
     U('a_spellguard', 'U', 4, 'Chitterfolk Spellguard', 'Chitterfolk', '3/5', ['Wither'], '',
-      { act: K.order(0, 0, 'none', 'Order (spend 2 Insight): friendly Chitterfolk get Shielded 2.', (G, x) => K.shield(G, myChit(G, x.who), 2), { ins: 2 }) }),
+      { act: K.order(0, 0, 'none', 'Order (spend 2 Insight): friendly Chitterfolk get Shielded 2.', (G) => K.shield(G, friendChit(G), 2), { ins: 2 }) }),
     U('a_lancermage', 'U', 4, 'Chitterfolk Lancer-Mage', 'Chitterfolk', '4/3', ['Charge', 'Wither', 'Spell Power 1'], ''),
-    U('a_spirebattle', 'U', 5, 'Spire Battlemage', 'Barbitos', '4/5', ['Spell Power 1'], 'Combo: on play, deal 3 damage to an enemy unit.',
+    U('a_spirebattle', 'U', 5, 'Spire Battlemage', 'Barbitos', '4/5', ['Spell Power 1'], 'Combo: on play, deal 3 damage to the enemy unit with the lowest remaining Def in your lanes.',
       comboPlay((G, x) => { const t = K.weakest(G, x.who); if (t) E.dmgUnit(G, t, 3, x.src); })),
     U('a_runesentinel', 'U', 5, 'Runeforged Sentinel', 'Construct', '3/7', ['Guard', 'Immobile'], 'Whenever you cast a spell, deal 1 damage to the enemy unit opposite this.',
       onCast((G, x) => { const t = K.opp(G, x.src); if (t) E.dmgUnit(G, t, 1, x.src); })),
@@ -84,12 +85,12 @@
     S('a_writ', 'U', 2, 'Invigilator\'s Writ', 'Sanctioned', 'intent', 'Cancel an enemy intent with threat cost 2 or less. Gain 1 Insight.', (G, x) => { E.cancelI(G, x.who, E.chosenIntent(G, x.tgt)); E.insight(G, x.who, 1); }, { tf: (G, pi, I) => (D(G.c[I.uid].id).tc || 1) <= 2 }),
     S('a_echoing', 'U', 2, 'Echoing Lecture', 'Sanctioned', 'none', 'Discover a Sanctioned spell. Combo: it costs 1 less.', (G, x) => disc(G, x.who, x.combo ? -1 : 0)),
     S('a_phantasm', 'U', 2, 'Phantasmal Knight', 'Sanctioned', 'mySpace', 'Summon a 3/1 Phantasm with Charge and Ethereal into an empty space in your lanes.', (G, x) => K.summon(G, x.who, 't_phantasm', x.tgt.lane)),
-    S('a_runeward', 'U', 2, 'Rune of Warding', 'Sanctioned', 'none', 'Friendly units get Shielded 1. Combo: Shielded 2 instead.', (G, x) => K.shield(G, K.myUnits(G, x.who), x.combo ? 2 : 1)),
+    S('a_runeward', 'U', 2, 'Rune of Warding', 'Sanctioned', 'none', 'Friendly units get Shielded 1. Combo: Shielded 2 instead.', (G, x) => K.shield(G, K.friends(G), x.combo ? 2 : 1)),
     S('a_surge', 'U', 2, 'Mana Surge', 'Sanctioned', 'none', 'The next 2 spells you cast this round cost 1 less.', (G, x) => E.addDisc(G, x.who, 'spell', 1, 2)),
-    S('a_arcbarrier', 'U', 2, 'Arc Barrier', 'Sanctioned', 'none', 'Friendly Chitterfolk get Shielded 2 and Empowered 1.', (G, x) => { const us = myChit(G, x.who); K.shield(G, us, 2); K.emp(G, us, 1); }),
+    S('a_arcbarrier', 'U', 2, 'Arc Barrier', 'Sanctioned', 'none', 'Friendly Chitterfolk get Shielded 2 and Empowered 1.', (G) => { const us = friendChit(G); K.shield(G, us, 2); K.emp(G, us, 1); }),
     S('a_twinbolts', 'U', 2, 'Twin Bolts', 'Sanctioned', 'enemyUnit', 'Deal 1 damage to two enemy units. Combo: 2 damage each.',
       (G, x) => { const n = x.combo ? 2 : 1; K.zap(G, x, x.tgt.uid, n); if (x.tgt.uid2 && G.c[x.tgt.uid2].zone === 'board') K.zap(G, x, x.tgt.uid2, n); }, { two: true }),
-    S('a_torrent', 'U', 3, 'Arcane Torrent', 'Sanctioned', 'none', 'Deal 1 damage to each enemy unit. Combo: deal 2 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 2 : 1); }),
+    S('a_torrent', 'U', 3, 'Arcane Torrent', 'Sanctioned', 'none', 'Deal 1 damage to each enemy unit in your lanes. Combo: deal 2 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 2 : 1); }),
     S('a_chain', 'U', 3, 'Chain Lightning', 'Sanctioned', 'enemyUnit', 'Deal 3 damage to an enemy unit, then 2 to an enemy unit beside it, then 1 to the next unit along.',
       (G, x) => { const l = G.c[x.tgt.uid].lane; K.zap(G, x, x.tgt.uid, 3); const dir = G.enemy[E.step(G, l, 1)] ? 1 : -1, l1 = E.step(G, l, dir), l2 = E.step(G, l, 2 * dir); if (G.enemy[l1]) K.zap(G, x, G.enemy[l1], 2); if (l2 !== l && G.enemy[l2]) K.zap(G, x, G.enemy[l2], 1); }),
     S('a_thesis', 'U', 3, 'Thesis Defence', 'Sanctioned', 'none', 'Draw 2 cards. You may spend 3 Insight to draw a third.', (G, x) => { E.draw(G, x.who, 2); if (E.spendIns(G, x.who, 3)) E.draw(G, x.who, 1); }),
@@ -110,10 +111,10 @@
       { onCast: K.on((G, x) => K.shield(G, x.src, 2)), onPlay: K.on((G, x) => { if (K.combo(G, x)) { K.P(G, x.who).noWither = true; E.log(G, 'Friendly Chitterfolk lose Wither for this battle.', 'good'); } }) }),
     U('a_colossus', 'R', 8, 'Spellbound Colossus', 'Construct', '6/8', [], 'Costs 1 less for each spell you\'ve cast this battle (up to 5 less).', { costMod: (G, pi) => -Math.min(5, K.P(G, pi).n.spells) }),
     S('a_recall', 'R', 1, 'Arcane Recall', 'Sanctioned', 'none', 'Return up to 2 spells from your Graveyard to your hand.', (G, x) => { for (const u of K.graveSpells(G, x.who, x.src).slice(0, 2)) K.recall(G, x.who, u); }),
-    S('a_spiresbarrier', 'R', 3, 'The Spires\' Barrier', 'Sanctioned', 'none', 'Friendly units get Shielded 3. Gain 2 Insight.', (G, x) => { K.shield(G, K.myUnits(G, x.who), 3); E.insight(G, x.who, 2); }),
+    S('a_spiresbarrier', 'R', 3, 'The Spires\' Barrier', 'Sanctioned', 'none', 'Friendly units get Shielded 3. Gain 2 Insight.', (G, x) => { K.shield(G, K.friends(G), 3); E.insight(G, x.who, 2); }),
     S('a_dlens', 'R', 3, 'Dromok\'s Lens', 'Sanctioned', 'none', 'Spend all your Insight. Discover a Sanctioned spell for every 2 Insight spent. They cost 1 less this round.',
       (G, x) => { const P = K.P(G, x.who), n = Math.floor(P.insight / 2); P.insight = 0; for (let k = 0; k < n; k++) disc(G, x.who, -1); }),
-    S('a_storm', 'R', 5, 'Archmage\'s Storm', 'Sanctioned', 'none', 'Deal 3 damage to each enemy unit. Combo: deal 4 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 4 : 3); }),
+    S('a_storm', 'R', 5, 'Archmage\'s Storm', 'Sanctioned', 'none', 'Deal 3 damage to each enemy unit in your lanes. Combo: deal 4 instead.', (G, x) => { for (const u of K.foesIn(G, x.who)) K.zap(G, x, u, x.combo ? 4 : 3); }),
     N('a_lectern', 'R', 2, 'Lectern of the Spires', 'Sanctioned', 'ally', 'Enchant a friendly space: the unit here has Study. At the start of each round, if you have 6 or more Insight, draw a card.',
       { spaceAura: K.on(() => ({ kw: ['Study'], label: 'Study' })), startRound: K.on((G, x) => { if (K.P(G, x.who).insight >= 6) E.draw(G, x.who, 1); }) }),
     Ed('a_edlibrary', 'R', 4, 'Edict of the Grand Library', 'Edict. At the start of each round, Discover a Sanctioned spell. It costs 1 less this round.', { startRound: K.on((G, x) => disc(G, x.who, -1)) }),

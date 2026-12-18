@@ -1,0 +1,52 @@
+[
+  { "name": "Rescue Mission on a unit in a shared lane summons into both spaces beside it, the neighbour's too",
+    "enc": "wolves", "rulers": ["r_minsabre", "r_bramble"], "intents": [],
+    "players": [{ "clearHand": true, "hand": ["s_rescue"], "mana": 5, "max": 5 }],
+    "ally": [{ "id": "d_squire", "lane": "P1:8" }],
+    "ops": [["play", 1, "s_rescue", "P1:a8"], ["resolve"]],
+    "expect": { "P1:a7.id": "t_guard", "P2:a2.id": "t_guard", "P1:a8.st.shield": 2 } },
+
+  { "name": "Summons beside a unit fail, not move, when the space is taken",
+    "enc": "wolves", "rulers": ["r_minsabre", "r_bramble"], "intents": [],
+    "players": [{ "clearHand": true, "hand": ["s_rescue"], "mana": 5, "max": 5 }],
+    "ally": [{ "id": "d_squire", "lane": "P1:8" }, { "id": "d_recruit", "lane": "P1:7" }],
+    "ops": [["play", 1, "s_rescue", "P1:a8"], ["resolve"]],
+    "expect": { "P1:a7.id": "d_recruit", "P2:a2.id": "t_guard", "P1:a1": null, "allies": 3 } },
+
+  { "name": "Shieldwall Knight gives +0/+1 to a friendly unit beside it that a teammate controls",
+    "enc": "wolves", "rulers": ["r_minsabre", "r_bramble"], "intents": [],
+    "ally": [{ "id": "d_shieldknight", "lane": "P1:8" }, { "id": "d_sergeant", "lane": "P2:2", "p": 2 }],
+    "expect": { "P2:a2.def": 4 } },
+
+  { "name": "Oathsworn Shieldbearer hears a teammate's unit become Inspired",
+    "enc": "wolves", "rulers": ["r_minsabre", "r_bramble"], "intents": [],
+    "players": [{}, { "clearHand": true, "hand": ["d_valour"], "mana": 5, "max": 5 }],
+    "ally": [{ "id": "d_oathsworn", "lane": "P1:3" }, { "id": "d_sergeant", "lane": "P2:4", "p": 2 }],
+    "ops": [["play", 2, "d_valour", "P2:a4"], ["resolve"]],
+    "expect": { "P1:a3.st.shield": 1 } },
+
+  { "name": "Bone Golem's Last Words summon into its space and the empty space beside it, in a teammate's lane",
+    "enc": "wolves", "rulers": ["r_vaelthar", "r_bramble"], "intents": [],
+    "ally": [{ "id": "w_bonegolem", "lane": "P1:8" }, { "id": "d_recruit", "lane": "P1:7" }],
+    "ops": [["kill", "P1:a8"], ["resolve"]],
+    "expect": { "P1:a8.id": "t_husk", "P2:a2.id": "t_husk" } },
+
+  { "name": "Vaelthar makes a Husk when a teammate's unit is destroyed",
+    "enc": "wolves", "rulers": ["r_vaelthar", "r_bramble"], "intents": [],
+    "ally": [{ "id": "d_sergeant", "lane": "P2:4", "p": 2 }],
+    "ops": [["kill", "P2:a4"], ["resolve"]],
+    "expect": { "P2:a4.id": "t_husk" } },
+
+  { "name": "Rune of Warding shields every friendly unit, a teammate's too",
+    "enc": "wolves", "rulers": ["r_aridella", "r_bramble"], "intents": [],
+    "players": [{ "clearHand": true, "hand": ["a_runeward"], "mana": 5, "max": 5 }],
+    "ally": [{ "id": "d_sergeant", "lane": "P1:3" }, { "id": "d_sergeant", "lane": "P2:4", "p": 2 }],
+    "ops": [["play", 1, "a_runeward"], ["resolve"]],
+    "expect": { "P1:a3.st.shield": 1, "P2:a4.st.shield": 1 } },
+
+  { "name": "Rally the Guard still summons only into your own lanes",
+    "enc": "wolves", "rulers": ["r_minsabre", "r_bramble"], "intents": [],
+    "players": [{ "clearHand": true, "hand": ["d_rally"], "mana": 5, "max": 5 }],
+    "ops": [["play", 1, "d_rally", "P1:a8"], ["resolve"]],
+    "expect": { "P1:a8.id": "t_guard" } }
+]

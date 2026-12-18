@@ -91,6 +91,8 @@
     for (const u of permanents(G)) { const c = G.c[u], pd = D(c.id); if (!pd[hook] || !live(G, u)) continue; const who = c.zone === 'board' ? (c.side === 'a' ? E.ctl(G, u) : c.owner) : c.owner; if (who !== pi && !opts.any) continue; if (opts.skip === u) continue; trig(G, who, u, pd.id, hook, data, `${pd.name}: ${desc}`); }
     if (E.isP(pi)) for (const p of E.pass(G, pi)) if (p.d[hook] && p.d[hook].fn) trig(G, pi, p.uid, p.d.id, hook, data, `${p.d.name}: ${desc}`);
   };
+  // A hook about any friendly unit ("whenever a friendly unit ..."): every player's permanents and passives hear it.
+  E.fireAll = (G, hook, data, desc) => { for (const P of G.players) E.fire(G, P.i, hook, data, desc); };
   // Hidden (face-down Ambush) and Locked units have no abilities; hidden ones can't be seen by the enemy.
   E.hidden = (G, uid) => !!(uid && G.c[uid] && G.c[uid].hidden && G.c[uid].zone === 'board');
   E.locked = (G, uid) => { const c = G.c[uid]; return !!(c && c.lock && c.lock >= G.round); };
@@ -223,7 +225,7 @@
       const kd = D(G.c[killer].id), kp = G.c[killer].side === 'a' ? E.ctl(G, killer) : G.c[killer].owner;
       if (kd.slay && live(G, killer)) trig(G, kp, killer, kd.id, 'slay', data, `${kd.name}: Slay`);
       if (G.c[killer].dueDraw === G.round && E.isP(kp)) E.draw(G, kp, 1);
-      if (E.isP(kp)) for (const p of E.pass(G, kp)) if (p.d.onSlay) trig(G, kp, p.uid, p.d.id, 'onSlay', { ...data, by: killer }, `${p.d.name}: Slay`);
+      if (G.c[killer].side === 'a') for (const P of G.players) for (const p of E.pass(G, P.i)) if (p.d.onSlay) trig(G, P.i, p.uid, p.d.id, 'onSlay', { ...data, by: killer }, `${p.d.name}: Slay`);
     }
     for (const u of permanents(G)) { const pd = D(G.c[u].id); if (pd.onDie && live(G, u)) trig(G, G.c[u].zone === 'board' ? E.ctl(G, u) : G.c[u].owner, u, pd.id, 'onDie', data, `${pd.name}: a unit was destroyed`); }
     for (const P of G.players) for (const p of E.pass(G, P.i)) if (p.d.onDie) trig(G, P.i, p.uid, p.d.id, 'onDie', data, `${p.d.name}: ${p.d.type === 'ruler' ? 'passive' : 'a unit was destroyed'}`);
@@ -245,9 +247,9 @@
     ev(G, { k: 'transform', uid }); log(G, `${from} transforms into ${D(into).name}!`, 'good');
   };
   // Bring a unit card from a player's Graveyard back onto the Board. Risen units leave the battle when they leave the Board.
-  E.raise = (G, pi, uid, lane) => {
+  E.raise = (G, pi, uid, lane, o = {}) => {
     const P = G.players[pi], i = P.grave.indexOf(uid); if (i < 0) return null;
-    const allowed = E.lanesOf(G, pi), l = lane != null && !G.ally[lane] && allowed.includes(lane) ? lane : nearestEmpty(G, G.ally, allowed, lane == null ? -1 : lane, '←');
+    const allowed = E.lanesOf(G, pi), l = o.exact ? (lane != null && !G.ally[lane] ? lane : null) : lane != null && !G.ally[lane] && allowed.includes(lane) ? lane : nearestEmpty(G, G.ally, allowed, lane == null ? -1 : lane, '←');
     if (l == null) { log(G, `No empty space for ${E.cname(G, uid)} to rise into.`); return null; }
     P.grave.splice(i, 1); E.enter(G, uid, 'a', l); G.c[uid].risen = true;
     log(G, `${E.cname(G, uid)} rises from the Graveyard into ${E.ln(l)}.`, 'good');
@@ -352,7 +354,7 @@
     const c = G.c[uid]; if (!c || c.zone !== 'board') return;
     for (let k = 0; k < n; k++) { c.insp = (c.insp || 0) + 1; E.mod(G, uid, { atk: 1, def: 1, until: 'battle', label: 'Inspired +1/+1' }, 'Inspire'); }
     ev(G, { k: 'status', uid, s: 'insp', n }); log(G, `${E.cname(G, uid)} is Inspired${n > 1 ? ' ×' + n : ''}.`, 'good');
-    if (c.side === 'a') E.fire(G, E.ctl(G, uid), 'onInspire', { uid }, 'a unit was Inspired');
+    if (c.side === 'a') E.fireAll(G, 'onInspire', { uid }, 'a friendly unit was Inspired');
   };
   E.insight = (G, pi, n) => { if (!E.isP(pi)) return; const P = G.players[pi]; P.insight = Math.max(0, Math.min(10, P.insight + n)); if (n > 0) ev(G, { k: 'insight', pi, n }); };
   E.spendIns = (G, pi, n) => { const P = G.players[pi]; if (P.insight < n) return false; P.insight -= n; return true; };
@@ -478,14 +480,17 @@
     const kw = D(c.id).devourKw ? vs.kw.filter(k => !['Devour', 'Undying'].includes(k)) : [];
     E.destroy(G, v, '(Devoured)');
     E.mod(G, uid, { atk: vs.atk + bonus, def: Math.max(0, vs.rem) + bonus, kw, until: 'battle', label: `Devoured +${vs.atk + bonus}/+${Math.max(0, vs.rem) + bonus}` }, 'Devour');
-    if (c.side === 'a') E.fire(G, E.ctl(G, uid), 'onDevour', { uid, v }, 'a unit Devoured');
+    if (c.side === 'a') E.fireAll(G, 'onDevour', { uid, v }, 'a friendly unit Devoured');
     return v;
   };
-  E.summon = (G, side, owner, tokenId, lane, tie, forP) => {
+  // Summons go into the summoner's lanes unless the card names the space (o.exact: "into this space", "beside this"):
+  // then it goes there whoever's lane it is, or isn't created if the space is taken.
+  E.summon = (G, side, owner, tokenId, lane, tie, forP, o = {}) => {
     const arr = side === 'a' ? G.ally : G.enemy;
     const allowed = E.lanesOf(G, side === 'a' ? owner : forP);
     let l = lane;
-    if (l == null || arr[l] || !allowed.includes(l)) l = nearestEmpty(G, arr, allowed, lane == null ? (tie === '→' ? G.N : -1) : lane, tie);
+    if (o.exact) { if (l == null || arr[l]) l = null; }
+    else if (l == null || arr[l] || !allowed.includes(l)) l = nearestEmpty(G, arr, allowed, lane == null ? (tie === '→' ? G.N : -1) : lane, tie);
     if (l == null) { log(G, `No empty space for a ${D(tokenId).name}, so it isn't created.`); return null; }
     const uid = E.mk(G, tokenId, owner); G.c[uid].token = true; if (forP != null) G.c[uid].for = forP;
     E.enter(G, uid, side, l);
@@ -909,14 +914,14 @@
       const n = E.dmgUnit(G, it.data.to, atk, it.src);
       log(G, `${D(src.id).name} retaliates: ${n} damage to ${E.cname(G, it.data.to)}.`);
     },
-    undying(G, it) { if (it.data.side === 'a') E.summon(G, 'a', it.data.who, 't_husk', it.data.lane, '←'); },
+    undying(G, it) { if (it.data.side === 'a') E.summon(G, 'a', it.data.who, 't_husk', it.data.lane, '←', null, { exact: true }); },
     devour(G, it) { E.devour(G, it.src); },
     lw_draw(G, it) { if (E.isP(it.who)) E.draw(G, it.who, 1); },
     lw_ghast(G, it) { const t = G.enemy[it.data.lane]; if (t) E.dmgUnit(G, t, 1, it.src); },
     grow(G, it) {
       const c = G.c[it.src]; if (!c || c.zone !== 'board') return;
       let n = 1; if (c.side === 'a') n += E.passSum(G, E.ctl(G, it.src), 'growBonus');
-      const times = c.side === 'a' && G.ally.some(u => u && u !== it.src && live(G, u) && D(G.c[u].id).growTwice) ? 2 : 1;
+      const times = c.side === 'a' && G.ally.some(u => u && u !== it.src && live(G, u) && D(G.c[u].id).growTwice && E.ctl(G, u) === E.ctl(G, it.src)) ? 2 : 1;
       if (times > 1) n *= 2;
       E.mod(G, it.src, { atk: n, def: n, until: 'battle', label: `Grow +${n}/+${n}` }, 'Grow'); ev(G, { k: 'grow', uid: it.src });
       log(G, `${E.cname(G, it.src)} grows: +${n}/+${n}.`);
@@ -1102,7 +1107,7 @@
   const phaseTriggers = (G, hook) => {
     if (hook === 'endRound') for (const u of permanents(G)) { const c = G.c[u]; if (c.zone !== 'board') continue; const kw = E.stats(G, u).kw, who = c.side === 'a' ? E.ctl(G, u) : c.owner;
       if (kw.includes('Grow')) sysTrig(G, who, u, 'grow', {}, `${D(c.id).name}: Grow`);
-      if (kw.includes('Wither') && !(c.side === 'a' && E.isP(who) && G.players[who].noWither && (D(c.id).tribe || '').includes('Chitterfolk'))) sysTrig(G, who, u, 'wither', {}, `${D(c.id).name}: Wither`); }
+      if (kw.includes('Wither') && !(c.side === 'a' && G.players.some(P => P.noWither) && (D(c.id).tribe || '').includes('Chitterfolk'))) sysTrig(G, who, u, 'wither', {}, `${D(c.id).name}: Wither`); }
     const word = hook === 'startRound' ? 'start of round' : hook === 'endRound' ? 'end of round' : 'end of Main Phase';
     for (const u of permanents(G)) { const d = D(G.c[u].id); if (d[hook] && live(G, u)) trig(G, G.c[u].zone === 'board' ? E.ctl(G, u) : G.c[u].owner, u, d.id, hook, { lane: G.c[u].lane }, `${d.name}: ${word}`); }
     for (const P of G.players) for (const p of E.pass(G, P.i)) if (p.d[hook] && p.d[hook].fn) trig(G, P.i, p.uid, p.d.id, hook, {}, `${p.d.name}: ${p.d.type === 'ruler' ? 'passive' : word}`);
